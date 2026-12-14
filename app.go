@@ -8,25 +8,26 @@ import (
 	"path/filepath"
 	"strings"
 
-
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"onogitree/backend/batch"
 	"onogitree/backend/db"
 	"onogitree/backend/git"
+	"onogitree/backend/github"
 	"onogitree/backend/system"
 	"onogitree/backend/workspace"
 )
 
 // App struct manages the core application lifecycle and frontend bindings.
 type App struct {
-	ctx       context.Context
-	runner    git.Runner
-	parser    *git.PorcelainParser
-	branchSvc *git.BranchService
-	scanner   *workspace.Scanner
-	store     *db.Store
-	pool      *batch.Pool
-	telemetry *system.TelemetryService
+	ctx          context.Context
+	runner       git.Runner
+	parser       *git.PorcelainParser
+	branchSvc    *git.BranchService
+	scanner      *workspace.Scanner
+	store        *db.Store
+	pool         *batch.Pool
+	telemetry    *system.TelemetryService
+	githubClient *github.Client
 }
 
 // NewApp creates a new App application struct.
@@ -44,13 +45,14 @@ func NewApp() *App {
 	}
 
 	return &App{
-		runner:    runner,
-		parser:    parser,
-		branchSvc: branchSvc,
-		scanner:   scanner,
-		store:     store,
-		pool:      pool,
-		telemetry: &telemetry,
+		runner:       runner,
+		parser:       parser,
+		branchSvc:    branchSvc,
+		scanner:      scanner,
+		store:        store,
+		pool:         pool,
+		telemetry:    &telemetry,
+		githubClient: github.NewClient(runner, github.NewGHCommandRunner("")),
 	}
 }
 
@@ -97,7 +99,6 @@ func (a *App) GetActiveWorkspace() (*db.WorkspaceRecord, error) {
 
 	return ws, nil
 }
-
 
 // ScanWorkspaceDirectory searches a directory for nested Git repositories up to depth 3.
 func (a *App) ScanWorkspaceDirectory(dirPath string, maxDepth int) ([]workspace.DiscoveredRepo, error) {
@@ -404,4 +405,3 @@ func (a *App) CheckCLIAuth() map[string]bool {
 
 	return status
 }
-
