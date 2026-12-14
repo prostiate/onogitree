@@ -27,6 +27,7 @@ import { OpenRepoModal } from "./components/modals/OpenRepoModal";
 import { PullAllModal } from "./components/modals/PullAllModal";
 import { PushReviewModal } from "./components/modals/PushReviewModal";
 import { SettingsModal } from "./components/modals/SettingsModal";
+import { prStore } from "./store/prStore";
 import { repoStore } from "./store/repoStore";
 import { historyStore } from "./store/historyStore";
 import { settingsStore } from "./store/settingsStore";
@@ -110,6 +111,7 @@ export const App: Component = () => {
   createEffect(
     on(workspaceStore.effectiveRepoPaths, (paths) => {
       void historyStore.loadHistoryForSelection(paths.length > 1 ? paths : []);
+      void prStore.loadPRs(paths);
     }),
   );
 
@@ -230,6 +232,7 @@ export const App: Component = () => {
           sidebarSide={sidebarSide()}
           isSidebarCollapsed={isSidebarCollapsed()}
           isSettingsOpen={isSettingsOpen()}
+          openPrCount={prStore.prs().length}
           onSelectActivity={handleSelectActivity}
           onSettingsClick={() => setIsSettingsOpen(true)}
         />

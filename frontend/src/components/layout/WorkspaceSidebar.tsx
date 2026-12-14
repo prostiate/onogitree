@@ -1,5 +1,6 @@
 import { Component, Match, Show, Switch, createSignal } from "solid-js";
-import { FolderTree, GitPullRequest } from "lucide-solid";
+import { FolderTree } from "lucide-solid";
+import { PrListPanel } from "../pr/PrListPanel";
 import { ChangesView } from "../repository/ChangesView";
 import { RepoTree } from "../repository/RepoTree";
 import { MultiRepoChangesPanel } from "../repository/changes/MultiRepoChangesPanel";
@@ -24,7 +25,7 @@ interface WorkspaceSidebarProps {
 const SidebarEmptyState: Component<{
   title: string;
   description: string;
-  icon: () => ReturnType<typeof GitPullRequest>;
+  icon: () => ReturnType<typeof FolderTree>;
 }> = (props) => (
   <div class="flex-1 flex flex-col items-center justify-center p-6 text-center gap-2">
     {props.icon()}
@@ -117,13 +118,7 @@ export const WorkspaceSidebar: Component<WorkspaceSidebarProps> = (props) => {
         </Match>
 
         <Match when={props.activeActivity === "prs"}>
-          <SidebarEmptyState
-            title="Pull Requests"
-            description="Cross-repository pull requests and review queues will appear here once GitHub integration is connected."
-            icon={() => (
-              <GitPullRequest class="w-8 h-8 text-theme-muted opacity-60" />
-            )}
-          />
+          <PrListPanel />
         </Match>
 
         <Match when={props.activeActivity === "explorer"}>
