@@ -1,17 +1,9 @@
 import { Component, For, Show } from "solid-js";
 import { ChevronRight, ChevronDown } from "lucide-solid";
-import { ParsedLine } from "./DiffInlineRow";
+import type { FileDiffSection } from "../../../utils/unifiedDiff";
 import { DiffInlineRow } from "./DiffInlineRow";
 import { DiffSplitRow } from "./DiffSplitRow";
 import { FileIcon } from "../../common/FileIcon";
-
-export interface FileDiffSection {
-  id: string;
-  filePath: string;
-  lines: ParsedLine[];
-  additions: number;
-  deletions: number;
-}
 
 interface DiffFileAccordionProps {
   section: FileDiffSection;

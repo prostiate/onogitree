@@ -10,11 +10,22 @@ import { repoStore } from "./repoStore";
 
 export type WorkspaceActivity = "git" | "prs" | "explorer" | "settings";
 
-export interface WorkspaceTab {
+interface WorkspaceTabBase {
   id: string;
-  kind: "history" | "pr" | "diff" | "file";
   title: string;
 }
+
+export interface WorkspacePrTab extends WorkspaceTabBase {
+  kind: "pr";
+  repoPath: string;
+  number: number;
+}
+
+export type WorkspaceTab =
+  | WorkspacePrTab
+  | (WorkspaceTabBase & {
+      kind: "history" | "diff" | "file";
+    });
 
 export function createWorkspaceStore(
   repositories: Accessor<readonly Pick<RepoStatus, "path" | "isDirty">[]>,

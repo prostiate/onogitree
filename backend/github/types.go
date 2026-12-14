@@ -26,15 +26,24 @@ type PullRequestSummary struct {
 // PullRequestDetail adds the review data and node IDs used by PR actions.
 type PullRequestDetail struct {
 	PullRequestSummary
-	NodeID        string           `json:"nodeId"`
-	Body          string           `json:"body"`
-	BaseRefName   string           `json:"baseRefName"`
-	HeadRefName   string           `json:"headRefName"`
-	Mergeable     string           `json:"mergeable"`
-	Checks        []PRCheckRun     `json:"checks"`
-	Files         []PRFile         `json:"files"`
-	ReviewThreads []PRReviewThread `json:"reviewThreads"`
-	PendingReview *PRPendingReview `json:"pendingReview,omitempty"`
+	NodeID        string                `json:"nodeId"`
+	Body          string                `json:"body"`
+	BaseRefName   string                `json:"baseRefName"`
+	HeadRefName   string                `json:"headRefName"`
+	Mergeable     string                `json:"mergeable"`
+	Labels        []string              `json:"labels"`
+	Reviewers     []string              `json:"reviewers"`
+	Conversation  []PRConversationEntry `json:"conversation"`
+	Checks        []PRCheckRun          `json:"checks"`
+	Files         []PRFile              `json:"files"`
+	ReviewThreads []PRReviewThread      `json:"reviewThreads"`
+	PendingReview *PRPendingReview      `json:"pendingReview,omitempty"`
+}
+
+// PRConversationEntry is a general comment or submitted review in the PR timeline.
+type PRConversationEntry struct {
+	PRComment
+	ReviewState string `json:"reviewState,omitempty"`
 }
 
 // PRCheckRun represents a CI check or status context on the pull request.

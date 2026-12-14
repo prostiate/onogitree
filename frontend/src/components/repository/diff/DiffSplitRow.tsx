@@ -1,21 +1,30 @@
-import { Component, createMemo } from "solid-js";
-import { ParsedLine } from "./DiffInlineRow";
+import { Component, createMemo, type JSX } from "solid-js";
+import type { ParsedLine } from "../../../utils/unifiedDiff";
 import { highlightCode } from "../../../utils/syntaxHighlight";
 
 interface DiffSplitRowProps {
   item: ParsedLine;
   filePath: string;
+  wordWrap?: boolean;
+  leftGutter?: JSX.Element;
+  rightGutter?: JSX.Element;
 }
 
 export const DiffSplitRow: Component<DiffSplitRowProps> = (props) => {
   const item = () => props.item;
+  const codeClass = () =>
+    `min-w-0 flex-1 font-mono text-theme-text ${
+      props.wordWrap === false
+        ? "overflow-x-auto whitespace-pre"
+        : "whitespace-pre-wrap [overflow-wrap:anywhere]"
+    }`;
 
   const highlightedOld = createMemo(() => {
     if (item().type === "deletion") {
       return highlightCode(item().line.slice(1), props.filePath);
     }
     if (item().type === "context") {
-      return highlightCode(item().line, props.filePath);
+      return highlightCode(item().line.slice(1), props.filePath);
     }
     return "";
   });
@@ -25,7 +34,7 @@ export const DiffSplitRow: Component<DiffSplitRowProps> = (props) => {
       return highlightCode(item().line.slice(1), props.filePath);
     }
     if (item().type === "context") {
-      return highlightCode(item().line, props.filePath);
+      return highlightCode(item().line.slice(1), props.filePath);
     }
     return "";
   });
@@ -61,20 +70,18 @@ export const DiffSplitRow: Component<DiffSplitRowProps> = (props) => {
               : "text-theme-text hover:bg-theme-hover"
         }`}
       >
-        <span class="w-8 text-right text-theme-muted select-none mr-2 text-[10.5px]">
+        {props.leftGutter}
+        <span class="w-8 shrink-0 text-right text-theme-muted select-none mr-2 text-[10.5px]">
           {item().oldLineNo || ""}
         </span>
-        <span class="mr-2 select-none flex-shrink-0">
+        <span class="mr-2 w-3 shrink-0 select-none">
           {item().type === "deletion" ? (
             <span class="text-theme-deleted font-bold">-</span>
           ) : (
             " "
           )}
         </span>
-        <pre
-          class="flex-1 whitespace-pre-wrap font-mono break-all text-theme-text"
-          innerHTML={highlightedOld()}
-        />
+        <pre class={codeClass()} innerHTML={highlightedOld()} />
       </div>
 
       {/* Right Column: New Version */}
@@ -87,20 +94,18 @@ export const DiffSplitRow: Component<DiffSplitRowProps> = (props) => {
               : "text-theme-text hover:bg-theme-hover"
         }`}
       >
-        <span class="w-8 text-right text-theme-muted select-none mr-2 text-[10.5px]">
+        {props.rightGutter}
+        <span class="w-8 shrink-0 text-right text-theme-muted select-none mr-2 text-[10.5px]">
           {item().newLineNo || ""}
         </span>
-        <span class="mr-2 select-none flex-shrink-0">
+        <span class="mr-2 w-3 shrink-0 select-none">
           {item().type === "addition" ? (
             <span class="text-theme-added font-bold">+</span>
           ) : (
             " "
           )}
         </span>
-        <pre
-          class="flex-1 whitespace-pre-wrap font-mono break-all text-theme-text"
-          innerHTML={highlightedNew()}
-        />
+        <pre class={codeClass()} innerHTML={highlightedNew()} />
       </div>
     </div>
   );

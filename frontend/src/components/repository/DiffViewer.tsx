@@ -10,8 +10,8 @@ import {
 import { Check, RotateCcw } from "lucide-solid";
 import { repoStore, type DiffSelection } from "../../store/repoStore";
 import { settingsStore } from "../../store/settingsStore";
-import { ParsedLine } from "./diff/DiffInlineRow";
-import { FileDiffSection, DiffFileAccordion } from "./diff/DiffFileAccordion";
+import { parseUnifiedDiff } from "../../utils/unifiedDiff";
+import { DiffFileAccordion } from "./diff/DiffFileAccordion";
 import { DiffHeader } from "./diff/DiffHeader";
 
 interface DiffViewerProps {
@@ -91,113 +91,12 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
     }),
   );
 
-  // Parse raw git diff stream into distinct FileDiffSection[]
-  const fileSections = createMemo<FileDiffSection[]>(() => {
-    const raw = diffContent();
-    if (!raw) return [];
-
-    const lines = raw.split("\n");
-    const sections: FileDiffSection[] = [];
-    let currentSection: FileDiffSection | null = null;
-    let oldLine = 0;
-    let newLine = 0;
-    let lineCounter = 0;
-
-    for (let idx = 0; idx < lines.length; idx++) {
-      const line = lines[idx];
-
-      // Detect start of a new file diff: "diff --git a/... b/..."
-      if (line.startsWith("diff --git")) {
-        if (currentSection) {
-          sections.push(currentSection);
-        }
-
-        const match = line.match(/diff --git a\/(.*) b\/(.*)/);
-        const path = match ? match[2] : `file-${sections.length + 1}`;
-
-        currentSection = {
-          id: `file-${sections.length}-${path}`,
-          filePath: path,
-          lines: [],
-          additions: 0,
-          deletions: 0,
-        };
-        oldLine = 0;
-        newLine = 0;
-      }
-
-      if (!currentSection) {
-        const fallbackPath =
-          selectedDiff()?.filePath && selectedDiff()?.filePath !== "__ALL__"
-            ? selectedDiff()!.filePath
-            : "diff-output";
-        currentSection = {
-          id: `file-0-${fallbackPath}`,
-          filePath: fallbackPath,
-          lines: [],
-          additions: 0,
-          deletions: 0,
-        };
-      }
-
-      lineCounter++;
-      let type: ParsedLine["type"] = "context";
-
-      if (
-        line.startsWith("diff --git") ||
-        line.startsWith("index ") ||
-        line.startsWith("---") ||
-        line.startsWith("+++")
-      ) {
-        type = "header";
-        currentSection.lines.push({ id: lineCounter, line, type });
-      } else if (line.startsWith("@@")) {
-        type = "hunk";
-        const match = line.match(/@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
-        if (match) {
-          oldLine = parseInt(match[1], 10) - 1;
-          newLine = parseInt(match[2], 10) - 1;
-        }
-        currentSection.lines.push({ id: lineCounter, line, type });
-      } else if (line.startsWith("+")) {
-        type = "addition";
-        newLine++;
-        currentSection.additions++;
-        currentSection.lines.push({
-          id: lineCounter,
-          line,
-          type,
-          newLineNo: newLine,
-        });
-      } else if (line.startsWith("-")) {
-        type = "deletion";
-        oldLine++;
-        currentSection.deletions++;
-        currentSection.lines.push({
-          id: lineCounter,
-          line,
-          type,
-          oldLineNo: oldLine,
-        });
-      } else {
-        type = "context";
-        oldLine++;
-        newLine++;
-        currentSection.lines.push({
-          id: lineCounter,
-          line,
-          type,
-          oldLineNo: oldLine,
-          newLineNo: newLine,
-        });
-      }
-    }
-
-    if (currentSection) {
-      sections.push(currentSection);
-    }
-
-    return sections;
+  const fileSections = createMemo(() => {
+    const path = selectedDiff()?.filePath;
+    return parseUnifiedDiff(
+      diffContent(),
+      path === "__ALL__" ? undefined : path,
+    );
   });
 
   const toggleFileCollapse = (fileId: string) => {

@@ -35,6 +35,9 @@ const detail: Awaited<ReturnType<typeof App.GetPullRequestDetail>> = {
   headRefName: "fix/tree",
   mergeable: "MERGEABLE",
   checks: [],
+  labels: [],
+  reviewers: [],
+  conversation: [],
   files: [
     {
       path: "tree.ts",
@@ -136,14 +139,53 @@ describe("createPrStore", () => {
     await store.deletePendingComment("comment");
     expect(store.pendingCommentsCount()).toBe(1);
 
-    await store.submitReview("COMMENT", "Please follow up.");
+    vi.mocked(App.GetPullRequestDetail).mockResolvedValueOnce({
+      ...detail,
+      reviewDecision: "APPROVED",
+      pendingReview: undefined,
+      convertValues: vi.fn(),
+    });
+    await store.submitReview("APPROVE", "Please follow up.");
     expect(App.SubmitReview).toHaveBeenCalledWith(
       "pr-1",
       "pending",
-      "COMMENT",
+      "APPROVE",
       "Please follow up.",
     );
     expect(store.pendingCommentsCount()).toBe(0);
+    expect(store.activePR()?.reviewDecision).toBe("APPROVED");
+  });
+
+  it("refreshes threads after publishing an inline comment outside a pending review", async () => {
+    const store = createRoot(createPrStore);
+    await store.openPR(repoPath, 1);
+    vi.mocked(App.AddInlineReviewComment).mockResolvedValue(comment);
+    vi.mocked(App.GetPullRequestDetail).mockResolvedValueOnce({
+      ...detail,
+      convertValues: vi.fn(),
+      reviewThreads: [
+        {
+          nodeId: "published",
+          path: "tree.ts",
+          line: 2,
+          diffSide: "RIGHT",
+          startDiffSide: "",
+          isResolved: false,
+          isOutdated: false,
+          comments: [comment],
+          convertValues: vi.fn(),
+        },
+      ],
+    });
+    await store.addInlineComment({
+      path: "tree.ts",
+      line: 2,
+      side: "RIGHT",
+      body: comment.body,
+      publishImmediately: true,
+    });
+    expect(store.activePR()?.reviewThreads[0]?.nodeId).toBe("published");
+    expect(store.pendingCommentsCount()).toBe(1);
   });
 
   it("shows auth-required state without listing PRs when gh is unauthenticated", async () => {

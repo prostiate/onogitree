@@ -1,6 +1,7 @@
 package github
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -20,7 +21,19 @@ const (
     pullRequest(number: $number) {
       id number title url author { login } state isDraft reviewDecision updatedAt
       body baseRefName headRefName mergeable
-      files(first: 100) { nodes { path additions deletions changeType viewerViewedState } }
+      labels(first: 100) { nodes { name } }
+      reviewRequests(first: 100) { nodes { requestedReviewer {
+        ... on User { login }
+        ... on Bot { login }
+        ... on Mannequin { login }
+        ... on Team { name }
+        ... on EnterpriseTeam { name }
+      } } }
+      comments(last: 100) { nodes { id author { login } body url createdAt } }
+      submittedReviews: reviews(last: 100, states: [APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED]) { nodes {
+        id author { login } body url submittedAt state
+      } }
+      files(first: 100) { ` + prFilePageFields + ` }
       reviewThreads(first: 100) { nodes {
         id path line startLine originalLine diffSide startDiffSide isResolved isOutdated
         comments(first: 100) { nodes { ...ReviewComment } }
@@ -189,8 +202,17 @@ func prComments(response prNodes[prCommentResponse]) []PRComment {
 type prDetailResponse struct {
 	prSummaryResponse
 	ID, Body, BaseRefName, HeadRefName, Mergeable string
-	Files                                         prNodes[PRFile]
-	ReviewThreads                                 prNodes[struct {
+	Files                                         prFilePage
+	Labels                                        prNodes[struct{ Name string }]
+	Comments                                      prNodes[prCommentResponse]
+	ReviewRequests                                prNodes[struct {
+		RequestedReviewer struct{ Login, Name string }
+	}]
+	SubmittedReviews prNodes[struct {
+		prCommentResponse
+		State, SubmittedAt string
+	}]
+	ReviewThreads prNodes[struct {
 		PRReviewThread
 		ID       string
 		Comments prNodes[prCommentResponse] `json:"comments"`
@@ -212,6 +234,9 @@ type prStatusRollup struct {
 
 // GetPullRequestDetail loads review state and CI checks in a single GraphQL request.
 func (c *Client) GetPullRequestDetail(ctx context.Context, repoPath string, number int) (*PullRequestDetail, error) {
+	ctx, cancel := context.WithTimeout(ctx, commandTimeout)
+	defer cancel()
+
 	owner, repo, err := c.resolvePRRepo(ctx, repoPath, number)
 	if err != nil {
 		return nil, err
@@ -234,6 +259,10 @@ func (c *Client) GetPullRequestDetail(ctx context.Context, repoPath string, numb
 	if pr == nil || pr.ID == "" {
 		return nil, errors.New("pull request detail is missing from the GraphQL response")
 	}
+	files, err := c.readPRFiles(ctx, repoPath, owner, repo, number, pr.Files)
+	if err != nil {
+		return nil, err
+	}
 	detail := &PullRequestDetail{
 		PullRequestSummary: pr.summary(repoPath, owner, repo),
 		NodeID:             pr.ID,
@@ -241,10 +270,11 @@ func (c *Client) GetPullRequestDetail(ctx context.Context, repoPath string, numb
 		BaseRefName:        pr.BaseRefName,
 		HeadRefName:        pr.HeadRefName,
 		Mergeable:          pr.Mergeable,
-		Files:              append([]PRFile{}, pr.Files.Nodes...),
+		Files:              files,
 		Checks:             []PRCheckRun{},
 		ReviewThreads:      make([]PRReviewThread, 0, len(pr.ReviewThreads.Nodes)),
 	}
+	detail.Labels, detail.Reviewers, detail.Conversation = pr.overview()
 	for _, node := range pr.ReviewThreads.Nodes {
 		thread := node.PRReviewThread
 		thread.NodeID = node.ID
@@ -269,6 +299,38 @@ func (c *Client) GetPullRequestDetail(ctx context.Context, repoPath string, numb
 		}
 	}
 	return detail, nil
+}
+
+func (pr *prDetailResponse) overview() ([]string, []string, []PRConversationEntry) {
+	labels := make([]string, 0, len(pr.Labels.Nodes))
+	for _, label := range pr.Labels.Nodes {
+		labels = append(labels, label.Name)
+	}
+	reviewers := []string{}
+	addReviewer := func(name string) {
+		if name != "" && !slices.Contains(reviewers, name) {
+			reviewers = append(reviewers, name)
+		}
+	}
+	for _, request := range pr.ReviewRequests.Nodes {
+		reviewer := request.RequestedReviewer
+		addReviewer(cmp.Or(reviewer.Login, reviewer.Name))
+	}
+	conversation := make([]PRConversationEntry, 0, len(pr.Comments.Nodes)+len(pr.SubmittedReviews.Nodes))
+	for _, comment := range prComments(pr.Comments) {
+		conversation = append(conversation, PRConversationEntry{PRComment: comment})
+	}
+	for _, review := range pr.SubmittedReviews.Nodes {
+		addReviewer(review.Author.Login)
+		conversation = append(conversation, PRConversationEntry{
+			PRComment:   PRComment{NodeID: review.ID, Author: review.Author.Login, Body: review.Body, URL: review.URL, CreatedAt: review.SubmittedAt},
+			ReviewState: review.State,
+		})
+	}
+	slices.SortStableFunc(conversation, func(a, b PRConversationEntry) int {
+		return strings.Compare(a.CreatedAt, b.CreatedAt)
+	})
+	return labels, reviewers, conversation
 }
 
 // GetPullRequestDiff returns the unified diff emitted by gh.

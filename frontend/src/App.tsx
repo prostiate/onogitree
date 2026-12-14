@@ -1,25 +1,26 @@
 import {
   Component,
+  Match,
+  Switch,
   Show,
   createEffect,
   createSignal,
+  lazy,
   on,
   onCleanup,
   onMount,
 } from "solid-js";
-import { FolderGit2, Plus } from "lucide-solid";
 import { ActivityRail } from "./components/layout/ActivityRail";
 import { LoadingScreen } from "./components/layout/LoadingScreen";
 import { StatusBar } from "./components/layout/StatusBar";
 import { TopToolbar } from "./components/layout/TopToolbar";
+import { WorkspaceHistoryView } from "./components/layout/WorkspaceHistoryView";
 import { WorkspaceSidebar } from "./components/layout/WorkspaceSidebar";
 import {
   HISTORY_TAB_ID,
   WorkspaceTabBar,
 } from "./components/layout/WorkspaceTabBar";
 import { DiffViewer } from "./components/repository/DiffViewer";
-import { RepoDashboard } from "./components/repository/RepoDashboard";
-import { HistoryCanvas } from "./components/history/HistoryCanvas";
 import { BranchPicker } from "./components/modals/BranchPicker";
 import { DiagnosticsModal } from "./components/modals/DiagnosticsModal";
 import { ErrorDialog } from "./components/modals/ErrorDialog";
@@ -37,6 +38,8 @@ import {
   type WorkspaceTab,
 } from "./store/workspaceStore";
 import type { RepoStatus } from "./types/git";
+
+const PrDetailView = lazy(() => import("./components/pr/PrDetailView"));
 
 const DIFF_TAB_ID = "diff:active";
 const DEFAULT_SIDEBAR_WIDTH = 380;
@@ -72,14 +75,17 @@ export const App: Component = () => {
 
   const sidebarSide = () => settingsStore.settings().sidebarSide;
   const selectedRepo = () => repoStore.selectedRepo();
-  const activeDynamicTab = () => {
-    const id = workspaceStore.activeTabId();
-    if (!id || id === HISTORY_TAB_ID) return null;
-    return (
-      workspaceStore
-        .openTabs()
-        .find((tab) => tab.id === id && tab.kind !== "history") ?? null
-    );
+  const activeDynamicTab = () =>
+    workspaceStore
+      .openTabs()
+      .find(
+        (tab) =>
+          tab.id === workspaceStore.activeTabId() && tab.kind !== "history",
+      );
+
+  const activePrTab = () => {
+    const tab = activeDynamicTab();
+    return tab?.kind === "pr" ? tab : undefined;
   };
 
   const toggleSidebar = () => setIsSidebarCollapsed((v) => !v);
@@ -288,70 +294,36 @@ export const App: Component = () => {
             <Show
               when={!activeDynamicTab()}
               fallback={
-                <Show
-                  when={
-                    activeDynamicTab()?.kind === "diff" &&
-                    repoStore.selectedFileDiff()
-                  }
+                <Switch
                   fallback={
-                    <div class="flex-1 flex flex-col items-center justify-center p-8 text-center gap-3">
-                      <h2 class="text-section text-theme-text">
-                        {activeDynamicTab()?.title}
-                      </h2>
-                      <p class="text-meta text-theme-muted max-w-sm">
-                        This workspace tab will display its dedicated view once
-                        the panel is connected.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={handleSelectHistory}
-                        class="px-3 py-1.5 rounded bg-theme-accent-soft text-theme-text hover:bg-theme-hover text-meta font-medium cursor-pointer transition-colors"
-                      >
-                        Return to History
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      class="m-4 self-start text-meta text-theme-accent"
+                      onClick={handleSelectHistory}
+                    >
+                      Return to History
+                    </button>
                   }
                 >
-                  <div class="flex-1 flex flex-col overflow-hidden bg-theme-canvas">
+                  <Match
+                    when={
+                      activeDynamicTab()?.kind === "diff" &&
+                      repoStore.selectedFileDiff()
+                    }
+                  >
                     <DiffViewer />
-                  </div>
-                </Show>
+                  </Match>
+                  <Match when={activePrTab()} keyed>
+                    {(tab) => <PrDetailView tab={tab} />}
+                  </Match>
+                </Switch>
               }
             >
-              <HistoryCanvas>
-                <Show
-                  when={selectedRepo()}
-                  fallback={
-                    <div class="flex-1 flex flex-col items-center justify-center p-8 text-center text-theme-muted">
-                      <FolderGit2 class="w-12 h-12 text-theme-muted mb-3 opacity-40" />
-                      <h2 class="text-section text-theme-text mb-1">
-                        No Repository Selected
-                      </h2>
-                      <p class="text-meta max-w-sm mb-4">
-                        Open a repository from the sidebar or click Open Repo to
-                        scan a folder containing multiple Git projects.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setIsOpenRepoOpen(true)}
-                        class="px-4 py-2 bg-theme-accent text-theme-on-accent hover:opacity-90 font-medium rounded text-meta flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <Plus class="w-4 h-4" />
-                        <span>Open or Scan Repositories</span>
-                      </button>
-                    </div>
-                  }
-                >
-                  {(repo) => (
-                    <div class="flex-1 flex flex-col overflow-hidden">
-                      <RepoDashboard
-                        repo={repo()}
-                        onBranchPickerOpen={() => setBranchPickerRepo(repo())}
-                      />
-                    </div>
-                  )}
-                </Show>
-              </HistoryCanvas>
+              <WorkspaceHistoryView
+                repo={selectedRepo()}
+                onOpenRepo={() => setIsOpenRepoOpen(true)}
+                onBranchPickerOpen={setBranchPickerRepo}
+              />
             </Show>
           </div>
         </main>

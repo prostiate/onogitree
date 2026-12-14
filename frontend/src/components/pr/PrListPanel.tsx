@@ -1,11 +1,4 @@
-import {
-  For,
-  Match,
-  Show,
-  Switch,
-  createSignal,
-  type Component,
-} from "solid-js";
+import { For, Match, Show, Switch, type Component } from "solid-js";
 import { RefreshCw } from "lucide-solid";
 import { prStore } from "../../store/prStore";
 import { workspaceStore } from "../../store/workspaceStore";
@@ -55,26 +48,14 @@ function loadSelectedPRs() {
 }
 
 export const PrListPanel: Component = () => {
-  const [opening, setOpening] = createSignal<PullRequestSummary | null>(null);
-  const [openError, setOpenError] = createSignal<string | null>(null);
-
-  async function openPR(pr: PullRequestSummary) {
-    if (opening() === pr) return;
-    setOpening(pr);
-    setOpenError(null);
-    try {
-      const detail = await prStore.openPR(pr.repoPath, pr.number);
-      if (!detail) return;
-      workspaceStore.openTab({
-        id: prTabId(pr),
-        kind: "pr",
-        title: `#${pr.number} ${pr.title}`,
-      });
-    } catch (error) {
-      setOpenError(error instanceof Error ? error.message : String(error));
-    } finally {
-      if (opening() === pr) setOpening(null);
-    }
+  function openPR(pr: PullRequestSummary) {
+    workspaceStore.openTab({
+      id: prTabId(pr),
+      kind: "pr",
+      title: `#${pr.number} ${pr.title}`,
+      repoPath: pr.repoPath,
+      number: pr.number,
+    });
   }
 
   return (
@@ -196,19 +177,6 @@ export const PrListPanel: Component = () => {
             </For>
           </ul>
         </Show>
-        <Show when={opening()}>
-          <p role="status" class="px-3 py-2 text-meta text-theme-muted">
-            Opening #{opening()?.number}…
-          </p>
-        </Show>
-        <Show when={openError()}>
-          <p
-            role="alert"
-            class="break-words px-3 py-2 text-meta text-theme-deleted"
-          >
-            Couldn’t open pull request. {openError()}
-          </p>
-        </Show>
         <Show
           when={
             prStore.listState() === "ready" && !prStore.filteredPRs().length
@@ -240,7 +208,7 @@ export const PrListPanel: Component = () => {
                   <button
                     type="button"
                     aria-current={selected() ? "true" : undefined}
-                    onClick={() => void openPR(pr)}
+                    onClick={() => openPR(pr)}
                     class="block w-full cursor-pointer border-l border-transparent px-3 py-2 text-left hover:bg-theme-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-theme-accent"
                     classList={{
                       "border-l-theme-accent bg-theme-accent-soft": selected(),

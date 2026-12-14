@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { parseUnifiedDiff } from "./unifiedDiff";
+
+describe("parseUnifiedDiff", () => {
+  it("preserves paths and assigns lines only inside the hunk", () => {
+    const [file] = parseUnifiedDiff(
+      [
+        'diff --git "a/old name" "b/renamed\\303\\251 name"',
+        "rename from old name",
+        'rename to "renamed\\303\\251 name"',
+        "--- a/old name",
+        "+++ b/renamedé name",
+        "@@ -9,2 +15,2 @@",
+        "---deleted",
+        "+++added",
+        " shared",
+        "\\ No newline at end of file",
+        "",
+      ].join("\n"),
+    );
+
+    expect(file.filePath).toBe("renamedé name");
+    expect(
+      file.lines
+        .slice(-4)
+        .map(({ type, oldLineNo, newLineNo }) => [type, oldLineNo, newLineNo]),
+    ).toEqual([
+      ["deletion", 9, undefined],
+      ["addition", undefined, 15],
+      ["context", 10, 16],
+      ["header", undefined, undefined],
+    ]);
+  });
+
+  it("keeps deleted, binary, and unquoted paths containing b/ intact", () => {
+    expect(
+      parseUnifiedDiff(
+        [
+          "diff --git a/a b/notes.txt b/a b/notes.txt",
+          "--- a/a b/notes.txt",
+          "+++ /dev/null",
+          "@@ -1 +0,0 @@",
+          "-deleted",
+          "diff --git a/bin.png b/bin.png",
+          "Binary files a/bin.png and b/bin.png differ",
+        ].join("\n"),
+      ).map(({ filePath }) => filePath),
+    ).toEqual(["a b/notes.txt", "bin.png"]);
+  });
+});

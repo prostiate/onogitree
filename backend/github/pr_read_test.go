@@ -105,7 +105,10 @@ func TestGetPullRequestDetailMapsReviewAndChecks(t *testing.T) {
 			"id":"PR_id","number":42,"title":"Tree","body":"PR body","author":{"login":"octocat"},
 			"url":"https://github.com/octo/tree/pull/42","state":"OPEN","isDraft":false,"reviewDecision":"REVIEW_REQUIRED",
 			"updatedAt":"2026-12-14T10:00:00Z","baseRefName":"main","headRefName":"topic","mergeable":"MERGEABLE",
-			"files":{"nodes":[
+			"labels":{"nodes":[{"name":"bug"}]},
+            "reviewRequests":{"nodes":[{"requestedReviewer":{"login":"reviewer"}},{"requestedReviewer":{"name":"Core","slug":"core"}}]},
+            "comments":{"nodes":[{"id":"issue","author":{"login":"octocat"},"body":"Ready to review","createdAt":"2026-12-14T07:00:00Z"}]},
+            "files":{"nodes":[
 				{"path":"a.go","additions":3,"deletions":1,"changeType":"MODIFIED","viewerViewedState":"VIEWED"},
 				{"path":"b.go","changeType":"ADDED","viewerViewedState":"UNVIEWED"},
 				{"path":"c.go","changeType":"MODIFIED","viewerViewedState":"DISMISSED"}
@@ -115,8 +118,8 @@ func TestGetPullRequestDetailMapsReviewAndChecks(t *testing.T) {
 				"comments":{"nodes":[{"id":"comment","author":{"login":"reviewer"},"body":"Done","url":"https://github.com/octo/tree/pull/42#discussion_r1","createdAt":"2026-12-14T08:00:00Z"}]}},
 				{"id":"outdated","path":"b.go","line":null,"startLine":null,"originalLine":3,"diffSide":"LEFT","startDiffSide":null,"isResolved":false,"isOutdated":true,"comments":{"nodes":[]}}
 			]},
+			"submittedReviews":{"nodes":[{"id":"submitted","state":"COMMENTED","author":{"login":"me"},"body":"Reviewed","submittedAt":"2026-12-14T08:30:00Z"}]},
 			"reviews":{"nodes":[
-				{"id":"submitted","state":"COMMENTED","viewerDidAuthor":true,"comments":{"nodes":[]}},
 				{"id":"pending","state":"PENDING","viewerDidAuthor":true,"body":"Draft body",
 				"comments":{"nodes":[{"id":"draft","author":{"login":"me"},"body":"Draft comment","url":"https://github.com/octo/tree/pull/42#discussion_r2","createdAt":"2026-12-14T09:00:00Z"}]}},
 				{"id":"other","state":"PENDING","viewerDidAuthor":false,"comments":{"nodes":[]}}
@@ -139,6 +142,13 @@ func TestGetPullRequestDetailMapsReviewAndChecks(t *testing.T) {
 	if got.PullRequestSummary != wantSummary || got.NodeID != "PR_id" || got.Body != "PR body" ||
 		got.BaseRefName != "main" || got.HeadRefName != "topic" || got.Mergeable != "MERGEABLE" {
 		t.Fatalf("unexpected detail metadata: %+v", got)
+	}
+
+	if !slices.Equal(got.Labels, []string{"bug"}) || !slices.Equal(got.Reviewers, []string{"reviewer", "Core", "me"}) {
+		t.Fatalf("unexpected labels and reviewers: %v, %v", got.Labels, got.Reviewers)
+	}
+	if len(got.Conversation) != 2 || got.Conversation[0].NodeID != "issue" || got.Conversation[1].Body != "Reviewed" || got.Conversation[1].ReviewState != "COMMENTED" {
+		t.Fatalf("unexpected conversation: %+v", got.Conversation)
 	}
 
 	wantFiles := []PRFile{
@@ -201,5 +211,28 @@ func TestGetPullRequestDiffReturnsUnifiedDiff(t *testing.T) {
 	got, err := client.GetPullRequestDiff(context.Background(), dir, 42)
 	if err != nil || got != diff {
 		t.Fatalf("GetPullRequestDiff() = (%q, %v), want %q", got, err, diff)
+	}
+}
+
+func TestGetPullRequestDetailLoadsAllFilePages(t *testing.T) {
+	dir := prReadRepo(t, "https://github.com/octo/tree.git")
+	calls := 0
+	client := NewClient(git.NewCommandRunner(""), prReadGHFunc(func(_ context.Context, _ string, args ...string) (string, error) {
+		calls++
+		if calls == 1 {
+			return `{"data":{"repository":{"pullRequest":{"id":"PR_id","files":{"nodes":[{"path":"first.go","viewerViewedState":"VIEWED"}],"pageInfo":{"hasNextPage":true,"endCursor":"next"}}}}}}`, nil
+		}
+		if !slices.Contains(args, "cursor=next") || !slices.Contains(args, "number=42") {
+			return "", fmt.Errorf("missing pagination arguments: %v", args)
+		}
+		return `{"data":{"repository":{"pullRequest":{"files":{"nodes":[{"path":"second.go","viewerViewedState":"UNVIEWED"}],"pageInfo":{"hasNextPage":false}}}}}}`, nil
+	}))
+	got, err := client.GetPullRequestDetail(context.Background(), dir, 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []PRFile{{Path: "first.go", ViewerViewedState: "VIEWED"}, {Path: "second.go", ViewerViewedState: "UNVIEWED"}}
+	if !slices.Equal(got.Files, want) || calls != 2 {
+		t.Fatalf("got files %v in %d calls, want %v in two calls", got.Files, calls, want)
 	}
 }

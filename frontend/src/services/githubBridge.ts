@@ -25,6 +25,9 @@ export const githubBridge = {
     const pending = detail.pendingReview;
     return {
       ...detail,
+      labels: detail.labels ?? [],
+      reviewers: detail.reviewers ?? [],
+      conversation: detail.conversation ?? [],
       checks: detail.checks ?? [],
       files: detail.files ?? [],
       reviewThreads: (detail.reviewThreads ?? []).map((thread) => ({
@@ -39,6 +42,7 @@ export const githubBridge = {
   },
   getPullRequestDiff: App.GetPullRequestDiff,
   setFileViewed: App.SetFileViewed,
+  addIssueComment: App.AddIssueComment,
   startPendingReview: App.StartPendingReview,
   addInlineReviewComment(input: github.InlineCommentInput): Promise<PRComment> {
     return App.AddInlineReviewComment(input);

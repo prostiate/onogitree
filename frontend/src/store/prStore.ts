@@ -5,6 +5,7 @@ import type {
   InlineCommentDraft,
   MergeMethod,
   PullRequestDetail,
+  PRReviewThread,
   ReviewEvent,
 } from "../types/github";
 
@@ -12,6 +13,7 @@ export function createPrStore() {
   const list = createPrListState();
   const [activePR, setActivePR] = createSignal<PullRequestDetail | null>(null);
   const [activePRDiff, setActivePRDiff] = createSignal("");
+  const [refreshFailure, setRefreshFailure] = createSignal<string | null>(null);
   const viewedMutations = new Set<string>();
   const threadMutations = new Set<string>();
   const draftMutations = new Map<string, Promise<void>>();
@@ -38,6 +40,7 @@ export function createPrStore() {
       ]);
       if (request !== detailRequest) return undefined;
       batch(() => {
+        setRefreshFailure(null);
         setActivePR(detail);
         setActivePRDiff(diff);
       });
@@ -55,6 +58,84 @@ export function createPrStore() {
     setActivePR((current) =>
       current?.nodeId === nodeId ? update(current) : current,
     );
+  }
+
+  async function refreshDetail(
+    pr: PullRequestDetail,
+    apply: (
+      current: PullRequestDetail,
+      fresh: PullRequestDetail,
+    ) => PullRequestDetail,
+  ) {
+    try {
+      const fresh = await githubBridge.getPullRequestDetail(
+        pr.repoPath,
+        pr.number,
+      );
+      if (fresh.nodeId === pr.nodeId) {
+        updateActivePR(pr.nodeId, (current) => apply(current, fresh));
+      }
+    } catch {
+      if (activePR()?.nodeId === pr.nodeId) setRefreshFailure(pr.nodeId);
+    }
+  }
+
+  function refreshReview(pr: PullRequestDetail) {
+    const before = new Map(
+      pr.reviewThreads.map((thread) => [thread.nodeId, thread.isResolved]),
+    );
+    return refreshDetail(pr, (current, fresh) => {
+      const localThreads = new Map(
+        current.reviewThreads.map((thread) => [thread.nodeId, thread]),
+      );
+      const draftIds = new Set(
+        current.pendingReview?.comments.map((comment) => comment.nodeId),
+      );
+      const freshIds = new Set(
+        fresh.reviewThreads.flatMap((thread) =>
+          thread.comments.map((comment) => comment.nodeId),
+        ),
+      );
+      const localDrafts = (thread: PRReviewThread) =>
+        thread.comments.filter(
+          (comment) =>
+            draftIds.has(comment.nodeId) && !freshIds.has(comment.nodeId),
+        );
+      const threads = fresh.reviewThreads.map((thread) => {
+        const local = localThreads.get(thread.nodeId);
+        localThreads.delete(thread.nodeId);
+        if (!local) return thread;
+        return {
+          ...thread,
+          isResolved:
+            local.isResolved !== before.get(thread.nodeId)
+              ? local.isResolved
+              : thread.isResolved,
+          comments: [...thread.comments, ...localDrafts(local)],
+        };
+      });
+      for (const thread of localThreads.values()) {
+        const comments = localDrafts(thread);
+        if (comments.length) threads.push({ ...thread, comments });
+      }
+      return {
+        ...current,
+        reviewDecision: fresh.reviewDecision,
+        reviewers: fresh.reviewers,
+        reviewThreads: threads,
+        conversation: fresh.conversation,
+      };
+    });
+  }
+
+  async function addGeneralComment(body: string) {
+    const pr = activePR();
+    if (!pr) return;
+    await githubBridge.addIssueComment(pr.repoPath, pr.number, body);
+    await refreshDetail(pr, (current, fresh) => ({
+      ...current,
+      conversation: fresh.conversation,
+    }));
   }
 
   async function toggleFileViewed(path: string) {
@@ -145,6 +226,25 @@ export function createPrStore() {
         updateActivePR(pr.nodeId, (current) => ({
           ...current,
           pendingReview: draft,
+          reviewThreads: target.threadNodeId
+            ? current.reviewThreads.map((thread) =>
+                thread.nodeId === target.threadNodeId
+                  ? { ...thread, comments: [...thread.comments, comment] }
+                  : thread,
+              )
+            : [
+                ...current.reviewThreads,
+                {
+                  nodeId: `pending:${comment.nodeId}`,
+                  path: target.path,
+                  line: target.line,
+                  diffSide: target.side,
+                  startDiffSide: "",
+                  isResolved: false,
+                  isOutdated: false,
+                  comments: [comment],
+                },
+              ],
         }));
       } else if (target.threadNodeId) {
         updateActivePR(pr.nodeId, (current) => ({
@@ -155,6 +255,8 @@ export function createPrStore() {
               : thread,
           ),
         }));
+      } else {
+        await refreshReview(pr);
       }
     });
   }
@@ -170,6 +272,14 @@ export function createPrStore() {
       updateActivePR(pr.nodeId, (current) => ({
         ...current,
         pendingReview: { ...review, comments },
+        reviewThreads: current.reviewThreads.flatMap((thread) => {
+          if (!thread.comments.some((comment) => comment.nodeId === id))
+            return [thread];
+          const remaining = thread.comments.filter(
+            (comment) => comment.nodeId !== id,
+          );
+          return remaining.length ? [{ ...thread, comments: remaining }] : [];
+        }),
       }));
     });
   }
@@ -182,10 +292,20 @@ export function createPrStore() {
         event,
         body,
       );
+      const draftIds = new Set(
+        pr.pendingReview?.comments.map((comment) => comment.nodeId),
+      );
       updateActivePR(pr.nodeId, (current) => ({
         ...current,
         pendingReview: undefined,
+        reviewThreads: current.reviewThreads.flatMap((thread) => {
+          const comments = thread.comments.filter(
+            (comment) => !draftIds.has(comment.nodeId),
+          );
+          return comments.length ? [{ ...thread, comments }] : [];
+        }),
       }));
+      await refreshReview(pr);
     });
   }
 
@@ -234,6 +354,9 @@ export function createPrStore() {
     openPR,
     viewedProgress,
     pendingCommentsCount,
+    refreshFailed: () =>
+      Boolean(activePR() && refreshFailure() === activePR()?.nodeId),
+    addGeneralComment,
     toggleFileViewed,
     addInlineComment,
     deletePendingComment,
