@@ -9,17 +9,17 @@ import type {
 
 export type HistoryMode = "timeline" | "grouped";
 export type BranchScope = "current" | "all";
+export type HistoryLimit = 25 | 50 | 100;
 
 interface SelectedCommit {
   repoPath: string;
   hash: string;
 }
 
-const historyLimit = 25;
-
 export function createHistoryStore() {
   const [historyMode, setHistoryMode] = createSignal<HistoryMode>("timeline");
   const [branchScope, updateBranchScope] = createSignal<BranchScope>("current");
+  const [historyLimit, updateHistoryLimit] = createSignal<HistoryLimit>(25);
   const [searchQuery, setSearchQuery] = createSignal("");
   const [repoFilter, setRepoFilter] = createSignal<string | null>(null);
   const [commits, setCommits] = createSignal<MultiRepoCommit[]>([]);
@@ -75,15 +75,12 @@ export function createHistoryStore() {
     paths: string[],
     scope: BranchScope,
   ): Promise<MultiRepoHistoryResult> {
+    const limit = historyLimit();
     if (paths.length !== 1 || scope === "all") {
-      return WailsBridge.getMultiRepoHistory(
-        paths,
-        historyLimit,
-        scope === "all",
-      );
+      return WailsBridge.getMultiRepoHistory(paths, limit, scope === "all");
     }
     const [repoPath] = paths;
-    const recent = await WailsBridge.getRecentCommits(repoPath, historyLimit);
+    const recent = await WailsBridge.getRecentCommits(repoPath, limit);
     const repoName = repoPath.split(/[\\/]/).filter(Boolean).at(-1) ?? repoPath;
     return {
       commits: (recent ?? []).map((commit) => ({
@@ -219,6 +216,16 @@ export function createHistoryStore() {
     historyMode,
     setHistoryMode,
     branchScope,
+    historyLimit,
+    setHistoryLimit(limit: HistoryLimit) {
+      if (historyLimit() === limit) return;
+      commitCache.clear();
+      pending.clear();
+      return batch(() => {
+        updateHistoryLimit(limit);
+        return loadHistoryForSelection(activePaths);
+      });
+    },
     searchQuery,
     setSearchQuery,
     repoFilter,

@@ -182,7 +182,7 @@ export const HistoryCanvas: Component<HistoryCanvasProps> = (props) => {
 
   return (
     <Show
-      when={workspaceStore.effectiveRepoPaths().length > 1}
+      when={workspaceStore.effectiveRepoPaths().length > 0}
       fallback={props.children}
     >
       <div

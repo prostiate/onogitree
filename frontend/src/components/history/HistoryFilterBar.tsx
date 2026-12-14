@@ -3,6 +3,7 @@ import { ChevronsDownUp, ChevronsUpDown, RefreshCw, Search } from "lucide-solid"
 import {
   historyStore,
   type BranchScope,
+  type HistoryLimit,
   type HistoryMode,
 } from "../../store/historyStore";
 import type { RepoStatus } from "../../types/git";
@@ -24,6 +25,7 @@ const scopes: { value: BranchScope; label: string }[] = [
   { value: "current", label: "Current" },
   { value: "all", label: "All branches" },
 ];
+const limits: readonly HistoryLimit[] = [25, 50, 100];
 
 const segment =
   "px-2 py-1 whitespace-nowrap cursor-pointer rounded-sm hover:bg-theme-hover aria-pressed:bg-theme-accent-soft aria-pressed:font-semibold aria-pressed:text-theme-text";
@@ -96,6 +98,25 @@ export const HistoryFilterBar: Component<HistoryFilterBarProps> = (props) => {
         }
       />
     </label>
+    <div
+      role="group"
+      aria-label="Commits per repository"
+      class="flex gap-0.5 rounded border border-theme-control-border p-0.5 shrink-0"
+    >
+      <For each={limits}>
+        {(limit) => (
+          <button
+            type="button"
+            class={segment}
+            aria-pressed={historyStore.historyLimit() === limit}
+            title={`Load up to ${limit} commits per repository`}
+            onClick={() => void historyStore.setHistoryLimit(limit)}
+          >
+            {limit}
+          </button>
+        )}
+      </For>
+    </div>
     <Show when={props.showExpandToggle && props.onToggleExpandAll}>
       <button
         type="button"

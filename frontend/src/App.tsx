@@ -158,7 +158,7 @@ export const App: Component = () => {
 
   createEffect(
     on(workspaceStore.effectiveRepoPaths, (paths) => {
-      void historyStore.loadHistoryForSelection(paths.length > 1 ? paths : []);
+      void historyStore.loadHistoryForSelection(paths);
       void prStore.loadPRs(paths);
     }),
   );
