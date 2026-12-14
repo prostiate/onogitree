@@ -9,6 +9,7 @@ interface HistoryCommitRowProps {
   selected: boolean;
   showRepo?: boolean;
   onSelect: (trigger: HTMLButtonElement) => void;
+  onContextMenu?: (commit: MultiRepoCommit, event: MouseEvent) => void;
 }
 
 export const HistoryCommitRow: Component<HistoryCommitRowProps> = (props) => {
@@ -26,8 +27,14 @@ export const HistoryCommitRow: Component<HistoryCommitRowProps> = (props) => {
   return (
     <button
       type="button"
+      data-commit-key={`${props.commit.repoPath}::${props.commit.hash}`}
       aria-pressed={props.selected}
       onClick={(event) => props.onSelect(event.currentTarget)}
+      onContextMenu={(event) => {
+        if (!props.onContextMenu) return;
+        event.preventDefault();
+        props.onContextMenu(props.commit, event);
+      }}
       class="grid w-full min-w-0 cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 border-b border-l border-theme-border px-3 py-2 text-left focus-visible:outline-offset-[-2px]"
       classList={{
         "bg-theme-accent-soft border-l-theme-accent": props.selected,

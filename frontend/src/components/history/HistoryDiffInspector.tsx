@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, Show, type Component } from "solid-js";
-import { X } from "lucide-solid";
+import { Columns2, ExternalLink, LocateFixed, X } from "lucide-solid";
 import { historyStore } from "../../store/historyStore";
 import type { MultiRepoCommit } from "../../types/git";
 import { DiffViewer } from "../repository/DiffViewer";
@@ -12,6 +12,9 @@ const MAX_HEIGHT = 75;
 interface HistoryDiffInspectorProps {
   commit: MultiRepoCommit;
   onClose: () => void;
+  onLocateCommit?: () => void;
+  onOpenInTab?: () => void;
+  onOpenInSplit?: () => void;
 }
 
 export const HistoryDiffInspector: Component<HistoryDiffInspectorProps> = (
@@ -116,15 +119,50 @@ export const HistoryDiffInspector: Component<HistoryDiffInspectorProps> = (
             {props.commit.subject || "(No commit message)"}
           </p>
         </div>
-        <button
-          type="button"
-          aria-label="Close Commit Diff Inspector"
-          title="Close Commit Diff Inspector"
-          class="shrink-0 cursor-pointer rounded p-1 text-theme-muted hover:bg-theme-hover hover:text-theme-text"
-          onClick={props.onClose}
-        >
-          <X size={16} aria-hidden="true" />
-        </button>
+        <div class="flex shrink-0 items-center gap-1">
+          <Show when={props.onLocateCommit}>
+            <button
+              type="button"
+              aria-label="Scroll to commit in list"
+              title="Scroll to commit in list"
+              class="shrink-0 cursor-pointer rounded p-1 text-theme-muted hover:bg-theme-hover hover:text-theme-text"
+              onClick={() => props.onLocateCommit?.()}
+            >
+              <LocateFixed size={15} aria-hidden="true" />
+            </button>
+          </Show>
+          <Show when={props.onOpenInTab}>
+            <button
+              type="button"
+              aria-label="Open diff in new tab"
+              title="Open diff in new tab"
+              class="shrink-0 cursor-pointer rounded p-1 text-theme-muted hover:bg-theme-hover hover:text-theme-text"
+              onClick={() => props.onOpenInTab?.()}
+            >
+              <ExternalLink size={15} aria-hidden="true" />
+            </button>
+          </Show>
+          <Show when={props.onOpenInSplit}>
+            <button
+              type="button"
+              aria-label="Open diff in split view"
+              title="Open diff in split view"
+              class="shrink-0 cursor-pointer rounded p-1 text-theme-muted hover:bg-theme-hover hover:text-theme-text"
+              onClick={() => props.onOpenInSplit?.()}
+            >
+              <Columns2 size={15} aria-hidden="true" />
+            </button>
+          </Show>
+          <button
+            type="button"
+            aria-label="Close Commit Diff Inspector"
+            title="Close Commit Diff Inspector"
+            class="shrink-0 cursor-pointer rounded p-1 text-theme-muted hover:bg-theme-hover hover:text-theme-text"
+            onClick={props.onClose}
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
       </div>
       <div class="shrink-0 px-3 py-1.5 border-b border-theme-border text-meta">
         <Show

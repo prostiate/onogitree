@@ -126,4 +126,64 @@ describe("workspaceStore", () => {
       expect(store.activeTabId()).toBe("file");
       dispose();
     }));
+
+  it("supports up to 4 split panes, independent commit-diff tabs, and auto-closing empty secondary panes", () =>
+    createRoot((dispose) => {
+      const store = createWorkspaceStore(() => repos);
+      const history = {
+        id: "history",
+        kind: "history",
+        title: "History",
+      } as const;
+      const commitA = {
+        id: "commit:/repo1:aaaa111",
+        kind: "commit-diff",
+        title: "aaaa111 · repo1",
+        repoPath: "/repo1",
+        repoName: "repo1",
+        hash: "aaaa1111111",
+        shortHash: "aaaa111",
+        subject: "First commit",
+      } as const;
+      const commitB = {
+        id: "commit:/repo2:bbbb222",
+        kind: "commit-diff",
+        title: "bbbb222 · repo2",
+        repoPath: "/repo2",
+        repoName: "repo2",
+        hash: "bbbb2222222",
+        shortHash: "bbbb222",
+        subject: "Second commit",
+      } as const;
+
+      store.openTab(history);
+      expect(store.panes()).toHaveLength(1);
+
+      store.openTabInSplit(commitA);
+      expect(store.panes()).toHaveLength(2);
+      expect(store.activePaneId()).toBe(store.panes()[1].id);
+      expect(store.openTabs()).toEqual([commitA]);
+
+      store.openTabInSplit(commitB);
+      store.splitPane(store.activePaneId());
+      expect(store.panes()).toHaveLength(4);
+
+      // Capped at 4 panes max.
+      store.splitPane(store.activePaneId());
+      expect(store.panes()).toHaveLength(4);
+
+      // Closing the only tab in a secondary pane closes that pane.
+      const secondPaneId = store.panes()[1].id;
+      store.closeTabInPane(secondPaneId, commitA.id);
+      expect(store.panes()).toHaveLength(3);
+
+      // Closing down to 1 pane never deletes the last remaining pane.
+      for (const pane of store.panes().slice(1)) {
+        store.closePane(pane.id);
+      }
+      expect(store.panes()).toHaveLength(1);
+      store.closePane(store.panes()[0].id);
+      expect(store.panes()).toHaveLength(1);
+      dispose();
+    }));
 });

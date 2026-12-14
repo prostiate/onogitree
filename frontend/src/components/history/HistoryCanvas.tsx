@@ -7,14 +7,35 @@ import {
   type Component,
   type JSX,
 } from "solid-js";
+import { Columns2, Copy, ExternalLink } from "lucide-solid";
 import { historyStore } from "../../store/historyStore";
 import { repoStore } from "../../store/repoStore";
-import { workspaceStore } from "../../store/workspaceStore";
+import {
+  workspaceStore,
+  type WorkspaceCommitDiffTab,
+} from "../../store/workspaceStore";
 import type { MultiRepoCommit } from "../../types/git";
+import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { HistoryFilterBar } from "./HistoryFilterBar";
 import { GroupedHistoryView } from "./GroupedHistoryView";
-import { UnifiedTimelineView } from "./UnifiedTimelineView";
+import {
+  UnifiedTimelineView,
+  type ScrollToCommitRequest,
+} from "./UnifiedTimelineView";
 import { HistoryDiffInspector } from "./HistoryDiffInspector";
+
+function toCommitDiffTab(commit: MultiRepoCommit): WorkspaceCommitDiffTab {
+  return {
+    id: `commit:${commit.repoPath}:${commit.hash}`,
+    kind: "commit-diff",
+    title: `${commit.shortHash} · ${commit.repoName}`,
+    repoPath: commit.repoPath,
+    repoName: commit.repoName,
+    hash: commit.hash,
+    shortHash: commit.shortHash,
+    subject: commit.subject,
+  };
+}
 
 interface HistoryCanvasProps {
   children: JSX.Element;
@@ -26,8 +47,67 @@ export const HistoryCanvas: Component<HistoryCanvasProps> = (props) => {
   const [collapsedRepos, setCollapsedRepos] = createSignal<Set<string>>(
     new Set(),
   );
+  const [scrollRequest, setScrollRequest] =
+    createSignal<ScrollToCommitRequest | null>(null);
+  const [contextMenu, setContextMenu] = createSignal<{
+    x: number;
+    y: number;
+    commit: MultiRepoCommit;
+  } | null>(null);
+  let scrollSeq = 0;
   let commitTrigger: HTMLButtonElement | undefined;
   let canvas: HTMLDivElement | undefined;
+
+  const locateCommit = (commit: MultiRepoCommit) => {
+    if (collapsedRepos().has(commit.repoPath)) {
+      setCollapsedRepos((prev) => {
+        const next = new Set(prev);
+        next.delete(commit.repoPath);
+        return next;
+      });
+    }
+    setScrollRequest({
+      repoPath: commit.repoPath,
+      hash: commit.hash,
+      seq: ++scrollSeq,
+    });
+  };
+
+  const openCommitContextMenu = (commit: MultiRepoCommit, event: MouseEvent) => {
+    setContextMenu({ x: event.clientX, y: event.clientY, commit });
+  };
+
+  const contextMenuItems = createMemo<MenuItem[]>(() => {
+    const target = contextMenu()?.commit;
+    if (!target) return [];
+    return [
+      {
+        id: "open-tab",
+        label: "Open Diff in New Tab",
+        icon: <ExternalLink class="w-3.5 h-3.5" />,
+        onClick: () => workspaceStore.openTab(toCommitDiffTab(target)),
+      },
+      {
+        id: "open-split",
+        label: "Open Diff in Split View",
+        icon: <Columns2 class="w-3.5 h-3.5" />,
+        onClick: () => workspaceStore.openTabInSplit(toCommitDiffTab(target)),
+      },
+      { id: "div-1", label: "", divider: true },
+      {
+        id: "copy-hash",
+        label: "Copy Commit Hash",
+        icon: <Copy class="w-3.5 h-3.5" />,
+        onClick: () => void navigator.clipboard.writeText(target.hash),
+      },
+      {
+        id: "copy-subject",
+        label: "Copy Commit Message",
+        icon: <Copy class="w-3.5 h-3.5" />,
+        onClick: () => void navigator.clipboard.writeText(target.subject),
+      },
+    ];
+  });
 
   const groupPaths = createMemo(() => Object.keys(historyStore.groupedCommits()));
   const allGroupsCollapsed = createMemo(() => {
@@ -143,6 +223,8 @@ export const HistoryCanvas: Component<HistoryCanvasProps> = (props) => {
                   onToggleRepo={toggleRepoCollapsed}
                   isSelected={selected}
                   onSelect={inspect}
+                  onContextMenu={openCommitContextMenu}
+                  scrollRequest={scrollRequest()}
                 />
               }
             >
@@ -150,6 +232,8 @@ export const HistoryCanvas: Component<HistoryCanvasProps> = (props) => {
                 commits={historyStore.timelineCommits()}
                 isSelected={selected}
                 onSelect={inspect}
+                onContextMenu={openCommitContextMenu}
+                scrollRequest={scrollRequest()}
               />
             </Show>
           </Show>
@@ -158,9 +242,23 @@ export const HistoryCanvas: Component<HistoryCanvasProps> = (props) => {
               <HistoryDiffInspector
                 commit={commit()}
                 onClose={closeInspector}
+                onLocateCommit={() => locateCommit(commit())}
+                onOpenInTab={() =>
+                  workspaceStore.openTab(toCommitDiffTab(commit()))
+                }
+                onOpenInSplit={() =>
+                  workspaceStore.openTabInSplit(toCommitDiffTab(commit()))
+                }
               />
             )}
           </Show>
+          <ContextMenu
+            x={contextMenu()?.x ?? 0}
+            y={contextMenu()?.y ?? 0}
+            isOpen={contextMenu() !== null}
+            items={contextMenuItems()}
+            onClose={() => setContextMenu(null)}
+          />
         </div>
       </div>
     </Show>

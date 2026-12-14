@@ -1,11 +1,19 @@
-import { For, onMount, Show, type Component } from "solid-js";
+import { createEffect, For, onMount, Show, type Component } from "solid-js";
 import { createVirtualizer } from "@tanstack/solid-virtual";
 import type { MultiRepoCommit } from "../../types/git";
 import { HistoryCommitRow } from "./HistoryCommitRow";
 
+export interface ScrollToCommitRequest {
+  repoPath: string;
+  hash: string;
+  seq: number;
+}
+
 export interface HistoryListProps {
   isSelected: (commit: MultiRepoCommit) => boolean;
   onSelect: (commit: MultiRepoCommit, trigger: HTMLButtonElement) => void;
+  onContextMenu?: (commit: MultiRepoCommit, event: MouseEvent) => void;
+  scrollRequest?: ScrollToCommitRequest | null;
 }
 
 interface UnifiedTimelineViewProps extends HistoryListProps {
@@ -27,6 +35,17 @@ export const UnifiedTimelineView: Component<UnifiedTimelineViewProps> = (
       return JSON.stringify([commit?.repoPath, commit?.hash]);
     },
     overscan: 8,
+  });
+
+  createEffect(() => {
+    const req = props.scrollRequest;
+    if (!req) return;
+    const idx = props.commits.findIndex(
+      (c) => c.repoPath === req.repoPath && c.hash === req.hash,
+    );
+    if (idx !== -1) {
+      virtualizer.scrollToIndex(idx, { align: "center" });
+    }
   });
 
   return (
@@ -59,6 +78,7 @@ export const UnifiedTimelineView: Component<UnifiedTimelineViewProps> = (
                       showRepo
                       selected={props.isSelected(commit())}
                       onSelect={(trigger) => props.onSelect(commit(), trigger)}
+                      onContextMenu={props.onContextMenu}
                     />
                   )}
                 </Show>

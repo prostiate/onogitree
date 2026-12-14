@@ -27,23 +27,51 @@ export interface WorkspaceFileTab extends WorkspaceTabBase {
   relPath: string;
 }
 
+export interface WorkspaceCommitDiffTab extends WorkspaceTabBase {
+  kind: "commit-diff";
+  repoPath: string;
+  repoName: string;
+  hash: string;
+  shortHash: string;
+  subject: string;
+}
+
 export type WorkspaceTab =
   | WorkspacePrTab
   | WorkspaceFileTab
+  | WorkspaceCommitDiffTab
   | (WorkspaceTabBase & {
       kind: "history" | "diff";
     });
 
+export interface WorkspacePane {
+  id: string;
+  tabs: WorkspaceTab[];
+  activeTabId: string | null;
+}
+
+export const MAX_WORKSPACE_PANES = 4;
+
 export function createWorkspaceStore(
   repositories: Accessor<readonly Pick<RepoStatus, "path" | "isDirty">[]>,
 ) {
+  let paneSeq = 1;
+  const initialPaneId = `pane-${paneSeq}`;
   const [activeActivity, setActiveActivity] =
     createSignal<WorkspaceActivity>("git");
   const [checked, setChecked] = createSignal<string[]>([]);
   const [focused, setFocused] = createSignal<string | null>(null);
   const [previousChecked, setPreviousChecked] = createSignal<string[]>([]);
-  const [openTabs, setOpenTabs] = createSignal<WorkspaceTab[]>([]);
-  const [activeTabId, setActiveTabId] = createSignal<string | null>(null);
+  const [panes, setPanes] = createSignal<WorkspacePane[]>([
+    { id: initialPaneId, tabs: [], activeTabId: null },
+  ]);
+  const [activePaneId, setActivePaneId] = createSignal<string>(initialPaneId);
+
+  const activePane = createMemo(
+    () => panes().find((pane) => pane.id === activePaneId()) ?? panes()[0],
+  );
+  const openTabs = createMemo(() => activePane()?.tabs ?? []);
+  const activeTabId = createMemo(() => activePane()?.activeTabId ?? null);
 
   const repoPaths = createMemo(
     () => repositories().map((repo) => repo.path),
@@ -102,28 +130,125 @@ export function createWorkspaceStore(
     });
   }
 
-  function openTab(tab: WorkspaceTab) {
+  function setActivePane(paneId: string) {
+    if (panes().some((pane) => pane.id === paneId)) {
+      setActivePaneId(paneId);
+    }
+  }
+
+  function openTabInPane(paneId: string, tab: WorkspaceTab) {
     batch(() => {
-      if (!openTabs().some(({ id }) => id === tab.id)) {
-        setOpenTabs((tabs) => [...tabs, tab]);
-      }
-      setActiveTabId(tab.id);
+      setPanes((current) =>
+        current.map((pane) => {
+          if (pane.id !== paneId) return pane;
+          const exists = pane.tabs.some(({ id }) => id === tab.id);
+          return {
+            ...pane,
+            tabs: exists ? pane.tabs : [...pane.tabs, tab],
+            activeTabId: tab.id,
+          };
+        }),
+      );
+      setActivePaneId(paneId);
     });
   }
 
-  function closeTab(id: string) {
-    const tabs = openTabs();
-    const index = tabs.findIndex((tab) => tab.id === id);
-    if (index === -1) return;
-    const remaining = tabs.filter((tab) => tab.id !== id);
+  function openTab(tab: WorkspaceTab) {
+    openTabInPane(activePane().id, tab);
+  }
+
+  function splitPane(sourcePaneId: string, initialTab?: WorkspaceTab) {
+    const current = panes();
+    const sourceIndex = current.findIndex((pane) => pane.id === sourcePaneId);
+    if (sourceIndex === -1) return;
+    if (current.length >= MAX_WORKSPACE_PANES) {
+      if (initialTab) {
+        const target = current[(sourceIndex + 1) % current.length];
+        openTabInPane(target.id, initialTab);
+      }
+      return;
+    }
+    const source = current[sourceIndex];
+    const fallbackTab =
+      source.tabs.find((t) => t.id === source.activeTabId) ??
+      source.tabs[0] ?? {
+        id: "history",
+        kind: "history" as const,
+        title: "History",
+      };
+    const seedTab = initialTab ?? fallbackTab;
+    const newPaneId = `pane-${++paneSeq}`;
+    const newPane: WorkspacePane = {
+      id: newPaneId,
+      tabs: [seedTab],
+      activeTabId: seedTab.id,
+    };
+    const next = [...current];
+    next.splice(sourceIndex + 1, 0, newPane);
     batch(() => {
-      setOpenTabs(remaining);
-      if (activeTabId() === id) {
-        setActiveTabId(
-          remaining[index]?.id ?? remaining[index - 1]?.id ?? null,
-        );
+      setPanes(next);
+      setActivePaneId(newPaneId);
+    });
+  }
+
+  function openTabInSplit(tab: WorkspaceTab) {
+    splitPane(activePane().id, tab);
+  }
+
+  function closePane(paneId: string) {
+    const current = panes();
+    if (current.length <= 1) return;
+    const index = current.findIndex((pane) => pane.id === paneId);
+    if (index === -1) return;
+    const remaining = current.filter((pane) => pane.id !== paneId);
+    batch(() => {
+      setPanes(remaining);
+      if (activePaneId() === paneId) {
+        const fallback = remaining[index] ?? remaining[index - 1] ?? remaining[0];
+        setActivePaneId(fallback.id);
       }
     });
+  }
+
+  function closeTabInPane(paneId: string, id: string) {
+    const current = panes();
+    const pane = current.find((p) => p.id === paneId);
+    if (!pane) return;
+    const index = pane.tabs.findIndex((tab) => tab.id === id);
+    if (index === -1) return;
+    const remaining = pane.tabs.filter((tab) => tab.id !== id);
+    if (remaining.length === 0 && current.length > 1) {
+      closePane(paneId);
+      return;
+    }
+    const nextActiveId =
+      pane.activeTabId === id
+        ? (remaining[index]?.id ?? remaining[index - 1]?.id ?? null)
+        : pane.activeTabId;
+    setPanes((list) =>
+      list.map((p) =>
+        p.id === paneId ? { ...p, tabs: remaining, activeTabId: nextActiveId } : p,
+      ),
+    );
+  }
+
+  function closeTab(id: string) {
+    closeTabInPane(activePane().id, id);
+  }
+
+  function setActiveTabInPane(paneId: string, id: string) {
+    const pane = panes().find((p) => p.id === paneId);
+    if (!pane || !pane.tabs.some((tab) => tab.id === id)) return;
+    batch(() => {
+      setPanes((list) =>
+        list.map((p) => (p.id === paneId ? { ...p, activeTabId: id } : p)),
+      );
+      setActivePaneId(paneId);
+    });
+  }
+
+  function hasOpenTab(id: string) {
+    return panes().some((pane) => pane.tabs.some((tab) => tab.id === id));
   }
 
   return {
@@ -157,12 +282,22 @@ export function createWorkspaceStore(
     clearRepoSelection() {
       selectRepos([]);
     },
+    panes,
+    activePaneId,
+    setActivePane,
     openTabs,
     activeTabId,
     openTab,
+    openTabInPane,
+    openTabInSplit,
+    splitPane,
+    closePane,
     closeTab,
+    closeTabInPane,
+    hasOpenTab,
+    setActiveTabInPane,
     setActiveTab(id: string) {
-      if (openTabs().some((tab) => tab.id === id)) setActiveTabId(id);
+      setActiveTabInPane(activePane().id, id);
     },
   };
 }

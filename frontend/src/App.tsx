@@ -1,11 +1,7 @@
 import {
   Component,
-  Match,
-  Switch,
-  Show,
   createEffect,
   createSignal,
-  lazy,
   on,
   onCleanup,
   onMount,
@@ -15,13 +11,9 @@ import { ActivityRail } from "./components/layout/ActivityRail";
 import { LoadingScreen } from "./components/layout/LoadingScreen";
 import { StatusBar } from "./components/layout/StatusBar";
 import { TopToolbar } from "./components/layout/TopToolbar";
-import { WorkspaceHistoryView } from "./components/layout/WorkspaceHistoryView";
+import { WorkspacePaneGroup } from "./components/layout/WorkspacePaneGroup";
 import { WorkspaceSidebar } from "./components/layout/WorkspaceSidebar";
-import {
-  HISTORY_TAB_ID,
-  WorkspaceTabBar,
-} from "./components/layout/WorkspaceTabBar";
-import { DiffViewer } from "./components/repository/DiffViewer";
+import { HISTORY_TAB_ID } from "./components/layout/WorkspaceTabBar";
 import { BranchPicker } from "./components/modals/BranchPicker";
 import { DiagnosticsModal } from "./components/modals/DiagnosticsModal";
 import { ErrorDialog } from "./components/modals/ErrorDialog";
@@ -40,14 +32,6 @@ import {
   type WorkspaceTab,
 } from "./store/workspaceStore";
 import type { RepoStatus } from "./types/git";
-
-const PrDetailView = lazy(() => import("./components/pr/PrDetailView"));
-
-const CodeReaderView = lazy(() =>
-  import("./components/explorer/CodeReaderView").then((module) => ({
-    default: module.CodeReaderView,
-  })),
-);
 
 const DIFF_TAB_ID = "diff:active";
 const DEFAULT_SIDEBAR_WIDTH = 380;
@@ -82,23 +66,6 @@ export const App: Component = () => {
 
   const sidebarSide = () => settingsStore.settings().sidebarSide;
   const selectedRepo = () => repoStore.selectedRepo();
-  const activeDynamicTab = () =>
-    workspaceStore
-      .openTabs()
-      .find(
-        (tab) =>
-          tab.id === workspaceStore.activeTabId() && tab.kind !== "history",
-      );
-
-  const activePrTab = () => {
-    const tab = activeDynamicTab();
-    return tab?.kind === "pr" ? tab : undefined;
-  };
-
-  const activeFileTab = () => {
-    const tab = activeDynamicTab();
-    return tab?.kind === "file" ? tab : undefined;
-  };
 
   const toggleSidebar = () => setIsSidebarCollapsed((v) => !v);
   const isLayoutModified = () =>
@@ -128,14 +95,6 @@ export const App: Component = () => {
     workspaceStore.openTab(HISTORY_TAB);
   };
 
-  const handleCloseTab = (id: string) => {
-    workspaceStore.closeTab(id);
-    if (id.startsWith("file:")) explorerStore.releaseFile(id);
-    if (id === DIFF_TAB_ID) {
-      repoStore.clearFileDiff();
-    }
-  };
-
   createEffect(
     on(workspaceStore.effectiveRepoPaths, (paths) => {
       void historyStore.loadHistoryForSelection(paths.length > 1 ? paths : []);
@@ -159,10 +118,10 @@ export const App: Component = () => {
           kind: "diff",
           title: label,
         });
-      } else if (
-        workspaceStore.openTabs().some((tab) => tab.id === DIFF_TAB_ID)
-      ) {
-        workspaceStore.closeTab(DIFF_TAB_ID);
+      } else if (workspaceStore.hasOpenTab(DIFF_TAB_ID)) {
+        for (const pane of workspaceStore.panes()) {
+          workspaceStore.closeTabInPane(pane.id, DIFF_TAB_ID);
+        }
       }
     }),
   );
@@ -324,59 +283,12 @@ export const App: Component = () => {
           />
         </div>
 
-        <main class="flex-1 min-w-0 bg-theme-canvas flex flex-col overflow-hidden">
-          <WorkspaceTabBar
-            tabs={workspaceStore.openTabs()}
-            activeTabId={workspaceStore.activeTabId()}
-            onSelectHistory={handleSelectHistory}
-            onSelectTab={(id) => workspaceStore.setActiveTab(id)}
-            onCloseTab={handleCloseTab}
-          />
-
-          <div
-            id="workspace-tabpanel"
-            role="tabpanel"
-            class="flex-1 flex flex-col overflow-hidden relative"
-          >
-            <Show
-              when={!activeDynamicTab()}
-              fallback={
-                <Switch
-                  fallback={
-                    <button
-                      type="button"
-                      class="m-4 self-start text-meta text-theme-accent"
-                      onClick={handleSelectHistory}
-                    >
-                      Return to History
-                    </button>
-                  }
-                >
-                  <Match
-                    when={
-                      activeDynamicTab()?.kind === "diff" &&
-                      repoStore.selectedFileDiff()
-                    }
-                  >
-                    <DiffViewer />
-                  </Match>
-                  <Match when={activePrTab()} keyed>
-                    {(tab) => <PrDetailView tab={tab} />}
-                  </Match>
-                  <Match when={activeFileTab()} keyed>
-                    {(tab) => <CodeReaderView tab={tab} />}
-                  </Match>
-                </Switch>
-              }
-            >
-              <WorkspaceHistoryView
-                repo={selectedRepo()}
-                onOpenRepo={() => setIsOpenRepoOpen(true)}
-                onBranchPickerOpen={setBranchPickerRepo}
-              />
-            </Show>
-          </div>
-        </main>
+        <WorkspacePaneGroup
+          selectedRepo={selectedRepo()}
+          diffTabId={DIFF_TAB_ID}
+          onOpenRepo={() => setIsOpenRepoOpen(true)}
+          onBranchPickerOpen={setBranchPickerRepo}
+        />
       </div>
 
       <StatusBar

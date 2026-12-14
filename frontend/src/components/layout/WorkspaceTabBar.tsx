@@ -1,5 +1,13 @@
 import { Component, For, Show } from "solid-js";
-import { FileCode2, FileDiff, GitPullRequest, History, X } from "lucide-solid";
+import {
+  Columns2,
+  FileCode2,
+  FileDiff,
+  GitCommitHorizontal,
+  GitPullRequest,
+  History,
+  X,
+} from "lucide-solid";
 import type { WorkspaceTab } from "../../store/workspaceStore";
 
 export const HISTORY_TAB_ID = "history";
@@ -7,9 +15,14 @@ export const HISTORY_TAB_ID = "history";
 interface WorkspaceTabBarProps {
   tabs: readonly WorkspaceTab[];
   activeTabId: string | null;
+  showPinnedHistory?: boolean;
+  canSplit?: boolean;
+  canClosePane?: boolean;
   onSelectHistory: () => void;
   onSelectTab: (id: string) => void;
   onCloseTab: (id: string) => void;
+  onSplitPane?: () => void;
+  onClosePane?: () => void;
 }
 
 function renderTabIcon(kind: WorkspaceTab["kind"]) {
@@ -18,6 +31,8 @@ function renderTabIcon(kind: WorkspaceTab["kind"]) {
       return <GitPullRequest class="w-3.5 h-3.5 flex-shrink-0" />;
     case "diff":
       return <FileDiff class="w-3.5 h-3.5 flex-shrink-0" />;
+    case "commit-diff":
+      return <GitCommitHorizontal class="w-3.5 h-3.5 flex-shrink-0" />;
     case "file":
       return <FileCode2 class="w-3.5 h-3.5 flex-shrink-0" />;
     default:
@@ -28,17 +43,27 @@ function renderTabIcon(kind: WorkspaceTab["kind"]) {
 export const WorkspaceTabBar: Component<WorkspaceTabBarProps> = (props) => {
   const tabRefs = new Map<string, HTMLButtonElement>();
 
+  const showPinned = () =>
+    props.showPinnedHistory !== false ||
+    props.tabs.some(
+      (tab) => tab.id === HISTORY_TAB_ID || tab.kind === "history",
+    );
+
   const dynamicTabs = () =>
     props.tabs.filter(
       (tab) => tab.id !== HISTORY_TAB_ID && tab.kind !== "history",
     );
 
-  const allTabIds = () => [HISTORY_TAB_ID, ...dynamicTabs().map((t) => t.id)];
+  const allTabIds = () =>
+    showPinned()
+      ? [HISTORY_TAB_ID, ...dynamicTabs().map((t) => t.id)]
+      : dynamicTabs().map((t) => t.id);
 
   const isHistoryActive = () =>
-    props.activeTabId === null ||
-    props.activeTabId === HISTORY_TAB_ID ||
-    !dynamicTabs().some((tab) => tab.id === props.activeTabId);
+    showPinned() &&
+    (props.activeTabId === null ||
+      props.activeTabId === HISTORY_TAB_ID ||
+      !dynamicTabs().some((tab) => tab.id === props.activeTabId));
 
   const focusAndSelect = (id: string) => {
     if (id === HISTORY_TAB_ID) props.onSelectHistory();
@@ -74,47 +99,50 @@ export const WorkspaceTabBar: Component<WorkspaceTabBarProps> = (props) => {
   };
 
   return (
-    <div
-      role="tablist"
-      aria-label="Workspace tabs"
-      class="h-9 bg-theme-surface border-b border-theme-border flex items-stretch overflow-x-auto flex-shrink-0 select-none"
-    >
-      {/* Pinned History tab */}
+    <div class="h-9 bg-theme-surface border-b border-theme-border flex items-stretch flex-shrink-0 select-none">
       <div
-        class={`relative flex items-center border-r border-theme-border flex-shrink-0 ${
-          isHistoryActive()
-            ? "bg-theme-canvas text-theme-text"
-            : "text-theme-muted hover:text-theme-text hover:bg-theme-hover/70"
-        }`}
+        role="tablist"
+        aria-label="Workspace tabs"
+        class="flex flex-1 min-w-0 items-stretch overflow-x-auto"
       >
-        <button
-          ref={(el) => tabRefs.set(HISTORY_TAB_ID, el)}
-          type="button"
-          role="tab"
-          aria-selected={isHistoryActive()}
-          aria-controls="workspace-tabpanel"
-          tabIndex={isHistoryActive() ? 0 : -1}
-          onClick={() => props.onSelectHistory()}
-          onKeyDown={(e) => handleTabKeyDown(e, HISTORY_TAB_ID)}
-          class="h-full px-3 flex items-center gap-1.5 text-meta font-medium cursor-pointer transition-colors"
-        >
-          <History
-            class={`w-3.5 h-3.5 flex-shrink-0 ${
-              isHistoryActive() ? "text-theme-accent" : "text-theme-muted"
+        {/* Pinned History tab */}
+        <Show when={showPinned()}>
+          <div
+            class={`relative flex items-center border-r border-theme-border flex-shrink-0 ${
+              isHistoryActive()
+                ? "bg-theme-canvas text-theme-text"
+                : "text-theme-muted hover:text-theme-text hover:bg-theme-hover/70"
             }`}
-          />
-          <span>History</span>
-        </button>
-        <Show when={isHistoryActive()}>
-          <span
-            aria-hidden="true"
-            class="absolute inset-x-0 bottom-0 h-0.5 bg-theme-accent pointer-events-none"
-          />
+          >
+            <button
+              ref={(el) => tabRefs.set(HISTORY_TAB_ID, el)}
+              type="button"
+              role="tab"
+              aria-selected={isHistoryActive()}
+              aria-controls="workspace-tabpanel"
+              tabIndex={isHistoryActive() ? 0 : -1}
+              onClick={() => props.onSelectHistory()}
+              onKeyDown={(e) => handleTabKeyDown(e, HISTORY_TAB_ID)}
+              class="h-full px-3 flex items-center gap-1.5 text-meta font-medium cursor-pointer transition-colors"
+            >
+              <History
+                class={`w-3.5 h-3.5 flex-shrink-0 ${
+                  isHistoryActive() ? "text-theme-accent" : "text-theme-muted"
+                }`}
+              />
+              <span>History</span>
+            </button>
+            <Show when={isHistoryActive()}>
+              <span
+                aria-hidden="true"
+                class="absolute inset-x-0 bottom-0 h-0.5 bg-theme-accent pointer-events-none"
+              />
+            </Show>
+          </div>
         </Show>
-      </div>
 
-      {/* Dynamic closable tabs (PRs, diffs, code files) */}
-      <For each={dynamicTabs()}>
+        {/* Dynamic closable tabs (PRs, diffs, commit diffs, code files) */}
+        <For each={dynamicTabs()}>
         {(tab) => {
           const isActive = () => props.activeTabId === tab.id;
 
@@ -178,7 +206,36 @@ export const WorkspaceTabBar: Component<WorkspaceTabBarProps> = (props) => {
             </div>
           );
         }}
-      </For>
+        </For>
+      </div>
+
+      {/* Pane controls: Split Right (up to 4 panes) & Close Pane */}
+      <Show when={(props.canSplit && props.onSplitPane) || (props.canClosePane && props.onClosePane)}>
+        <div class="flex items-center gap-0.5 px-1.5 border-l border-theme-border flex-shrink-0">
+          <Show when={props.canSplit && props.onSplitPane}>
+            <button
+              type="button"
+              onClick={() => props.onSplitPane?.()}
+              aria-label="Split pane right"
+              title="Split pane right (up to 4 panes)"
+              class="p-1 rounded text-theme-muted hover:bg-theme-hover hover:text-theme-text transition-colors cursor-pointer"
+            >
+              <Columns2 class="w-3.5 h-3.5" />
+            </button>
+          </Show>
+          <Show when={props.canClosePane && props.onClosePane}>
+            <button
+              type="button"
+              onClick={() => props.onClosePane?.()}
+              aria-label="Close split pane"
+              title="Close split pane"
+              class="p-1 rounded text-theme-muted hover:bg-theme-hover hover:text-theme-text transition-colors cursor-pointer"
+            >
+              <X class="w-3.5 h-3.5" />
+            </button>
+          </Show>
+        </div>
+      </Show>
     </div>
   );
 };
