@@ -14,21 +14,23 @@ Implement requested features by strictly adhering to the guidelines, architectur
 
 ## 1. Repository Architecture & Directory Map
 
-- **Desktop App Entry**:
-  - `main.go`: Wails v2 runtime bootstrap and embedded `frontend/dist` asset server
-  - `app.go`: Wails IPC bridge exposing typed Go methods to the SolidJS frontend
+- **Desktop App Entry & Wails IPC Facades**:
+  - `main.go`: Wails v2 runtime bootstrap, embedded `frontend/dist` asset server, and embedded `build/appicon.png`
+  - `app.go`, `app_ai.go`, `app_files.go`, `app_github.go`, `app_history.go`, `app_workspaces.go`: Thin typed Wails IPC bridges exposing Go services to SolidJS
 - **Go Backend (`backend/`)**:
-  - `backend/git/`: System Git CLI runner (`runner.go`), porcelain/diff/log parsers (`parser.go`), branch lifecycle (`branch.go`), domain types (`types.go`)
+  - `backend/git/`: System Git CLI runner (`runner.go`), porcelain/diff/log parsers (`parser.go`), branch lifecycle (`branch.go`), concurrent multi-repo history (`history.go`), domain types (`types.go`)
+  - `backend/github/`: GitHub CLI (`gh`) REST/GraphQL client (`client.go`), PR listing/detail/diffs/actions (`pr_read.go`, `pr_files.go`, `pr_actions.go`)
+  - `backend/ai/`: Local CLI (`claude`, `codex`, `agy`) commit message generator (`commit.go`, `types.go`)
   - `backend/batch/`: Bounded goroutine worker pool for concurrent Pull/Fetch/Push/Refresh (`pool.go`)
-  - `backend/db/`: Embedded SQLite persistence (`sqlite.go`) for workspaces, recent repos, and settings
-  - `backend/workspace/`: Recursive `.git` directory discovery (`scanner.go`)
+  - `backend/db/`: Embedded SQLite persistence (`sqlite.go`, `workspaces.go`) for multi-workspace presets, repositories, and settings
+  - `backend/workspace/`: Recursive `.git` discovery (`scanner.go`), `os.OpenRoot`-contained file explorer (`files.go`), and cross-repo search/replace (`search.go`)
   - `backend/system/`: Live memory/goroutine telemetry (`telemetry.go`) and persistent structured logging (`logger.go`)
 - **SolidJS Frontend (`frontend/`, managed with `pnpm`)**:
-  - `frontend/src/store/`: Fine-grained SolidJS stores (`repoStore.ts`, `batchStore.ts`, `settingsStore.ts`)
-  - `frontend/src/services/wailsBridge.ts`: Single typed wrapper over generated Wails bindings (`frontend/wailsjs/`)
-  - `frontend/src/components/`: Modular UI (`common/`, `layout/`, `modals/`, `repository/{changes,dashboard,diff,graph}/`)
-  - `frontend/src/utils/`: Pure helpers (`fileTree.ts`, `syntaxHighlight.ts`)
-  - `frontend/src/types/git.ts`: Shared TypeScript domain contracts
+  - `frontend/src/store/`: Fine-grained SolidJS stores (`repoStore.ts`, `batchStore.ts`, `settingsStore.ts`, `workspaceStore.ts`, `workspacePaneOps.ts`, `workspaceManagerStore.ts`, `historyStore.ts`, `prStore.ts`, `explorerStore.ts`, `aiSettingsStore.ts`)
+  - `frontend/src/services/`: Typed wrappers over generated Wails bindings (`wailsBridge.ts`, `aiBridge.ts`, `explorerBridge.ts`, `githubBridge.ts`, `workspaceManagerBridge.ts`)
+  - `frontend/src/components/`: Modular UI (`common/`, `explorer/`, `history/`, `layout/`, `modals/`, `pr/`, `repository/{changes,dashboard,diff,graph}/`)
+  - `frontend/src/utils/`: Pure helpers (`fileTree.ts`, `syntaxHighlight.ts`, `unifiedDiff.ts`)
+  - `frontend/src/types/`: Shared TypeScript domain contracts (`git.ts`, `ai.ts`, `explorer.ts`, `github.ts`, `workspace.ts`)
 
 ---
 

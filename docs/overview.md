@@ -1,80 +1,48 @@
-# OnoGitTree Architecture & Technical Overview 🌳
+# OnoGitTree Architecture & Technical Overview
 
-> Dedicated, ultra-lightweight desktop GUI application for Linux (and cross-platform) designed to bring the powerful **multi-repository visualization and management** capabilities of VS Code's GitLens into a standalone, blazing-fast, and memory-optimized tool.
+> **Status:** Synced (`2026-12-15`)
+> **Canonical Index:** [`docs/README.md`](./README.md) · [`README.md`](../README.md)
 
-> [!NOTE]
-> **Selected & Approved Tech Stack**: **Go (Wails v2) + SolidJS (TypeScript + Tailwind CSS) + System Git CLI**.
-> This stack was chosen to deliver an ultra-lightweight memory footprint (~40–60 MB idle RAM on Linux), microsecond-level Goroutine batch concurrency, surgical zero-VDOM UI updates, and full native compatibility with host Git CLI tooling.
-
----
-
-## 📌 Project Vision & Core Capabilities
-
-Engineering teams and power developers frequently work with polyrepos and microservices architectures (10 to 30+ repositories active simultaneously). Managing them through terminals or standard single-repository GUIs leads to repetitive manual work and high cognitive overhead.
-
-**OnoGitTree** delivers a consolidated command center:
-1. **Multi-Repo Dashboard**: View all your project repositories in a single unified, hierarchical tree.
-2. **One-Click Batch Operations**: *Pull All*, *Fetch All*, *Push All*, and *Refresh All* with non-blocking concurrency via Go goroutines.
-3. **Deep Git Control per Repository**: Instant branch switching, upstream tracking (`+ahead / -behind`), working tree diffs, stashes, tags, remotes, and worktrees.
-4. **Interactive Git Controls**: *Merge from...*, *Pull from...*, *Create branch from...*, *Rebase...*, and *Cherry-pick*.
-5. **Built-in Diff Visualizer**: Side-by-Side (Split) and Unified diff views with syntax highlighting and hunk-level staging.
-6. **Interactive Git Commit Graph**: Topological DAG visualizer for branch lanes, forks, merges, and commit inspection.
-7. **Visual 3-Way Merge Conflict Resolver**: Interactive conflict resolution editor (*Ours / Base / Theirs / Result*).
-8. **Ultra-Low Memory Footprint**: **~40–60 MB idle RAM** (compared to 250 MB+ in Electron) powered by Go and SolidJS.
+**OnoGitTree** is a fast, native, cross-platform desktop Git multi-repository command center built with **Go (Wails v2)**, **SolidJS + TypeScript**, **Tailwind CSS**, and **embedded SQLite**. It targets Linux, Windows 10/11, and macOS with a low memory footprint (~40-60 MB idle RAM) and full compatibility with the host `git` CLI, GitHub `gh` CLI, and local AI CLIs (`claude`, `codex`, `agy`).
 
 ---
 
-## 🏗️ Architecture Summary
+## Project Vision & Core Capabilities
 
-| Layer | Technology | Key Decision Rationale |
+1. **VS Code-Style Multi-Repo Workspaces**: Manage saved workspaces in SQLite (Switch, Save As, New, Rename, Delete, Close to Welcome screen) plus portable `.onogitree-workspace` JSON export/import and persisted UI layout.
+2. **Parallel Batch Operations**: Run concurrent Pull All, Fetch All, Push All, and Refresh across selected repositories via bounded Go goroutine worker pools, with a Batch Push Review modal so nothing is pushed blind.
+3. **Unified Single & Multi-Repo History**: Virtualized Timeline and Grouped views with Current / All branches scope (filtering hidden tool refs and showing branch pills), `25 / 50 / 100` commit limit toggle, searchable repository dropdown, double-click commit-to-tab, and inline Commit Diff Inspector.
+4. **4-Way Recursive Split Grid & Preview Tabs**: Unlimited Left/Right/Up/Down splits via drag-and-drop overlays or right-click split menu, italic preview tabs (double-click to pin), right-click tab menus, and `Ctrl+Tab` / `Ctrl+Shift+Tab` / `Ctrl+1..9` navigation.
+5. **Clean Diff Viewer**: Paired side-by-side and inline diff layouts, Dark+ and GitHub Light syntax highlighting, sticky file headers, Move to top button, in-diff search, Collapse Unchanged, merge commit diff support, and a collapsible resizable file tree.
+6. **GitHub Pull Request Review Hub**: Cross-repo PR list with live Activity Rail badge, CI status, conversation comments, GitHub-synced Viewed checkboxes, inline comments, thread resolution, Submit Review, clean-worktree local checkout, and Merge / Squash / Rebase.
+7. **Configurable AI Commit Messages**: Reuses local authenticated `claude`, `codex`, or `agy` CLIs in ephemeral read-only/no-tools mode with fast low-cost default models (`claude-haiku-5-5`, `gpt-6-luna`, `gemini-4-hydrogen`), Quick and In-Depth modes, and customizable prompts in Settings.
+8. **Code Explorer & Cross-Repo Search/Replace**: `os.OpenRoot`-contained multi-repo file explorer with per-repo 1-level and deep expand/collapse, `Ctrl+P` Quick Open, and VS Code-style Search & Replace (`Ctrl+Shift+F`) with jump-to-line.
+9. **Warm Dark / Focus Light Themes & Output Console**: Preset themes (`Ctrl+Shift+L`) and a resizable bottom Output Console drawer (`Ctrl+\``) streaming live command logs alongside persistent on-disk logging and Go runtime telemetry.
+
+---
+
+## Architecture Summary
+
+| Layer | Technology | Rationale |
 | :--- | :--- | :--- |
-| **Desktop Shell** | **Wails v2** | Native WebKitGTK webview, ultra-low RAM (~40–60 MB), compiles to a single Linux binary. |
-| **Backend Core** | **Go 1.24+** | High-performance goroutines for batch operations, `os/exec` context timeouts, and memory safety. |
-| **Frontend Framework** | **SolidJS + TypeScript** | **Zero Virtual DOM**, **zero component re-renders** (components run once), fine-grained Signals. |
-| **Styling & Theme** | **Tailwind CSS + Lucide Icons** | Pixel-perfect dark theme matching VS Code / GitLens. |
-| **Syntax Highlighting** | **PrismJS (VS Code Dark+)** | Authentic multi-language tokenization (TSX, React, Vue, Go, Rust, Python, JSON, etc.). |
-| **File Icons** | **Brand SVG Icons** | Official brand iconography for React, Vue, TS, Go, Rust, Python, Docker, etc. |
-| **UI Primitives** | **`@kobalte/core`** | Accessible Context Menus, Dialogs, Tooltips, and Dropdowns. |
-| **Tree Virtualization** | **`@tanstack/solid-virtual`** | Smooth 60 FPS scrolling for 50+ repositories and thousands of tree nodes. |
-| **Local Cache DB** | **`modernc.org/sqlite` (Go)** | Pure Go embedded SQLite for workspace and metadata persistence without CGO. |
+| **Desktop Shell** | **Wails v2** | Native WebKitGTK (Linux), WebView2 (Windows), and WKWebView (macOS) shell with minimal RAM overhead. |
+| **Backend Core** | **Go 1.24+** | Bounded goroutine pools, context timeouts, `os.OpenRoot` containment, and cross-platform compilation. |
+| **Frontend Framework** | **SolidJS + TypeScript** | Fine-grained signals with zero Virtual DOM overhead and strict zero-`any` contracts. |
+| **Styling & UI** | **Tailwind CSS + `@kobalte/core` + `lucide-solid`** | Warm Dark and Focus Light token parity with accessible primitives. |
+| **Virtualization & Syntax** | **`@tanstack/solid-virtual` + PrismJS** | Smooth scrolling for large commit timelines and crisp Dark+ / GitHub Light syntax highlighting. |
+| **Persistence** | **`modernc.org/sqlite`** | Pure Go embedded SQLite for workspaces, repositories, and settings without CGO. |
+| **External CLIs** | **`git`, `gh`, `claude` / `codex` / `agy`** | Native reuse of host credentials, SSH keys, GPG signing, and existing subscriptions. |
 
 ---
 
-## 📚 Complete Documentation Index
+## Documentation Index
 
-All deep architectural and design documents are maintained in the [`docs/`](./docs) directory:
+See [`docs/README.md`](./README.md) for the authoritative sync registry and implementation source map:
 
-1. [**`docs/tech_stack_recommendation.md`**](./docs/tech_stack_recommendation.md)
-   - Comprehensive comparison: Go (Wails) vs. Electron vs. Tauri (Rust) vs. Qt.
-   - Git CLI vs. libgit2 vs. go-git evaluation.
-   - Frontend comparison: SolidJS vs. Svelte 5 vs. React.
-   - Complete package manifest, memory profiling, pros & cons matrix.
-
-2. [**`docs/feature_specifications.md`**](./docs/feature_specifications.md)
-   - GitLens multi-repo tree view blueprint.
-   - Batch operations (*Pull All*, *Fetch All*, *Push All*, *Refresh All*).
-   - Detailed specifications for Monaco Diff Viewer, Canvas Git Graph, and 3-Way Conflict Resolver.
-   - Context menus and command controls.
-
-3. [**`docs/technical_challenges_and_considerations.md`**](./docs/technical_challenges_and_considerations.md)
-   - Concurrency throttling & worker pool management.
-   - Git locking (`index.lock`) race condition prevention.
-   - SSH/HTTPS non-interactive batch authentication.
-   - Linux `inotify` watcher limits and debouncing.
-   - Batch error isolation and memory leak prevention.
-
-4. [**`docs/architecture_design.md`**](./docs/architecture_design.md)
-   - End-to-end system architecture & Go-to-SolidJS IPC bridge.
-   - Go backend services design (`GitCommandRunner`, `BatchWorkerPool`, `DiffService`, `GraphService`, `ConflictService`).
-   - TypeScript IPC interface definitions.
-   - Phased implementation roadmap (MVP to full release).
-
-5. [**`docs/audit_and_clarifications.md`**](./docs/audit_and_clarifications.md)
-   - Comprehensive audit matrix of operational behaviors, edge cases, and confirmation items.
-   - Workspace presets vs flat list, dirty repo pull policies, push safety guardrails, and authentication.
-
-6. [**`docs/design_system_and_ui_spec.md`**](./docs/design_system_and_ui_spec.md)
-   - Distinctive dark carbon design system, palette tokens, typography, and UI layout hierarchy adhering to the `frontend-design` craftsmanship guidelines.
-
-7. [**`docs/coding_standards_and_guidelines.md`**](./docs/coding_standards_and_guidelines.md)
-   - SOLID + KISS architecture principles, `pnpm` package management, zero-`any` TypeScript rules, Prettier exclusions for `.md` files, and testing verification standards.
+- [`coding_standards_and_guidelines.md`](./coding_standards_and_guidelines.md) - SOLID/KISS/DRY/YAGNI/TDD rules, size caps, and docs protocol.
+- [`architecture_design.md`](./architecture_design.md) - Original backend and IPC architecture blueprint.
+- [`feature_specifications.md`](./feature_specifications.md) - Original feature blueprint.
+- [`design_system_and_ui_spec.md`](./design_system_and_ui_spec.md) - Original design system specification.
+- [`technical_challenges_and_considerations.md`](./technical_challenges_and_considerations.md) - Concurrency, locking, and cross-platform considerations.
+- [`audit_and_clarifications.md`](./audit_and_clarifications.md) - Operational guardrails and design decisions.
+- [`tech_stack_recommendation.md`](./tech_stack_recommendation.md) - Historical stack evaluation.
