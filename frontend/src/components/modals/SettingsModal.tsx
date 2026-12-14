@@ -10,7 +10,7 @@ import {
   Check,
 } from "lucide-solid";
 import { WailsBridge } from "../../services/wailsBridge";
-import { settingsStore } from "../../store/settingsStore";
+import { settingsStore, THEME_PRESETS } from "../../store/settingsStore";
 import { ResourceStats } from "../../types/git";
 import {
   SettingsSidebar,
@@ -116,7 +116,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
           (q.includes("theme") ||
             q.includes("color") ||
             q.includes("font") ||
-            q.includes("profile") ||
+            q.includes("preset") ||
             q.includes("density"))) ||
         (s.id === "general" &&
           (q.includes("fetch") || q.includes("git") || q.includes("interval"))),
@@ -141,7 +141,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                 Settings & Preferences
               </span>
               <span class="text-[11px] px-2 py-0.5 bg-carbon-base border border-carbon-border rounded text-gray-400 font-mono">
-                {settings().activeAppearanceProfile}
+                {THEME_PRESETS[settings().themePreset].label}
               </span>
             </div>
             <button
@@ -182,7 +182,10 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
               </Show>
 
               <Show when={activeSection() === "diagnostics"}>
-                <DiagnosticsSection stats={stats()} onSavedToast={triggerToast} />
+                <DiagnosticsSection
+                  stats={stats()}
+                  onSavedToast={triggerToast}
+                />
               </Show>
             </div>
           </div>
