@@ -1,110 +1,116 @@
-import { Component, createSignal, onMount, onCleanup, Show } from "solid-js";
+import { Component, Show, createSignal, onCleanup, onMount } from "solid-js";
 import { FolderGit2, Plus } from "lucide-solid";
-
-import { TopToolbar } from "./components/layout/TopToolbar";
+import { ActivityRail } from "./components/layout/ActivityRail";
 import { LoadingScreen } from "./components/layout/LoadingScreen";
 import { StatusBar } from "./components/layout/StatusBar";
-import { RepoTree } from "./components/repository/RepoTree";
-import { ChangesView } from "./components/repository/ChangesView";
-import { RepoDashboard } from "./components/repository/RepoDashboard";
+import { TopToolbar } from "./components/layout/TopToolbar";
+import { WorkspaceSidebar } from "./components/layout/WorkspaceSidebar";
+import {
+  HISTORY_TAB_ID,
+  WorkspaceTabBar,
+} from "./components/layout/WorkspaceTabBar";
 import { DiffViewer } from "./components/repository/DiffViewer";
-import { OpenRepoModal } from "./components/modals/OpenRepoModal";
+import { RepoDashboard } from "./components/repository/RepoDashboard";
 import { BranchPicker } from "./components/modals/BranchPicker";
+import { DiagnosticsModal } from "./components/modals/DiagnosticsModal";
+import { ErrorDialog } from "./components/modals/ErrorDialog";
+import { OpenRepoModal } from "./components/modals/OpenRepoModal";
 import { PullAllModal } from "./components/modals/PullAllModal";
 import { PushReviewModal } from "./components/modals/PushReviewModal";
 import { SettingsModal } from "./components/modals/SettingsModal";
-import { DiagnosticsModal } from "./components/modals/DiagnosticsModal";
-import { ErrorDialog } from "./components/modals/ErrorDialog";
 import { repoStore } from "./store/repoStore";
-import { RepoStatus } from "./types/git";
+import { settingsStore } from "./store/settingsStore";
+import {
+  workspaceStore,
+  type WorkspaceActivity,
+  type WorkspaceTab,
+} from "./store/workspaceStore";
+import type { RepoStatus } from "./types/git";
 
+const ACTIVITY_RAIL_WIDTH = 44;
 const DEFAULT_SIDEBAR_WIDTH = 380;
 const DEFAULT_CHANGES_VIEW_HEIGHT = 280;
+const MIN_SIDEBAR_WIDTH = 260;
+const MAX_SIDEBAR_WIDTH = 650;
+const HISTORY_TAB: WorkspaceTab = {
+  id: HISTORY_TAB_ID,
+  kind: "history",
+  title: "History",
+};
 
 export const App: Component = () => {
-  const [isLoadingApp, setIsLoadingApp] = createSignal<boolean>(true);
-  const [loadingStatus, setLoadingStatus] = createSignal<string>(
+  const [isLoadingApp, setIsLoadingApp] = createSignal(true);
+  const [loadingStatus, setLoadingStatus] = createSignal(
     "Initializing Polyrepo Engine...",
   );
-  const [isOpenRepoOpen, setIsOpenRepoOpen] = createSignal<boolean>(false);
-  const [isSettingsOpen, setIsSettingsOpen] = createSignal<boolean>(false);
-  const [isDiagnosticsOpen, setIsDiagnosticsOpen] =
-    createSignal<boolean>(false);
+  const [isOpenRepoOpen, setIsOpenRepoOpen] = createSignal(false);
+  const [isSettingsOpen, setIsSettingsOpen] = createSignal(false);
+  const [isDiagnosticsOpen, setIsDiagnosticsOpen] = createSignal(false);
   const [branchPickerRepo, setBranchPickerRepo] =
     createSignal<RepoStatus | null>(null);
 
-  // Sidebar visibility & Accordion state (enforcing min 1 expanded)
-  const [isSidebarCollapsed, setIsSidebarCollapsed] =
-    createSignal<boolean>(false);
-  const [isReposExpanded, setIsReposExpanded] = createSignal<boolean>(true);
-  const [isChangesExpanded, setIsChangesExpanded] = createSignal<boolean>(true);
-
-  // Resizers
-  const [sidebarWidth, setSidebarWidth] = createSignal<number>(
-    DEFAULT_SIDEBAR_WIDTH,
-  );
-  const [changesViewHeight, setChangesViewHeight] = createSignal<number>(
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = createSignal(false);
+  const [sidebarWidth, setSidebarWidth] = createSignal(DEFAULT_SIDEBAR_WIDTH);
+  const [changesViewHeight, setChangesViewHeight] = createSignal(
     DEFAULT_CHANGES_VIEW_HEIGHT,
   );
-  const [isDraggingSidebar, setIsDraggingSidebar] =
-    createSignal<boolean>(false);
-  const [isDraggingVertical, setIsDraggingVertical] =
-    createSignal<boolean>(false);
+  const [isDraggingSidebar, setIsDraggingSidebar] = createSignal(false);
+  const [isDraggingVertical, setIsDraggingVertical] = createSignal(false);
 
-  const toggleReposAccordion = () => {
-    if (isReposExpanded()) {
-      if (!isChangesExpanded()) {
-        setIsChangesExpanded(true);
+  const sidebarSide = () => settingsStore.settings().sidebarSide;
+  const selectedRepo = () => repoStore.selectedRepo();
+  const activeDynamicTab = () => {
+    const id = workspaceStore.activeTabId();
+    if (!id || id === HISTORY_TAB_ID) return null;
+    return (
+      workspaceStore
+        .openTabs()
+        .find((tab) => tab.id === id && tab.kind !== "history") ?? null
+    );
+  };
+
+  const toggleSidebar = () => setIsSidebarCollapsed((v) => !v);
+
+  const handleSelectActivity = (activity: WorkspaceActivity) => {
+    if (activity === "settings") {
+      setIsSettingsOpen(true);
+      return;
+    }
+    if (!isSidebarCollapsed() && workspaceStore.activeActivity() === activity) {
+      setIsSidebarCollapsed(true);
+      return;
+    }
+    workspaceStore.setActiveActivity(activity);
+    setIsSidebarCollapsed(false);
+  };
+
+  const handleSelectHistory = () => {
+    workspaceStore.openTab(HISTORY_TAB);
+    repoStore.clearFileDiff();
+  };
+
+  onMount(() => {
+    workspaceStore.openTab(HISTORY_TAB);
+
+    void (async () => {
+      try {
+        setLoadingStatus("Discovering configured repositories...");
+        await repoStore.loadWorkspace();
+        setLoadingStatus("Ready");
+      } catch (err) {
+        console.error("Initialization error:", err);
+      } finally {
+        setTimeout(() => setIsLoadingApp(false), 650);
       }
-      setIsReposExpanded(false);
-    } else {
-      setIsReposExpanded(true);
-    }
-  };
+    })();
 
-  const toggleChangesAccordion = () => {
-    if (isChangesExpanded()) {
-      if (!isReposExpanded()) {
-        setIsReposExpanded(true);
-      }
-      setIsChangesExpanded(false);
-    } else {
-      setIsChangesExpanded(true);
-    }
-  };
-
-  const toggleSidebar = () => {
-    setIsSidebarCollapsed(!isSidebarCollapsed());
-  };
-
-  onMount(async () => {
-    try {
-      setLoadingStatus("Discovering configured repositories...");
-      await repoStore.loadWorkspace();
-      setLoadingStatus("Ready");
-    } catch (err) {
-      console.error("Initialization error:", err);
-    } finally {
-      // Smooth minimum display to eliminate initial layout flicker
-      setTimeout(() => {
-        setIsLoadingApp(false);
-      }, 650);
-    }
-
-    // Auto refresh on window focus (quiet background check)
-    const handleFocus = () => {
-      void repoStore.refreshAll(true);
-    };
-    window.addEventListener("focus", handleFocus);
-
-    // Periodic live state polling (every 4 seconds, quiet background check)
+    const handleFocus = () => void repoStore.refreshAll(true);
     const pollTimer = setInterval(() => {
       if (document.visibilityState === "visible" && !repoStore.isLoading()) {
         void repoStore.refreshAll(true);
       }
     }, 4000);
 
-    // Global keyboard shortcuts
     const handleKeyDown = (e: KeyboardEvent) => {
       const isCmdOrCtrl = e.ctrlKey || e.metaKey;
       if (isCmdOrCtrl && e.key.toLowerCase() === "b") {
@@ -115,9 +121,7 @@ export const App: Component = () => {
         setIsOpenRepoOpen(true);
       }
     };
-    window.addEventListener("keydown", handleKeyDown);
 
-    // Global mouse movements for resizers
     const handleMouseUp = () => {
       setIsDraggingSidebar(false);
       setIsDraggingVertical(false);
@@ -125,19 +129,23 @@ export const App: Component = () => {
 
     const handleMouseMove = (e: MouseEvent) => {
       if (isDraggingSidebar()) {
-        const newWidth = Math.max(260, Math.min(650, e.clientX));
-        setSidebarWidth(newWidth);
+        const rawWidth =
+          sidebarSide() === "right"
+            ? window.innerWidth - ACTIVITY_RAIL_WIDTH - e.clientX
+            : e.clientX - ACTIVITY_RAIL_WIDTH;
+        setSidebarWidth(
+          Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, rawWidth)),
+        );
       }
       if (isDraggingVertical()) {
-        const windowHeight = window.innerHeight;
-        const newHeight = Math.max(
-          120,
-          Math.min(550, windowHeight - e.clientY - 24),
+        setChangesViewHeight(
+          Math.max(120, Math.min(550, window.innerHeight - e.clientY - 24)),
         );
-        setChangesViewHeight(newHeight);
       }
     };
 
+    window.addEventListener("focus", handleFocus);
+    window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("mouseup", handleMouseUp);
     window.addEventListener("mousemove", handleMouseMove);
 
@@ -150,14 +158,10 @@ export const App: Component = () => {
     });
   });
 
-  const selectedRepo = () => repoStore.selectedRepo();
-
   return (
-    <div class="flex flex-col h-screen w-screen bg-carbon-base text-gray-100 font-sans overflow-hidden select-none">
-      {/* Animated Loading Screen */}
+    <div class="flex flex-col h-screen w-screen bg-theme-canvas text-theme-text font-sans overflow-hidden select-none">
       <LoadingScreen isVisible={isLoadingApp()} statusText={loadingStatus()} />
 
-      {/* Top Global Toolbar */}
       <TopToolbar
         onOpenRepoClick={() => setIsOpenRepoOpen(true)}
         onSettingsClick={() => setIsSettingsOpen(true)}
@@ -165,156 +169,144 @@ export const App: Component = () => {
         onToggleSidebar={toggleSidebar}
       />
 
-      {/* Main Split Layout */}
-      <div class="flex flex-1 overflow-hidden">
-        {/* Left Collapsible Sidebar */}
+      {/* Flexible Shell: left=[Rail|Sidebar|Resizer|Main], right=[Main|Resizer|Sidebar|Rail] */}
+      <div
+        class={`flex flex-1 overflow-hidden ${
+          sidebarSide() === "right" ? "flex-row-reverse" : "flex-row"
+        }`}
+      >
+        <ActivityRail
+          activeActivity={workspaceStore.activeActivity()}
+          sidebarSide={sidebarSide()}
+          isSidebarCollapsed={isSidebarCollapsed()}
+          isSettingsOpen={isSettingsOpen()}
+          onSelectActivity={handleSelectActivity}
+          onSettingsClick={() => setIsSettingsOpen(true)}
+        />
+
         <Show when={!isSidebarCollapsed()}>
-          <div
-            style={{ width: `${sidebarWidth()}px` }}
-            class="flex flex-col border-r border-carbon-border bg-carbon-base flex-shrink-0 select-none overflow-hidden transition-all"
-          >
-            {/* Repositories Accordion Section */}
-            <div
-              class={`overflow-hidden transition-all ${
-                isReposExpanded()
-                  ? isChangesExpanded()
-                    ? "flex-1 min-h-[120px]"
-                    : "flex-1"
-                  : "flex-shrink-0"
-              }`}
-            >
-              <RepoTree
-                onOpenRepoModal={() => setIsOpenRepoOpen(true)}
-                onBranchPickerOpen={(repo) => setBranchPickerRepo(repo)}
-                isExpanded={isReposExpanded()}
-                onToggleExpand={toggleReposAccordion}
-              />
-            </div>
+          <WorkspaceSidebar
+            activeActivity={workspaceStore.activeActivity()}
+            width={sidebarWidth()}
+            changesViewHeight={changesViewHeight()}
+            isDraggingWidth={isDraggingSidebar()}
+            onStartVerticalResize={() => setIsDraggingVertical(true)}
+            onResetVerticalResize={() =>
+              setChangesViewHeight(DEFAULT_CHANGES_VIEW_HEIGHT)
+            }
+            onOpenRepoModal={() => setIsOpenRepoOpen(true)}
+            onBranchPickerOpen={(repo) => setBranchPickerRepo(repo)}
+          />
 
-            {/* Vertical Resizer Divider (Only active when both accordions are open) */}
-            <Show when={isReposExpanded() && isChangesExpanded()}>
-              <div
-                onMouseDown={() => setIsDraggingVertical(true)}
-                onDblClick={() =>
-                  setChangesViewHeight(DEFAULT_CHANGES_VIEW_HEIGHT)
-                }
-                class="h-1 hover:h-1.5 bg-carbon-border hover:bg-git-indigo cursor-row-resize transition-all z-10 flex-shrink-0 flex items-center justify-center group"
-                title="Drag to resize Source Control view (Double-click to reset)"
-              >
-                <div class="w-8 h-0.5 bg-gray-600 group-hover:bg-git-indigo rounded-full opacity-60" />
-              </div>
-            </Show>
-
-            {/* Source Control Changes Accordion Section */}
-            <div
-              style={
-                isReposExpanded() && isChangesExpanded()
-                  ? { height: `${changesViewHeight()}px` }
-                  : undefined
-              }
-              class={`overflow-hidden transition-all ${
-                isChangesExpanded()
-                  ? isReposExpanded()
-                    ? "flex-shrink-0"
-                    : "flex-1"
-                  : "flex-shrink-0"
-              }`}
-            >
-              <ChangesView
-                isExpanded={isChangesExpanded()}
-                onToggleAccordion={toggleChangesAccordion}
-              />
-            </div>
-          </div>
-
-          {/* Horizontal Resizer Divider */}
           <div
             onMouseDown={() => setIsDraggingSidebar(true)}
             onDblClick={() => setSidebarWidth(DEFAULT_SIDEBAR_WIDTH)}
-            class="w-1 hover:w-1.5 bg-carbon-border hover:bg-git-indigo cursor-col-resize transition-all z-10 flex-shrink-0"
+            class="w-1 hover:w-1.5 bg-theme-border hover:bg-theme-accent cursor-col-resize transition-all z-10 flex-shrink-0"
             title="Drag to resize sidebar width (Double-click to reset)"
           />
         </Show>
 
-        {/* Right Workspace Main Panel */}
-        <main class="flex-1 bg-carbon-base flex flex-col overflow-hidden relative">
-          <Show
-            when={selectedRepo()}
-            fallback={
-              <div class="flex-1 flex flex-col items-center justify-center p-8 text-center text-gray-500">
-                <FolderGit2 class="w-12 h-12 text-gray-600 mb-3 opacity-40" />
-                <h2 class="text-sm font-semibold text-gray-300 mb-1">
-                  No Repository Selected
-                </h2>
-                <p class="text-xs max-w-sm mb-4">
-                  Open a repository from the left panel or click Open Repo to
-                  scan a folder containing multiple Git projects.
-                </p>
-                <button
-                  onClick={() => setIsOpenRepoOpen(true)}
-                  class="px-4 py-2 bg-git-indigo hover:bg-git-indigo/90 text-white font-medium rounded text-xs flex items-center gap-1.5 cursor-pointer shadow-lg"
-                >
-                  <Plus class="w-4 h-4" />
-                  <span>Open or Scan Repositories</span>
-                </button>
-              </div>
-            }
-          >
-            {(repo) => (
-              <div
-                class={`flex-1 flex flex-col overflow-hidden ${
-                  repoStore.selectedFileDiff() ? "hidden" : "flex"
-                }`}
-              >
-                <RepoDashboard
-                  repo={repo()}
-                  onBranchPickerOpen={() => setBranchPickerRepo(repo())}
-                />
-              </div>
-            )}
-          </Show>
+        <main class="flex-1 min-w-0 bg-theme-canvas flex flex-col overflow-hidden">
+          <WorkspaceTabBar
+            tabs={workspaceStore.openTabs()}
+            activeTabId={workspaceStore.activeTabId()}
+            onSelectHistory={handleSelectHistory}
+            onSelectTab={(id) => workspaceStore.setActiveTab(id)}
+            onCloseTab={(id) => workspaceStore.closeTab(id)}
+          />
 
-          {/* High-Performance Diff Viewer */}
-          <Show when={repoStore.selectedFileDiff()}>
-            <div class="flex-1 flex flex-col overflow-hidden absolute inset-0 z-20 bg-[#0B0E14]">
-              <DiffViewer />
-            </div>
-          </Show>
+          <div class="flex-1 flex flex-col overflow-hidden relative">
+            <Show
+              when={!activeDynamicTab()}
+              fallback={
+                <div class="flex-1 flex flex-col items-center justify-center p-8 text-center gap-3">
+                  <h2 class="text-section text-theme-text">
+                    {activeDynamicTab()?.title}
+                  </h2>
+                  <p class="text-meta text-theme-muted max-w-sm">
+                    This workspace tab will display its dedicated view once the
+                    panel is connected.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleSelectHistory}
+                    class="px-3 py-1.5 rounded bg-theme-accent-soft text-theme-text hover:bg-theme-hover text-meta font-medium cursor-pointer transition-colors"
+                  >
+                    Return to History
+                  </button>
+                </div>
+              }
+            >
+              <Show
+                when={selectedRepo()}
+                fallback={
+                  <div class="flex-1 flex flex-col items-center justify-center p-8 text-center text-theme-muted">
+                    <FolderGit2 class="w-12 h-12 text-theme-muted mb-3 opacity-40" />
+                    <h2 class="text-section text-theme-text mb-1">
+                      No Repository Selected
+                    </h2>
+                    <p class="text-meta max-w-sm mb-4">
+                      Open a repository from the sidebar or click Open Repo to
+                      scan a folder containing multiple Git projects.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setIsOpenRepoOpen(true)}
+                      class="px-4 py-2 bg-theme-accent text-theme-on-accent hover:opacity-90 font-medium rounded text-meta flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Plus class="w-4 h-4" />
+                      <span>Open or Scan Repositories</span>
+                    </button>
+                  </div>
+                }
+              >
+                {(repo) => (
+                  <div
+                    class={`flex-1 flex flex-col overflow-hidden ${
+                      repoStore.selectedFileDiff() ? "hidden" : "flex"
+                    }`}
+                  >
+                    <RepoDashboard
+                      repo={repo()}
+                      onBranchPickerOpen={() => setBranchPickerRepo(repo())}
+                    />
+                  </div>
+                )}
+              </Show>
+
+              <Show when={repoStore.selectedFileDiff()}>
+                <div class="flex-1 flex flex-col overflow-hidden absolute inset-0 z-20 bg-theme-canvas">
+                  <DiffViewer />
+                </div>
+              </Show>
+            </Show>
+          </div>
         </main>
       </div>
 
-      {/* Persistent Resource Status Bar */}
       <StatusBar
         onBranchClick={(repo) => setBranchPickerRepo(repo)}
         onDiagnosticsClick={() => setIsDiagnosticsOpen(true)}
       />
 
-      {/* Modals */}
       <OpenRepoModal
         isOpen={isOpenRepoOpen()}
         onClose={() => setIsOpenRepoOpen(false)}
       />
-
       <BranchPicker
         repo={branchPickerRepo()}
         isOpen={branchPickerRepo() !== null}
         onClose={() => setBranchPickerRepo(null)}
       />
-
       <SettingsModal
         isOpen={isSettingsOpen()}
         onClose={() => setIsSettingsOpen(false)}
       />
-
       <DiagnosticsModal
         isOpen={isDiagnosticsOpen()}
         onClose={() => setIsDiagnosticsOpen(false)}
       />
-
-      <ErrorDialog
-        onOpenDiagnostics={() => setIsDiagnosticsOpen(true)}
-      />
-
+      <ErrorDialog onOpenDiagnostics={() => setIsDiagnosticsOpen(true)} />
       <PullAllModal />
       <PushReviewModal />
     </div>

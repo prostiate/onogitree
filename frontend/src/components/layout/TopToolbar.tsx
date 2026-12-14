@@ -9,6 +9,8 @@ import {
   Settings,
   Loader2,
   PanelLeft,
+  PanelRight,
+  ArrowLeftRight,
   Sun,
   Moon,
 } from "lucide-solid";
@@ -25,6 +27,7 @@ interface TopToolbarProps {
 
 export const TopToolbar: Component<TopToolbarProps> = (props) => {
   const isDarkMode = () => settingsStore.resolvedThemeMode() === "dark";
+  const sidebarSide = () => settingsStore.settings().sidebarSide;
 
   const handleKeyDown = (e: KeyboardEvent) => {
     if (e.repeat) return;
@@ -48,10 +51,16 @@ export const TopToolbar: Component<TopToolbarProps> = (props) => {
       <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
         <Show when={props.onToggleSidebar}>
           <button
+            type="button"
             onClick={props.onToggleSidebar}
+            aria-label={
+              props.isSidebarCollapsed
+                ? "Expand Sidebar (Ctrl+B)"
+                : "Collapse Sidebar (Ctrl+B)"
+            }
             class={`p-1.5 rounded-lg border transition-colors cursor-pointer flex-shrink-0 ${
               props.isSidebarCollapsed
-                ? "bg-indigo-500/20 text-indigo-300 border-indigo-500/40 hover:bg-indigo-500/30"
+                ? "bg-theme-accent-soft text-theme-accent border-theme-accent/40 hover:bg-theme-accent-soft/80"
                 : "bg-carbon-elevated hover:bg-carbon-hover border-carbon-border text-gray-300 hover:text-white"
             }`}
             title={
@@ -60,9 +69,32 @@ export const TopToolbar: Component<TopToolbarProps> = (props) => {
                 : "Collapse Sidebar (Ctrl+B)"
             }
           >
-            <PanelLeft class="w-3.5 h-3.5" />
+            <Show
+              when={sidebarSide() === "right"}
+              fallback={<PanelLeft class="w-3.5 h-3.5" />}
+            >
+              <PanelRight class="w-3.5 h-3.5" />
+            </Show>
           </button>
         </Show>
+
+        <button
+          type="button"
+          onClick={() => settingsStore.toggleSidebarSide()}
+          aria-label={
+            sidebarSide() === "right"
+              ? "Move sidebar to left"
+              : "Move sidebar to right"
+          }
+          title={
+            sidebarSide() === "right"
+              ? "Dock sidebar on left"
+              : "Dock sidebar on right"
+          }
+          class="p-1.5 rounded-lg border bg-carbon-elevated hover:bg-carbon-hover border-carbon-border text-gray-300 hover:text-white transition-colors cursor-pointer flex-shrink-0"
+        >
+          <ArrowLeftRight class="w-3.5 h-3.5" />
+        </button>
 
         <button
           onClick={props.onOpenRepoClick}
