@@ -136,7 +136,7 @@ func ignoredExplorerEntries(ctx context.Context, repoPath string, entries []File
 	}
 	var paths strings.Builder
 	for _, entry := range entries {
-		if entry.Name == ".git" {
+		if entry.RelPath == ".git" || strings.HasPrefix(entry.RelPath, ".git/") {
 			continue
 		}
 		paths.WriteString("./" + entry.RelPath)
@@ -162,6 +162,9 @@ func ignoredExplorerEntries(ctx context.Context, repoPath string, entries []File
 			return nil, nil
 		}
 		return nil, fmt.Errorf("check Git ignore rules: %w", err)
+	}
+	if len(out) == 0 {
+		return nil, nil
 	}
 	ignored := make(map[string]bool)
 	for path := range strings.SplitSeq(strings.TrimSuffix(string(out), "\x00"), "\x00") {

@@ -48,11 +48,7 @@ func (a *App) OpenFileInExternalEditor(repoPath, relPath, editorCmd string) erro
 		editor, args = "x-terminal-emulator", []string{"-e", nvim, path}
 	}
 
-	executable := editor
-	if runtime.GOOS == "windows" {
-		executable += ".exe"
-	}
-	cmd := exec.CommandContext(a.ctx, executable, args...)
+	cmd := exec.Command(editor, args...)
 	if editor == "nvim" {
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	}
