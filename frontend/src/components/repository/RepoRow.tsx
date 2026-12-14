@@ -83,15 +83,17 @@ export const RepoRow: Component<RepoRowProps> = (props) => {
 
   return (
     <div
+      onClick={props.onSelect}
       onContextMenu={(event) => {
         event.preventDefault();
         event.stopPropagation();
         setContextMenuPos({ x: event.clientX, y: event.clientY });
       }}
-      class="group grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 gap-y-1 border-b border-l border-theme-border px-2 py-1.5"
+      title={props.repo.path}
+      class="group grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 gap-y-1 border-b border-l border-theme-border px-2 py-1.5 cursor-pointer transition-colors"
       classList={{
         "bg-theme-accent-soft border-l-theme-accent": props.isSelected,
-        "border-l-transparent": !props.isSelected,
+        "border-l-transparent hover:bg-theme-hover/60": !props.isSelected,
       }}
     >
       <input
@@ -99,6 +101,7 @@ export const RepoRow: Component<RepoRowProps> = (props) => {
         aria-label={`Select ${props.repo.name}`}
         title={props.repo.path}
         checked={props.isChecked}
+        onClick={(e) => e.stopPropagation()}
         onChange={props.onToggleChecked}
         class="size-3.5 self-center cursor-pointer accent-theme-accent"
       />
@@ -106,9 +109,11 @@ export const RepoRow: Component<RepoRowProps> = (props) => {
         <button
           type="button"
           aria-current={props.isSelected ? "true" : undefined}
-          title={props.repo.path}
-          onClick={props.onSelect}
-          class="min-w-0 flex-1 cursor-pointer truncate rounded px-0.5 text-left text-row font-semibold hover:bg-theme-hover"
+          onClick={(e) => {
+            e.stopPropagation();
+            props.onSelect();
+          }}
+          class="min-w-0 flex-1 cursor-pointer truncate text-left text-row font-semibold"
         >
           {props.repo.name}
         </button>
@@ -152,7 +157,10 @@ export const RepoRow: Component<RepoRowProps> = (props) => {
         <button
           type="button"
           class={iconButton}
-          onClick={() => void repoStore.togglePin(props.repo.id)}
+          onClick={(e) => {
+            e.stopPropagation();
+            void repoStore.togglePin(props.repo.id);
+          }}
           aria-pressed={props.repo.isPinned}
           aria-label={pinLabel()}
           title={pinLabel()}
@@ -165,7 +173,10 @@ export const RepoRow: Component<RepoRowProps> = (props) => {
         <button
           type="button"
           class={iconButton}
-          onClick={() => void repoStore.refreshRepo(props.repo.path)}
+          onClick={(e) => {
+            e.stopPropagation();
+            void repoStore.refreshRepo(props.repo.path);
+          }}
           aria-label="Refresh repository status"
           title="Refresh repository status"
         >
@@ -180,7 +191,10 @@ export const RepoRow: Component<RepoRowProps> = (props) => {
         <button
           type="button"
           class={iconButton}
-          onClick={() => void repoStore.removeRepository(props.repo.id)}
+          onClick={(e) => {
+            e.stopPropagation();
+            void repoStore.removeRepository(props.repo.id);
+          }}
           aria-label="Remove repository"
           title="Remove repository"
         >
@@ -191,7 +205,10 @@ export const RepoRow: Component<RepoRowProps> = (props) => {
       <div class="col-start-2 flex min-w-0 items-center gap-1.5 text-meta">
         <button
           type="button"
-          onClick={props.onBranchClick}
+          onClick={(e) => {
+            e.stopPropagation();
+            props.onBranchClick();
+          }}
           class="flex min-w-0 max-w-40 cursor-pointer items-center gap-1 rounded bg-theme-elevated px-1.5 py-0.5 font-mono text-theme-text hover:bg-theme-hover"
           title={`Switch branch from ${props.repo.currentBranch}`}
         >
@@ -230,7 +247,10 @@ export const RepoRow: Component<RepoRowProps> = (props) => {
           aria-pressed={props.repo.autoFetchEnabled}
           aria-label={autoFetchLabel()}
           title={autoFetchLabel()}
-          onClick={() => void repoStore.toggleAutoFetch(props.repo.id)}
+          onClick={(e) => {
+            e.stopPropagation();
+            void repoStore.toggleAutoFetch(props.repo.id);
+          }}
         >
           <Radio
             size={13}
