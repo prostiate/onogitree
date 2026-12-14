@@ -59,6 +59,7 @@
         }
         if (Number.isFinite(settings.uiFontSize) && settings.uiFontSize > 0) {
           root.style.setProperty("--ui-font-size", `${settings.uiFontSize}px`);
+          root.style.fontSize = `${settings.uiFontSize}px`;
         }
         if (
           Number.isFinite(settings.monoFontSize) &&

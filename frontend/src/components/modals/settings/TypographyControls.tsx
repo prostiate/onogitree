@@ -53,6 +53,9 @@ interface FontPickerCardProps {
   sizeLabel: string;
   value: string;
   size: number;
+  min: number;
+  max: number;
+  defaultSize: number;
   options: readonly string[];
   onFontChange: (value: string) => void;
   onSizeChange: (size: number) => void;
@@ -88,17 +91,17 @@ const FontPickerCard: Component<FontPickerCardProps> = (props) => (
       <input
         aria-label={props.sizeLabel}
         type="range"
-        min="11"
-        max="16"
+        min={props.min}
+        max={props.max}
         step="1"
         value={props.size}
         onInput={(e) => props.onSizeChange(parseInt(e.currentTarget.value, 10))}
         class="w-full accent-[var(--theme-accent)] cursor-pointer"
       />
       <div class="flex justify-between text-[11px] text-theme-muted font-mono tabular-nums">
-        <span>11px</span>
-        <span>13px</span>
-        <span>16px</span>
+        <span>{props.min}px</span>
+        <span>{props.defaultSize}px default</span>
+        <span>{props.max}px</span>
       </div>
     </div>
   </div>
@@ -117,10 +120,13 @@ export const TypographyControls: Component<TypographyControlsProps> = (
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <FontPickerCard
           id="settings-ui-font"
-          label="UI font"
-          sizeLabel="UI font size"
+          label="Interface font"
+          sizeLabel="Interface font size"
           value={props.uiFont}
           size={props.uiFontSize}
+          min={12}
+          max={20}
+          defaultSize={16}
           options={UI_FONTS}
           onFontChange={(val) => props.onUiFontChange(val as UiFontFamily)}
           onSizeChange={(size) => props.onUiFontSizeChange(size)}
@@ -131,6 +137,9 @@ export const TypographyControls: Component<TypographyControlsProps> = (
           sizeLabel="Monospace font size"
           value={props.monoFont}
           size={props.monoFontSize}
+          min={11}
+          max={18}
+          defaultSize={13}
           options={MONO_FONTS}
           onFontChange={(val) => props.onMonoFontChange(val as MonoFontFamily)}
           onSizeChange={(size) => props.onMonoFontSizeChange(size)}

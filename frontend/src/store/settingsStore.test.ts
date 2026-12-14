@@ -8,7 +8,7 @@ const APPEARANCE_DEFAULTS = {
   sidebarSide: "right",
   uiFont: "Inter Variable",
   monoFont: "Liberation Mono",
-  uiFontSize: 13,
+  uiFontSize: 16,
   monoFontSize: 13,
   contrastPercent: 100,
   wordWrap: true,

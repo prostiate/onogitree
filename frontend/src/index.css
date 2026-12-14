@@ -6,7 +6,7 @@
   :root {
     --ui-font: "Inter Variable", Inter, system-ui, sans-serif;
     --mono-font: "Liberation Mono", "JetBrains Mono", "Fira Code", monospace;
-    --ui-font-size: 13px;
+    --ui-font-size: 16px;
     --mono-font-size: 13px;
     --contrast-scale: 1;
     --contrast-mix: calc((clamp(1, var(--contrast-scale), 1.25) - 1) * 100%);

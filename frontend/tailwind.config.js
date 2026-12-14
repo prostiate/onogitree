@@ -48,16 +48,19 @@ export default {
       },
       fontSize: {
         title: [
-          "calc(var(--ui-font-size) * 16 / 13)",
+          "calc(var(--ui-font-size) * 18 / 16)",
           { lineHeight: "1.25", fontWeight: "600" },
         ],
         section: [
-          "calc(var(--ui-font-size) * 14 / 13)",
+          "calc(var(--ui-font-size) * 15 / 16)",
           { lineHeight: "1.4", fontWeight: "600" },
         ],
-        row: ["var(--ui-font-size)", { lineHeight: "1.5", fontWeight: "400" }],
+        row: [
+          "calc(var(--ui-font-size) * 14 / 16)",
+          { lineHeight: "1.5", fontWeight: "400" },
+        ],
         meta: [
-          "calc(var(--ui-font-size) * 12 / 13)",
+          "calc(var(--ui-font-size) * 12.5 / 16)",
           { lineHeight: "1.5", fontWeight: "500" },
         ],
         code: [

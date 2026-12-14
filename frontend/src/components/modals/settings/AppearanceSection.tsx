@@ -1,5 +1,12 @@
 import { Component, For } from "solid-js";
-import { Monitor, Moon, Sun, PanelLeft, PanelRight } from "lucide-solid";
+import {
+  Monitor,
+  Moon,
+  Sun,
+  PanelLeft,
+  PanelRight,
+  RotateCcw,
+} from "lucide-solid";
 import {
   settingsStore,
   type SidebarSide,
@@ -65,12 +72,26 @@ export const AppearanceSection: Component<AppearanceSectionProps> = (props) => {
 
   return (
     <div class="space-y-6 select-none">
-      <div>
-        <h3 class="text-title text-theme-text">Appearance</h3>
-        <p class="text-meta text-theme-muted mt-0.5">
-          Configure color mode, surface preset, contrast, typography, and
-          sidebar docking.
-        </p>
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-title text-theme-text">Appearance</h3>
+          <p class="text-meta text-theme-muted mt-0.5">
+            Configure color mode, surface preset, contrast, typography, and
+            sidebar docking.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            settingsStore.resetSettings();
+            props.onSavedToast();
+          }}
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-theme-control-border bg-theme-canvas hover:bg-theme-hover text-meta font-medium text-theme-text transition-colors cursor-pointer flex-shrink-0"
+          title="Reset appearance and sizing to T3 Code defaults (16px UI, 13px Mono, Ocean)"
+        >
+          <RotateCcw class="w-3.5 h-3.5 text-theme-muted" />
+          <span>Reset to default</span>
+        </button>
       </div>
 
       {/* Color Mode */}
