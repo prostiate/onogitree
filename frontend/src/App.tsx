@@ -27,6 +27,7 @@ import { prStore } from "./store/prStore";
 import { repoStore } from "./store/repoStore";
 import { historyStore } from "./store/historyStore";
 import { settingsStore } from "./store/settingsStore";
+import { workspaceManagerStore } from "./store/workspaceManagerStore";
 import {
   workspaceStore,
   type WorkspaceActivity,
@@ -197,7 +198,10 @@ export const App: Component = () => {
     void (async () => {
       try {
         setLoadingStatus("Discovering configured repositories...");
-        await repoStore.loadWorkspace();
+        await Promise.all([
+          repoStore.loadWorkspace(),
+          workspaceManagerStore.refreshList(),
+        ]);
         setLoadingStatus("Ready");
       } catch (err) {
         console.error("Initialization error:", err);

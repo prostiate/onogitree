@@ -114,14 +114,19 @@ func (a *App) AddRepositoryToWorkspace(repoPath string) (*git.RepoStatus, error)
 	if a.store != nil {
 		ws, err := a.store.GetActiveWorkspace()
 		if err == nil {
-			record := db.RepositoryRecord{
-				ID:        cleanPath,
-				Path:      cleanPath,
-				Name:      name,
-				IsPinned:  false,
-				AutoFetch: true,
+			if ws.ID == "" {
+				ws, err = a.store.CreateWorkspace("Untitled Workspace", nil, true)
 			}
-			_ = a.store.AddRepository(ws.ID, &record)
+			if err == nil && ws != nil && ws.ID != "" {
+				record := db.RepositoryRecord{
+					ID:        fmt.Sprintf("%s::%s", ws.ID, cleanPath),
+					Path:      cleanPath,
+					Name:      name,
+					IsPinned:  false,
+					AutoFetch: true,
+				}
+				_ = a.store.AddRepository(ws.ID, &record)
+			}
 		}
 	}
 
@@ -131,6 +136,10 @@ func (a *App) AddRepositoryToWorkspace(repoPath string) (*git.RepoStatus, error)
 // RemoveRepository removes a repository from the active workspace.
 func (a *App) RemoveRepository(repoID string) error {
 	if a.store != nil {
+		ws, err := a.store.GetActiveWorkspace()
+		if err == nil && ws != nil && ws.ID != "" {
+			return a.store.RemoveRepositoryFromWorkspace(ws.ID, repoID)
+		}
 		return a.store.RemoveRepository(repoID)
 	}
 	return nil

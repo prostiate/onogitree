@@ -106,7 +106,20 @@ func (s *Store) GetActiveWorkspace() (*WorkspaceRecord, error) {
 		Scan(&ws.ID, &ws.Name, &isActive)
 
 	if err == sql.ErrNoRows {
-		// Initialize default workspace
+		var total int
+		if countErr := s.db.QueryRow("SELECT COUNT(*) FROM workspaces").Scan(&total); countErr != nil {
+			return nil, fmt.Errorf("failed to count workspaces: %w", countErr)
+		}
+		if total > 0 {
+			// User closed their workspace; return an empty inactive handle without recreating defaults.
+			return &WorkspaceRecord{
+				ID:       "",
+				Name:     "",
+				IsActive: false,
+				Repos:    make([]RepositoryRecord, 0),
+			}, nil
+		}
+		// Initialize default workspace on first launch.
 		defaultWs := WorkspaceRecord{
 			ID:       "default",
 			Name:     "Default Workspace",
@@ -186,6 +199,15 @@ func (s *Store) AddRepository(workspaceID string, repo *RepositoryRecord) error 
 // RemoveRepository removes a repository from the database.
 func (s *Store) RemoveRepository(repoID string) error {
 	_, err := s.db.Exec("DELETE FROM repositories WHERE id = ?", repoID)
+	return err
+}
+
+// RemoveRepositoryFromWorkspace removes a repository by id or path from a specific workspace.
+func (s *Store) RemoveRepositoryFromWorkspace(workspaceID, repoIDOrPath string) error {
+	_, err := s.db.Exec(
+		"DELETE FROM repositories WHERE workspace_id = ? AND (id = ? OR path = ?)",
+		workspaceID, repoIDOrPath, repoIDOrPath,
+	)
 	return err
 }
 

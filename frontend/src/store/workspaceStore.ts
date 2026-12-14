@@ -314,6 +314,22 @@ export function createWorkspaceStore(
     setLayout((prev) => updateBranchWeightsInLayout(prev, branchId, weights));
   }
 
+  function resetToHistory() {
+    const historyTab: WorkspaceTab = {
+      id: "history",
+      kind: "history",
+      title: "History",
+    };
+    const nextPaneId = `pane-${++paneSeq}`;
+    batch(() => {
+      setPanes([
+        { id: nextPaneId, tabs: [historyTab], activeTabId: historyTab.id },
+      ]);
+      setLayout({ kind: "leaf", paneId: nextPaneId });
+      setActivePaneId(nextPaneId);
+    });
+  }
+
   function hasOpenTab(id: string) {
     return panes().some((pane) => pane.tabs.some((tab) => tab.id === id));
   }
@@ -369,6 +385,7 @@ export function createWorkspaceStore(
     closeAllTabsInPane,
     moveTabToPane,
     dropTabOnPane,
+    resetToHistory,
     hasOpenTab,
     setActiveTabInPane,
     setActiveTab(id: string) {

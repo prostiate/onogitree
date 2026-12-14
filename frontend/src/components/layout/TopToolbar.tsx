@@ -18,6 +18,7 @@ import {
 import { repoStore } from "../../store/repoStore";
 import { batchStore } from "../../store/batchStore";
 import { settingsStore } from "../../store/settingsStore";
+import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 
 interface TopToolbarProps {
   onOpenRepoClick: () => void;
@@ -111,6 +112,8 @@ export const TopToolbar: Component<TopToolbarProps> = (props) => {
             <RotateCcw class="w-3.5 h-3.5" />
           </button>
         </Show>
+
+        <WorkspaceSwitcher />
 
         <button
           onClick={props.onOpenRepoClick}
