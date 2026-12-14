@@ -1,5 +1,6 @@
-import { createMemo, createSignal, For, Show, type Component } from "solid-js";
+import { createMemo, createSignal, Show, type Component } from "solid-js";
 import {
+  AlignJustify,
   Columns2,
   ExternalLink,
   LocateFixed,
@@ -8,7 +9,9 @@ import {
   X,
 } from "lucide-solid";
 import { historyStore } from "../../store/historyStore";
+import { settingsStore } from "../../store/settingsStore";
 import type { MultiRepoCommit } from "../../types/git";
+import { SearchableSelect } from "../common/SearchableSelect";
 import { DiffViewer } from "../repository/DiffViewer";
 import { RepoHistoryPill } from "./RepoHistoryPill";
 
@@ -198,7 +201,7 @@ export const HistoryDiffInspector: Component<HistoryDiffInspectorProps> = (
           </button>
         </div>
       </div>
-      <div class="shrink-0 px-3 py-1.5 border-b border-theme-border text-meta">
+      <div class="flex shrink-0 items-center justify-between gap-2 px-3 py-1.5 border-b border-theme-border text-meta">
         <Show
           when={detail()}
           fallback={
@@ -223,26 +226,57 @@ export const HistoryDiffInspector: Component<HistoryDiffInspectorProps> = (
           }
         >
           {(commit) => (
-            <select
-              aria-label="Commit files"
-              class="w-full max-w-sm cursor-pointer rounded border border-theme-control-border bg-theme-canvas px-2 py-1"
+            <SearchableSelect
+              ariaLabel="Commit files"
+              class="w-full max-w-sm"
+              options={[
+                {
+                  value: "__ALL__",
+                  label: `All changed files (${commit().files?.length ?? 0})`,
+                },
+                ...(commit().files ?? []).map((f) => ({
+                  value: f.path,
+                  label: f.path,
+                })),
+              ]}
               value={filePath()}
-              onChange={(event) =>
-                setFile({
-                  commit: props.commit,
-                  path: event.currentTarget.value,
-                })
-              }
-            >
-              <option value="__ALL__">
-                All changed files ({commit().files?.length ?? 0})
-              </option>
-              <For each={commit().files ?? []}>
-                {(file) => <option value={file.path}>{file.path}</option>}
-              </For>
-            </select>
+              onChange={(path) => setFile({ commit: props.commit, path })}
+            />
           )}
         </Show>
+
+        <div
+          role="group"
+          aria-label="Diff layout"
+          class="flex shrink-0 items-center gap-0.5 rounded border border-theme-control-border bg-theme-canvas p-0.5"
+        >
+          <button
+            type="button"
+            aria-pressed={
+              (settingsStore.settings().diffViewLayout || "inline") === "inline"
+            }
+            onClick={() =>
+              settingsStore.updateSetting("diffViewLayout", "inline")
+            }
+            title="Inline (Unified) diff"
+            aria-label="Inline diff view"
+            class="p-1 rounded-sm text-theme-muted hover:bg-theme-hover hover:text-theme-text aria-pressed:bg-theme-accent-soft aria-pressed:text-theme-accent cursor-pointer"
+          >
+            <AlignJustify class="size-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-pressed={settingsStore.settings().diffViewLayout === "split"}
+            onClick={() =>
+              settingsStore.updateSetting("diffViewLayout", "split")
+            }
+            title="Side-by-side (Split) diff"
+            aria-label="Side-by-side diff view"
+            class="p-1 rounded-sm text-theme-muted hover:bg-theme-hover hover:text-theme-text aria-pressed:bg-theme-accent-soft aria-pressed:text-theme-accent cursor-pointer"
+          >
+            <Columns2 class="size-3.5" aria-hidden="true" />
+          </button>
+        </div>
       </div>
       <DiffViewer target={target()} embedded />
     </section>

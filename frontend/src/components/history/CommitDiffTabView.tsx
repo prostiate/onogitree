@@ -7,14 +7,17 @@ import {
   type Component,
 } from "solid-js";
 import {
+  AlignJustify,
   ChevronsDownUp,
   ChevronsUpDown,
+  Columns2,
   FolderTree,
   List,
   PanelLeft,
   Search,
 } from "lucide-solid";
 import { WailsBridge } from "../../services/wailsBridge";
+import { settingsStore } from "../../store/settingsStore";
 import type { WorkspaceCommitDiffTab } from "../../store/workspaceStore";
 import type { CommitDetail, CommitFileChange } from "../../types/git";
 import { buildGenericTree } from "../../utils/fileTree";
@@ -194,6 +197,40 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
               onChange={(val) => setFilePath(val)}
             />
           </Show>
+
+          <div
+            role="group"
+            aria-label="Diff layout"
+            class="flex items-center gap-0.5 rounded border border-theme-control-border bg-theme-canvas p-0.5"
+          >
+            <button
+              type="button"
+              aria-pressed={
+                (settingsStore.settings().diffViewLayout || "inline") ===
+                "inline"
+              }
+              onClick={() =>
+                settingsStore.updateSetting("diffViewLayout", "inline")
+              }
+              title="Inline (Unified) diff"
+              aria-label="Inline diff view"
+              class="p-1 rounded-sm text-theme-muted hover:bg-theme-hover hover:text-theme-text aria-pressed:bg-theme-accent-soft aria-pressed:text-theme-accent cursor-pointer"
+            >
+              <AlignJustify class="size-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-pressed={settingsStore.settings().diffViewLayout === "split"}
+              onClick={() =>
+                settingsStore.updateSetting("diffViewLayout", "split")
+              }
+              title="Side-by-side (Split) diff"
+              aria-label="Side-by-side diff view"
+              class="p-1 rounded-sm text-theme-muted hover:bg-theme-hover hover:text-theme-text aria-pressed:bg-theme-accent-soft aria-pressed:text-theme-accent cursor-pointer"
+            >
+              <Columns2 class="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
 
           <button
             type="button"

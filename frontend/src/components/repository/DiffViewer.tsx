@@ -7,7 +7,7 @@ import {
   Show,
   For,
 } from "solid-js";
-import { Check, RotateCcw } from "lucide-solid";
+import { ArrowUp, Check, RotateCcw } from "lucide-solid";
 import { repoStore, type DiffSelection } from "../../store/repoStore";
 import { settingsStore } from "../../store/settingsStore";
 import { parseUnifiedDiff } from "../../utils/unifiedDiff";
@@ -27,6 +27,7 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
   const [diffError, setDiffError] = createSignal<string | null>(null);
   const [copied, setCopied] = createSignal<boolean>(false);
   const [currentHunkIndex, setCurrentHunkIndex] = createSignal<number>(0);
+  const [showScrollTop, setShowScrollTop] = createSignal<boolean>(false);
   const [collapsedFileIds, setCollapsedFileIds] = createSignal<Set<string>>(
     new Set<string>(),
   );
@@ -185,7 +186,7 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
   return (
     <Show when={selectedDiff()}>
       {(diff) => (
-        <div class="flex-1 min-h-0 flex flex-col bg-theme-canvas text-theme-text overflow-hidden select-none">
+        <div class="relative flex-1 min-h-0 flex flex-col bg-theme-canvas text-theme-text overflow-hidden select-none">
           {/* Header */}
           <Show when={!props.embedded}>
             <DiffHeader
@@ -207,6 +208,7 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
           {/* Content Body */}
           <div
             ref={body}
+            onScroll={(e) => setShowScrollTop(e.currentTarget.scrollTop > 220)}
             class="flex-1 overflow-auto p-3 space-y-3 font-mono text-xs select-text leading-relaxed"
           >
             <Show
@@ -257,6 +259,18 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
               </Show>
             </Show>
           </div>
+
+          <Show when={showScrollTop()}>
+            <button
+              type="button"
+              onClick={() => body?.scrollTo({ top: 0, behavior: "smooth" })}
+              title="Move to top"
+              aria-label="Move to top"
+              class="absolute bottom-4 right-5 z-20 inline-flex h-8 w-8 items-center justify-center rounded-full border border-theme-control-border bg-theme-elevated/95 text-theme-text shadow-lg backdrop-blur-xs hover:bg-theme-accent hover:text-theme-on-accent hover:border-theme-accent transition-colors cursor-pointer"
+            >
+              <ArrowUp class="size-4" aria-hidden="true" />
+            </button>
+          </Show>
         </div>
       )}
     </Show>

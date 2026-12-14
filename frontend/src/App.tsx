@@ -194,6 +194,31 @@ export const App: Component = () => {
           e.preventDefault();
           workspaceStore.closeTab(activeId);
         }
+      } else if (isCmdOrCtrl && e.key === "Tab") {
+        e.preventDefault();
+        const tabs = workspaceStore.openTabs();
+        if (tabs.length > 1) {
+          const currentIdx = Math.max(
+            0,
+            tabs.findIndex((t) => t.id === workspaceStore.activeTabId()),
+          );
+          const step = e.shiftKey ? -1 : 1;
+          const next = tabs[(currentIdx + step + tabs.length) % tabs.length];
+          if (next) workspaceStore.setActiveTab(next.id);
+        }
+      } else if (
+        isCmdOrCtrl &&
+        !e.altKey &&
+        !e.shiftKey &&
+        /^[1-9]$/.test(e.key)
+      ) {
+        const tabs = workspaceStore.openTabs();
+        if (tabs.length > 0) {
+          e.preventDefault();
+          const num = Number(e.key);
+          const target = num === 9 ? tabs[tabs.length - 1] : tabs[num - 1];
+          if (target) workspaceStore.setActiveTab(target.id);
+        }
       }
     };
 

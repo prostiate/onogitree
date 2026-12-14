@@ -40,19 +40,13 @@ export const DiffFileAccordion: Component<DiffFileAccordionProps> = (props) => {
   const hunks = () => visibleLines().filter((l) => l.type === "hunk");
 
   return (
-    <div
-      class="rounded border border-theme-border overflow-hidden bg-theme-canvas"
-      style={{
-        "content-visibility": "auto",
-        "contain-intrinsic-size": "0 38px",
-      }}
-    >
-      {/* File Accordion Header */}
+    <div class="rounded border border-theme-border overflow-clip bg-theme-canvas">
+      {/* Sticky File Accordion Header */}
       <button
         type="button"
         aria-expanded={!props.isCollapsed}
         onClick={props.onToggleCollapse}
-        class="w-full px-3 py-1.5 bg-theme-surface hover:bg-theme-hover border-b border-theme-border flex items-center justify-between gap-2 cursor-pointer select-none text-left focus-visible:outline-offset-[-2px]"
+        class="sticky top-0 z-10 w-full px-3 py-1.5 bg-theme-surface hover:bg-theme-hover border-b border-theme-border flex items-center justify-between gap-2 cursor-pointer select-none text-left focus-visible:outline-offset-[-2px]"
       >
         <div class="flex items-center gap-2.5 min-w-0">
           <Show
