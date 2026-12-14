@@ -1,171 +1,221 @@
-import { Component, For, Show } from "solid-js";
-import { Monitor, Moon, Sun, Check, Type } from "lucide-solid";
+import { Component, For } from "solid-js";
+import { Monitor, Moon, Sun, PanelLeft, PanelRight } from "lucide-solid";
 import {
   settingsStore,
+  type SidebarSide,
   type ThemeAppearance,
-  type UiFontFamily,
 } from "../../../store/settingsStore";
+import { ThemePresetGrid } from "./ThemePresetGrid";
+import { TypographyControls } from "./TypographyControls";
 
 interface AppearanceSectionProps {
   onSavedToast: () => void;
 }
 
+const MODE_OPTIONS: readonly {
+  value: ThemeAppearance;
+  label: string;
+  icon: Component<{ class?: string }>;
+}[] = [
+  { value: "dark", label: "Warm Dark", icon: Moon },
+  { value: "light", label: "Focus Light", icon: Sun },
+  { value: "system", label: "System", icon: Monitor },
+];
+
+const SIDEBAR_OPTIONS: readonly {
+  value: SidebarSide;
+  label: string;
+  icon: Component<{ class?: string }>;
+}[] = [
+  { value: "right", label: "Right", icon: PanelRight },
+  { value: "left", label: "Left", icon: PanelLeft },
+];
+
 export const AppearanceSection: Component<AppearanceSectionProps> = (props) => {
   const settings = () => settingsStore.settings();
 
-  const themeOptions: {
-    value: ThemeAppearance;
-    label: string;
-    icon: Component<{ class?: string }>;
-    desc: string;
-  }[] = [
-    {
-      value: "system",
-      label: "System Default",
-      icon: Monitor,
-      desc: "Sync with OS light/dark appearance",
-    },
-    {
-      value: "dark",
-      label: "Warm Dark",
-      icon: Moon,
-      desc: "Dark workspace surfaces",
-    },
-    {
-      value: "light",
-      label: "Warm Light",
-      icon: Sun,
-      desc: "Crisp slate workspace for daylight",
-    },
-  ];
-
-  const fontOptions: readonly UiFontFamily[] = [
-    "Inter Variable",
-    "Inter",
-    "system-ui",
-  ];
+  const selectSidebarSide = (side: SidebarSide) => {
+    if (settings().sidebarSide !== side) {
+      settingsStore.toggleSidebarSide();
+      props.onSavedToast();
+    }
+  };
 
   return (
     <div class="space-y-6 select-none">
       <div>
-        <h3 class="text-sm font-bold text-gray-100 mb-1">
-          Appearance, Themes & Typography
-        </h3>
-        <p class="text-[11.5px] text-gray-400">
-          Choose a color mode and interface font.
+        <h3 class="text-title text-theme-text">Appearance</h3>
+        <p class="text-meta text-theme-muted mt-0.5">
+          Configure color mode, surface preset, contrast, typography, and
+          sidebar docking.
         </p>
       </div>
 
-      {/* 1. Color modes Grid */}
-      <div class="space-y-3">
-        <label class="font-semibold text-gray-200 block text-xs">
-          Color mode
-        </label>
-        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-          <For each={themeOptions}>
-            {(theme) => {
-              const Icon = theme.icon;
-              const isSelected = () => settings().themeMode === theme.value;
+      {/* Color Mode */}
+      <section class="space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h4 class="text-section text-theme-text">Color mode</h4>
+          <span class="text-meta text-theme-muted">Ctrl+Shift+L</span>
+        </div>
+
+        <div
+          class="inline-grid grid-cols-3 gap-1 p-1 rounded-lg bg-theme-canvas border border-theme-border w-full sm:w-auto"
+          role="radiogroup"
+          aria-label="Color mode"
+        >
+          <For each={MODE_OPTIONS}>
+            {(option) => {
+              const Icon = option.icon;
+              const isSelected = () => settings().themeMode === option.value;
               return (
                 <button
                   type="button"
-                  aria-pressed={isSelected()}
+                  role="radio"
+                  aria-checked={isSelected()}
                   onClick={() => {
-                    settingsStore.updateSetting("themeMode", theme.value);
+                    settingsStore.updateSetting("themeMode", option.value);
                     props.onSavedToast();
                   }}
-                  class={`p-3 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer ${
+                  class={`px-3 py-1.5 rounded text-row font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                     isSelected()
-                      ? "bg-git-indigo/15 border-git-indigo text-white shadow-md ring-1 ring-git-indigo"
-                      : "bg-carbon-base border-carbon-border text-gray-300 hover:bg-carbon-elevated hover:border-gray-600"
+                      ? "bg-theme-accent text-theme-on-accent"
+                      : "text-theme-muted hover:bg-theme-hover hover:text-theme-text"
                   }`}
                 >
-                  <div class="flex items-center justify-between mb-2">
-                    <Icon class="w-4 h-4 text-git-indigo" />
-                    <Show when={isSelected()}>
-                      <Check class="w-3.5 h-3.5 text-git-indigo" />
-                    </Show>
-                  </div>
-                  <div>
-                    <span class="font-bold text-xs block">{theme.label}</span>
-                    <span class="text-[10.5px] text-gray-400 leading-tight block mt-0.5">
-                      {theme.desc}
-                    </span>
-                  </div>
+                  <Icon class="w-3.5 h-3.5 flex-shrink-0" />
+                  <span>{option.label}</span>
                 </button>
               );
             }}
           </For>
         </div>
-      </div>
+      </section>
 
-      {/* Custom Theme Color Inputs */}
-      <div class="space-y-3">
-        <div class="flex items-center justify-between">
-          <label class="font-semibold text-gray-200 block text-xs flex items-center gap-1.5">
-            <Type class="w-3.5 h-3.5 text-git-indigo" />
-            <span>Workspace Typography</span>
-          </label>
-        </div>
+      {/* Theme Presets */}
+      <section class="space-y-2.5">
+        <h4 class="text-section text-theme-text">Surface preset</h4>
+        <ThemePresetGrid
+          activePreset={settings().themePreset}
+          onSelectPreset={(presetId) => {
+            settingsStore.applyPreset(presetId);
+            props.onSavedToast();
+          }}
+        />
+      </section>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <For each={fontOptions}>
-            {(font) => {
-              const isSelected = () => settings().uiFont === font;
-              return (
-                <button
-                  type="button"
-                  aria-pressed={isSelected()}
-                  onClick={() => {
-                    settingsStore.updateSetting("uiFont", font);
-                    props.onSavedToast();
-                  }}
-                  class={`p-2.5 rounded-lg border text-left cursor-pointer transition-all flex flex-col justify-between ${
-                    isSelected()
-                      ? "bg-git-indigo/15 border-git-indigo text-white shadow-sm"
-                      : "bg-carbon-base border-carbon-border text-gray-300 hover:bg-carbon-elevated"
-                  }`}
-                >
-                  <span class="font-bold text-xs block truncate">
-                    {font === "system-ui" ? "System font" : font}
-                  </span>
-                </button>
-              );
-            }}
-          </For>
-        </div>
-      </div>
-
-      <div class="bg-carbon-base border border-carbon-border rounded-xl p-4 space-y-3">
-        <div class="flex items-center justify-between">
-          <span class="font-semibold text-gray-200 text-xs">
-            Interface font size
-          </span>
-          <span class="font-mono text-xs font-bold text-git-indigo">
-            {settings().uiFontSize} px
+      {/* Contrast */}
+      <section class="bg-theme-canvas border border-theme-border rounded-lg p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <label
+              for="settings-contrast-slider"
+              class="text-section text-theme-text block"
+            >
+              Contrast
+            </label>
+            <span class="text-meta text-theme-muted">
+              Boost text ink strength without shifting surface tones
+            </span>
+          </div>
+          <span class="font-mono text-row font-semibold text-theme-accent tabular-nums">
+            {settings().contrastPercent}%
           </span>
         </div>
+
         <input
-          aria-label="Interface font size"
+          id="settings-contrast-slider"
+          aria-label="Text contrast percentage"
           type="range"
-          min="10"
-          max="16"
+          min="100"
+          max="125"
           step="1"
-          value={settings().uiFontSize}
+          value={settings().contrastPercent}
           onInput={(e) =>
             settingsStore.updateSetting(
-              "uiFontSize",
+              "contrastPercent",
               parseInt(e.currentTarget.value, 10),
             )
           }
-          class="w-full accent-git-indigo cursor-pointer"
+          onChange={() => props.onSavedToast()}
+          class="w-full accent-[var(--theme-accent)] cursor-pointer"
         />
-        <div class="flex items-center justify-between text-[10.5px] text-gray-400 font-mono">
-          <span>Compact (10px)</span>
-          <span>Standard (13px)</span>
-          <span>Comfortable (16px)</span>
+
+        <div class="flex items-center justify-between text-[11px] text-theme-muted font-mono tabular-nums">
+          <span>100% Standard</span>
+          <span>112%</span>
+          <span>125% High</span>
         </div>
-      </div>
+      </section>
+
+      {/* Typography */}
+      <section class="space-y-2.5">
+        <h4 class="text-section text-theme-text">Typography</h4>
+        <TypographyControls
+          uiFont={settings().uiFont}
+          uiFontSize={settings().uiFontSize}
+          monoFont={settings().monoFont}
+          monoFontSize={settings().monoFontSize}
+          wordWrap={settings().wordWrap}
+          onUiFontChange={(font) => {
+            settingsStore.updateSetting("uiFont", font);
+            props.onSavedToast();
+          }}
+          onUiFontSizeChange={(size) =>
+            settingsStore.updateSetting("uiFontSize", size)
+          }
+          onMonoFontChange={(font) => {
+            settingsStore.updateSetting("monoFont", font);
+            props.onSavedToast();
+          }}
+          onMonoFontSizeChange={(size) =>
+            settingsStore.updateSetting("monoFontSize", size)
+          }
+          onWordWrapChange={(enabled) => {
+            settingsStore.updateSetting("wordWrap", enabled);
+            props.onSavedToast();
+          }}
+        />
+      </section>
+
+      {/* Sidebar Position */}
+      <section class="space-y-2.5">
+        <div>
+          <h4 class="text-section text-theme-text">Sidebar position</h4>
+          <p class="text-meta text-theme-muted">
+            Dock the activity rail and repository sidebar on either side of the
+            canvas.
+          </p>
+        </div>
+
+        <div
+          class="inline-grid grid-cols-2 gap-1 p-1 rounded-lg bg-theme-canvas border border-theme-border"
+          role="radiogroup"
+          aria-label="Sidebar position"
+        >
+          <For each={SIDEBAR_OPTIONS}>
+            {(option) => {
+              const Icon = option.icon;
+              const isSelected = () => settings().sidebarSide === option.value;
+              return (
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected()}
+                  onClick={() => selectSidebarSide(option.value)}
+                  class={`px-3.5 py-1.5 rounded text-row font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                    isSelected()
+                      ? "bg-theme-accent text-theme-on-accent"
+                      : "text-theme-muted hover:bg-theme-hover hover:text-theme-text"
+                  }`}
+                >
+                  <Icon class="w-3.5 h-3.5 flex-shrink-0" />
+                  <span>{option.label}</span>
+                </button>
+              );
+            }}
+          </For>
+        </div>
+      </section>
     </div>
   );
 };

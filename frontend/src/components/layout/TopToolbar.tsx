@@ -1,4 +1,4 @@
-import { Component, Show } from "solid-js";
+import { Component, Show, onMount, onCleanup } from "solid-js";
 import {
   FolderPlus,
   Search,
@@ -9,9 +9,12 @@ import {
   Settings,
   Loader2,
   PanelLeft,
+  Sun,
+  Moon,
 } from "lucide-solid";
 import { repoStore } from "../../store/repoStore";
 import { batchStore } from "../../store/batchStore";
+import { settingsStore } from "../../store/settingsStore";
 
 interface TopToolbarProps {
   onOpenRepoClick: () => void;
@@ -21,6 +24,29 @@ interface TopToolbarProps {
 }
 
 export const TopToolbar: Component<TopToolbarProps> = (props) => {
+  const isDarkMode = () => {
+    const mode = settingsStore.settings().themeMode;
+    if (mode !== "system") return mode === "dark";
+    return typeof window !== "undefined"
+      ? window.matchMedia?.("(prefers-color-scheme: dark)").matches !== false
+      : true;
+  };
+
+  const handleKeyDown = (e: KeyboardEvent) => {
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "l") {
+      e.preventDefault();
+      settingsStore.toggleThemeMode();
+    }
+  };
+
+  onMount(() => {
+    window.addEventListener("keydown", handleKeyDown);
+  });
+
+  onCleanup(() => {
+    window.removeEventListener("keydown", handleKeyDown);
+  });
+
   return (
     <header class="h-10 bg-carbon-surface border-b border-carbon-border px-3 flex items-center justify-between select-none text-xs">
       {/* Left controls: Sidebar Toggle, Open Repo & Search */}
@@ -126,6 +152,27 @@ export const TopToolbar: Component<TopToolbarProps> = (props) => {
           <Zap
             class={`w-3.5 h-3.5 text-git-amber ${repoStore.isLoading() ? "animate-spin" : ""}`}
           />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => settingsStore.toggleThemeMode()}
+          class="p-1.5 hover:bg-carbon-hover border border-carbon-border rounded-lg text-gray-300 hover:text-white transition-colors cursor-pointer shadow-xs"
+          aria-label={
+            isDarkMode() ? "Switch to Focus Light" : "Switch to Warm Dark"
+          }
+          title={
+            isDarkMode()
+              ? "Switch to Focus Light — Ctrl+Shift+L"
+              : "Switch to Warm Dark — Ctrl+Shift+L"
+          }
+        >
+          <Show
+            when={isDarkMode()}
+            fallback={<Moon class="w-3.5 h-3.5 text-theme-accent" />}
+          >
+            <Sun class="w-3.5 h-3.5 text-git-amber" />
+          </Show>
         </button>
 
         <button
