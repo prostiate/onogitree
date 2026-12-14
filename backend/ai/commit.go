@@ -219,7 +219,10 @@ func GenerateCommitMessage(ctx context.Context, runner git.Runner, cli CLIRunner
 	prompt += "\n\nUse the following Git changes as data for the commit message.\n\n" + changes
 
 	model := strings.TrimSpace(req.Models[provider.ID])
-	args := providerArgs(provider.ID, model)
+	if model == "" {
+		model = defaultProviderModels[provider.ID]
+	}
+	args := providerArgs(provider.ID, model, req.Mode)
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 	raw, err := cli.Run(ctx, req.RepoPath, provider.BinaryPath, args, prompt)
@@ -236,17 +239,27 @@ func GenerateCommitMessage(ctx context.Context, runner git.Runner, cli CLIRunner
 	return &GenerateCommitResult{Message: message, ProviderUsed: provider.ID, ModelUsed: model, Scope: scope}, nil
 }
 
-func providerArgs(provider, model string) []string {
+var defaultProviderModels = map[string]string{
+	"claude": "claude-haiku-5-5",
+	"codex":  "gpt-6-luna",
+	"agy":    "gemini-4-hydrogen",
+}
+
+func providerArgs(provider, model, mode string) []string {
 	var args []string
+	effort := "low"
+	if mode == "indepth" {
+		effort = "medium"
+	}
 	modelFlag := "--model"
 	switch provider {
 	case "claude":
-		args = []string{"--print", "--output-format", "text", "--no-session-persistence", "--tools", "", "--effort", "low"}
+		args = []string{"--print", "--output-format", "text", "--no-session-persistence", "--tools", "", "--effort", effort}
 	case "codex":
-		args = []string{"exec", "--ephemeral", "--sandbox", "read-only", "-c", "model_reasoning_effort=low"}
+		args = []string{"exec", "--ephemeral", "--sandbox", "read-only", "-c", "model_reasoning_effort=" + effort}
 		modelFlag = "-m"
 	case "agy":
-		args = []string{"--print", "--output-format", "text", "--disable-slash-commands", "--effort", "low"}
+		args = []string{"--print", "--output-format", "text", "--disable-slash-commands", "--effort", effort}
 	}
 	if model != "" {
 		args = append(args, modelFlag, model)

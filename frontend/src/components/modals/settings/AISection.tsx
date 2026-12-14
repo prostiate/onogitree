@@ -19,8 +19,8 @@ import {
 
 const PROVIDERS: Record<AIProviderId, { label: string; example: string }> = {
   claude: { label: "Claude", example: "claude-haiku-5-5" },
-  codex: { label: "Codex", example: "gpt-6.2-sol" },
-  agy: { label: "Antigravity (agy)", example: "gemini-4-neon" },
+  codex: { label: "Codex", example: "gpt-6-luna" },
+  agy: { label: "Antigravity (agy)", example: "gemini-4-hydrogen" },
 };
 
 const MODES: readonly {

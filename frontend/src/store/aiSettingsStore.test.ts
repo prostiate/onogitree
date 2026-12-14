@@ -17,12 +17,16 @@ describe("AI settings", () => {
     vi.resetAllMocks();
   });
 
-  it("starts with AI enabled, automatic selection and CLI model defaults", () => {
+  it("starts with AI enabled, automatic selection and fast/cheap model defaults", () => {
     expect(createAISettingsStore().settings()).toEqual({
       enabled: true,
       provider: "auto",
       enabledProviders: { claude: true, codex: true, agy: true },
-      models: { claude: "", codex: "", agy: "" },
+      models: {
+        claude: "claude-haiku-5-5",
+        codex: "gpt-6-luna",
+        agy: "gemini-4-hydrogen",
+      },
       defaultMode: "quick",
       maxDiffBytes: 12288,
       quickPrompt: "",
@@ -44,7 +48,11 @@ describe("AI settings", () => {
       enabled: false,
       provider: "codex",
       enabledProviders: { claude: false, codex: true, agy: true },
-      models: { claude: "", codex: "gpt-6.2-sol", agy: "" },
+      models: {
+        claude: "claude-haiku-5-5",
+        codex: "gpt-6.2-sol",
+        agy: "gemini-4-hydrogen",
+      },
       defaultMode: "indepth",
       quickPrompt: "Summarize",
       inDepthPrompt: "Explain",
@@ -66,7 +74,11 @@ describe("AI settings", () => {
       maxDiffBytes: 2048,
       provider: "auto",
       enabledProviders: { claude: true, codex: false, agy: true },
-      models: { claude: "", codex: "", agy: "custom" },
+      models: {
+        claude: "claude-haiku-5-5",
+        codex: "gpt-6-luna",
+        agy: "custom",
+      },
     });
 
     store.updateSetting("maxDiffBytes", 99999);

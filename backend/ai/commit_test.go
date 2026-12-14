@@ -111,22 +111,23 @@ func TestGenerateCommitMessageProviderSelectionAndArguments(t *testing.T) {
 	runner := git.NewCommandRunner(gitPath)
 	installTestProviders(t, "claude", "codex", "agy")
 	claude := []string{"--print", "--output-format", "text", "--no-session-persistence", "--tools", "", "--effort", "low"}
+	claudeMedium := []string{"--print", "--output-format", "text", "--no-session-persistence", "--tools", "", "--effort", "medium"}
 	codex := []string{"exec", "--ephemeral", "--sandbox", "read-only", "-c", "model_reasoning_effort=low"}
 	agy := []string{"--print", "--output-format", "text", "--disable-slash-commands", "--effort", "low"}
 
 	for _, tt := range []struct {
-		name, provider, wantProvider, model string
-		enabled                             map[string]bool
-		wantArgs                            []string
+		name, provider, wantProvider, model, wantModel, mode string
+		enabled                                              map[string]bool
+		wantArgs                                             []string
 	}{
-		{"auto skips disabled Claude", "auto", "codex", "", map[string]bool{"codex": true, "agy": true}, append(slices.Clone(codex), "-")},
-		{"empty provider prefers Claude", "", "claude", "", map[string]bool{"claude": true, "codex": true}, claude},
-		{"Claude with override", "claude", "claude", "claude-model", map[string]bool{"claude": true}, append(slices.Clone(claude), "--model", "claude-model")},
-		{"Claude with default", "claude", "claude", "", map[string]bool{"claude": true}, claude},
-		{"Codex with override", "codex", "codex", "codex-model", map[string]bool{"codex": true}, append(slices.Clone(codex), "-m", "codex-model", "-")},
-		{"Codex with default", "codex", "codex", "", map[string]bool{"codex": true}, append(slices.Clone(codex), "-")},
-		{"Antigravity with override", "agy", "agy", "agy-model", map[string]bool{"agy": true}, append(slices.Clone(agy), "--model", "agy-model")},
-		{"Antigravity with default", "agy", "agy", "", map[string]bool{"agy": true}, agy},
+		{"auto skips disabled Claude", "auto", "codex", "", "gpt-6-luna", "quick", map[string]bool{"codex": true, "agy": true}, append(slices.Clone(codex), "-m", "gpt-6-luna", "-")},
+		{"empty provider prefers Claude", "", "claude", "", "claude-haiku-5-5", "quick", map[string]bool{"claude": true, "codex": true}, append(slices.Clone(claude), "--model", "claude-haiku-5-5")},
+		{"Claude with override", "claude", "claude", "claude-model", "claude-model", "quick", map[string]bool{"claude": true}, append(slices.Clone(claude), "--model", "claude-model")},
+		{"Claude with default in-depth uses medium effort", "claude", "claude", "", "claude-haiku-5-5", "indepth", map[string]bool{"claude": true}, append(slices.Clone(claudeMedium), "--model", "claude-haiku-5-5")},
+		{"Codex with override", "codex", "codex", "codex-model", "codex-model", "quick", map[string]bool{"codex": true}, append(slices.Clone(codex), "-m", "codex-model", "-")},
+		{"Codex with default", "codex", "codex", "", "gpt-6-luna", "quick", map[string]bool{"codex": true}, append(slices.Clone(codex), "-m", "gpt-6-luna", "-")},
+		{"Antigravity with override", "agy", "agy", "agy-model", "agy-model", "quick", map[string]bool{"agy": true}, append(slices.Clone(agy), "--model", "agy-model")},
+		{"Antigravity with default", "agy", "agy", "", "gemini-4-hydrogen", "quick", map[string]bool{"agy": true}, append(slices.Clone(agy), "--model", "gemini-4-hydrogen")},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			cli := testCLI(func(ctx context.Context, dir, binary string, args []string, input string) (string, error) {
@@ -141,12 +142,12 @@ func TestGenerateCommitMessageProviderSelectionAndArguments(t *testing.T) {
 			})
 			result, err := GenerateCommitMessage(t.Context(), runner, cli, GenerateCommitRequest{
 				RepoPath: repo, Provider: tt.provider, EnabledProviders: tt.enabled,
-				Models: map[string]string{tt.wantProvider: tt.model}, CustomPrompt: "Custom instructions",
+				Models: map[string]string{tt.wantProvider: tt.model}, Mode: tt.mode, CustomPrompt: "Custom instructions",
 			})
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := GenerateCommitResult{Message: "feat: generate a message", ProviderUsed: tt.wantProvider, ModelUsed: tt.model, Scope: "working-tree"}
+			want := GenerateCommitResult{Message: "feat: generate a message", ProviderUsed: tt.wantProvider, ModelUsed: tt.wantModel, Scope: "working-tree"}
 			if *result != want {
 				t.Errorf("result = %+v, want %+v", *result, want)
 			}

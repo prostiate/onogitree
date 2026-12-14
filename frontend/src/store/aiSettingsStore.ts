@@ -14,7 +14,11 @@ const DEFAULT_SETTINGS: AISettings = {
   enabled: true,
   provider: "auto",
   enabledProviders: { claude: true, codex: true, agy: true },
-  models: { claude: "", codex: "", agy: "" },
+  models: {
+    claude: "claude-haiku-5-5",
+    codex: "gpt-6-luna",
+    agy: "gemini-4-hydrogen",
+  },
   defaultMode: "quick",
   maxDiffBytes: 12288,
   quickPrompt: "",
