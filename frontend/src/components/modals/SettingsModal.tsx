@@ -9,6 +9,7 @@ import {
   Key,
   HardDrive,
   Check,
+  Sparkles,
 } from "lucide-solid";
 import { WailsBridge } from "../../services/wailsBridge";
 import { settingsStore, THEME_PRESETS } from "../../store/settingsStore";
@@ -22,6 +23,7 @@ import { GeneralSection } from "./settings/GeneralSection";
 import { AppearanceSection } from "./settings/AppearanceSection";
 import { ConcurrencySection } from "./settings/ConcurrencySection";
 import { IntegrationsSection } from "./settings/IntegrationsSection";
+import { AISection } from "./settings/AISection";
 import { DiagnosticsSection } from "./settings/DiagnosticsSection";
 
 interface SettingsModalProps {
@@ -105,6 +107,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
     { id: "appearance", label: "Appearance & Themes", icon: Palette },
     { id: "concurrency", label: "Batch & Concurrency", icon: Cpu },
     { id: "integrations", label: "CLI & Auth", icon: Key },
+    { id: "ai", label: "AI Commit Messages", icon: Sparkles },
     { id: "diagnostics", label: "Diagnostics", icon: HardDrive },
   ];
 
@@ -185,7 +188,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
               />
 
               {/* Right Content Area */}
-              <div class="flex-1 p-6 overflow-y-auto bg-carbon-surface space-y-6">
+              <div class="min-w-0 flex-1 p-6 overflow-y-auto bg-carbon-surface space-y-6">
                 <Show when={activeSection() === "general"}>
                   <GeneralSection />
                 </Show>
@@ -200,6 +203,10 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
 
                 <Show when={activeSection() === "integrations"}>
                   <IntegrationsSection cliAuth={cliAuth()} />
+                </Show>
+
+                <Show when={activeSection() === "ai"}>
+                  <AISection />
                 </Show>
 
                 <Show when={activeSection() === "diagnostics"}>

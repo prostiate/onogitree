@@ -3,7 +3,12 @@ import { Search } from "lucide-solid";
 import { settingsStore, THEME_PRESETS } from "../../../store/settingsStore";
 
 export type SettingsSection =
-  "general" | "appearance" | "concurrency" | "integrations" | "diagnostics";
+  | "general"
+  | "appearance"
+  | "concurrency"
+  | "integrations"
+  | "ai"
+  | "diagnostics";
 
 export interface SettingsSectionItem {
   id: SettingsSection;

@@ -1,7 +1,17 @@
-import { Component, createSignal, Show } from "solid-js";
-import { Check, ChevronDown, RefreshCw } from "lucide-solid";
+import { Component, createSignal, onCleanup, Show } from "solid-js";
+import { DropdownMenu } from "@kobalte/core/dropdown-menu";
+import {
+  Check,
+  ChevronDown,
+  LoaderCircle,
+  RefreshCw,
+  Sparkles,
+} from "lucide-solid";
+import { aiBridge } from "../../../services/aiBridge";
+import { aiSettingsStore } from "../../../store/aiSettingsStore";
 import { repoStore } from "../../../store/repoStore";
 import { batchStore } from "../../../store/batchStore";
+import { PROMPT_SETTING, type CommitPromptMode } from "../../../types/ai";
 import { RepoStatus } from "../../../types/git";
 
 interface CommitComposerProps {
@@ -14,6 +24,14 @@ export const CommitComposer: Component<CommitComposerProps> = (props) => {
   const [isAmending, setIsAmending] = createSignal<boolean>(false);
   const [showCommitMenu, setShowCommitMenu] = createSignal<boolean>(false);
   const [isCommitting, setIsCommitting] = createSignal(false);
+  const [isGenerating, setIsGenerating] = createSignal(false);
+  const [generationError, setGenerationError] = createSignal("");
+  let textarea: HTMLTextAreaElement | undefined;
+  let draftRevision = 0;
+  onCleanup(() => {
+    draftRevision += 1;
+  });
+
   const canCommit = () =>
     !isCommitting() &&
     !props.repo.hasConflicts &&
@@ -21,6 +39,7 @@ export const CommitComposer: Component<CommitComposerProps> = (props) => {
 
   const handleCommit = async () => {
     if (!canCommit()) return;
+    draftRevision += 1;
     const amend = isAmending();
     const msg = commitMessage().trim();
     setIsCommitting(true);
@@ -33,6 +52,49 @@ export const CommitComposer: Component<CommitComposerProps> = (props) => {
       console.error("Commit failed:", err);
     } finally {
       setIsCommitting(false);
+    }
+  };
+
+  const generateMessage = async (mode: CommitPromptMode) => {
+    const settings = aiSettingsStore.settings();
+    if (!settings.enabled || isGenerating() || isCommitting()) return;
+
+    const { path, currentBranch } = props.repo;
+    const revision = draftRevision;
+    const isCurrentDraft = () =>
+      draftRevision === revision &&
+      props.repo.path === path &&
+      props.repo.currentBranch === currentBranch &&
+      aiSettingsStore.settings().enabled;
+
+    setGenerationError("");
+    setIsGenerating(true);
+    try {
+      const result = await aiBridge.generateCommitMessage({
+        repoPath: path,
+        provider: settings.provider,
+        enabledProviders: settings.enabledProviders,
+        models: settings.models,
+        mode,
+        customPrompt: settings[PROMPT_SETTING[mode]],
+        maxDiffBytes: settings.maxDiffBytes,
+      });
+      if (isCurrentDraft()) {
+        setCommitMessage(result.message);
+        if (document.activeElement === document.body) textarea?.focus();
+      }
+    } catch (error) {
+      if (isCurrentDraft()) {
+        setGenerationError(
+          typeof error === "string"
+            ? error
+            : error instanceof Error
+              ? error.message
+              : "Could not generate a commit message.",
+        );
+      }
+    } finally {
+      setIsGenerating(false);
     }
   };
 
@@ -56,20 +118,87 @@ export const CommitComposer: Component<CommitComposerProps> = (props) => {
 
       {/* Commit Message Box */}
       <div class="flex flex-col gap-1.5">
+        <Show when={aiSettingsStore.settings().enabled}>
+          <div class="flex items-center justify-end">
+            <button
+              type="button"
+              aria-label="Generate commit message"
+              title="Generate commit message using the default mode"
+              disabled={isGenerating() || isCommitting()}
+              onClick={() =>
+                void generateMessage(aiSettingsStore.settings().defaultMode)
+              }
+              class="inline-flex h-7 items-center justify-center rounded-l border border-theme-control-border bg-theme-elevated px-2 text-theme-accent hover:bg-theme-hover focus-visible:z-10 disabled:cursor-default disabled:opacity-60 cursor-pointer"
+            >
+              <Show
+                when={isGenerating()}
+                fallback={<Sparkles class="size-3.5" aria-hidden="true" />}
+              >
+                <LoaderCircle
+                  class="size-3.5 motion-safe:animate-spin"
+                  aria-hidden="true"
+                />
+              </Show>
+            </button>
+            <DropdownMenu placement="bottom-end" gutter={4}>
+              <DropdownMenu.Trigger
+                aria-label="Choose commit generation mode"
+                title="Choose commit generation mode"
+                disabled={isGenerating() || isCommitting()}
+                class="inline-flex h-7 items-center justify-center rounded-r border border-l-0 border-theme-control-border bg-theme-elevated px-1.5 text-theme-text hover:bg-theme-hover focus-visible:z-10 disabled:cursor-default disabled:opacity-60 cursor-pointer"
+              >
+                <ChevronDown class="size-3.5" aria-hidden="true" />
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content class="z-50 max-w-[calc(100vw-1rem)] overflow-hidden rounded border border-theme-control-border bg-theme-elevated p-1 text-meta text-theme-text shadow-lg">
+                  <DropdownMenu.Item
+                    class="cursor-pointer rounded px-2.5 py-1.5 outline-none data-[highlighted]:bg-theme-hover"
+                    onSelect={() => void generateMessage("quick")}
+                  >
+                    Quick Summary (1 line)
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    class="cursor-pointer rounded px-2.5 py-1.5 outline-none data-[highlighted]:bg-theme-hover"
+                    onSelect={() => void generateMessage("indepth")}
+                  >
+                    In-Depth (Subject + Bullets)
+                  </DropdownMenu.Item>
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu>
+          </div>
+          <Show when={isGenerating()}>
+            <span class="sr-only" role="status">
+              Generating commit message…
+            </span>
+          </Show>
+          <Show when={generationError()}>
+            <p
+              role="alert"
+              class="max-h-24 overflow-y-auto break-words text-meta text-theme-deleted"
+            >
+              {generationError()}
+            </p>
+          </Show>
+        </Show>
         <div class="relative">
           <textarea
+            ref={textarea}
             aria-label={`Commit message for ${props.repo.name}`}
             placeholder={`Message (Ctrl+Enter to commit on "${props.repo.currentBranch}")`}
             value={commitMessage()}
             readOnly={isCommitting()}
-            onInput={(e) => setCommitMessage(e.currentTarget.value)}
+            onInput={(e) => {
+              draftRevision += 1;
+              setCommitMessage(e.currentTarget.value);
+            }}
             onKeyDown={(e) => {
               if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
                 e.preventDefault();
                 void handleCommit();
               }
             }}
-            rows={2}
+            rows={Math.min(5, Math.max(2, commitMessage().split("\n").length))}
             class="w-full px-2.5 py-1.5 bg-theme-canvas border border-theme-control-border rounded text-theme-text placeholder:text-theme-muted text-meta resize-none"
           />
         </div>
