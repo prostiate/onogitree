@@ -13,7 +13,7 @@ import (
 
 const (
 	historyConcurrency = 6
-	historyFormat      = "%H%x00%h%x00%an%x00%ae%x00%aI%x00%cr%x00%s%x00%D%x00%P%x00%ct"
+	historyFormat      = "%H%x00%h%x00%an%x00%ae%x00%aI%x00%cr%x00%s%x00%D%x00%P%x00%ct%x00%S"
 )
 
 // GetMultiRepoHistory merges the latest commits from each repository.
@@ -26,7 +26,9 @@ func GetMultiRepoHistory(ctx context.Context, runner Runner, repoPaths []string,
 	// With -z and tformat, NUL also terminates each commit record.
 	args := []string{"log", fmt.Sprintf("-n%d", limitPerRepo), "-z", "--no-show-signature", "--no-notes", "--pretty=tformat:" + historyFormat}
 	if allBranches {
-		args = append(args, "--all")
+		// Use explicit branch/remote/tag selectors instead of --all so hidden tool refs
+		// (e.g. refs/t3/*, refs/stash, refs/notes/*) do not pollute commit history.
+		args = append(args, "--source", "--branches", "--remotes", "--tags")
 	}
 
 	results := make([][]MultiRepoCommit, len(repoPaths))
@@ -88,7 +90,7 @@ func (p *PorcelainParser) parseRepoHistory(repoPath, output string) ([]MultiRepo
 	if output == "" {
 		return nil, fmt.Errorf("no commits found")
 	}
-	const fieldsPerCommit = 10
+	const fieldsPerCommit = 11
 	fields := strings.Split(strings.TrimSuffix(output, "\x00"), "\x00")
 	if len(fields)%fieldsPerCommit != 0 {
 		return nil, fmt.Errorf("unexpected Git log output")
@@ -116,6 +118,7 @@ func (p *PorcelainParser) parseRepoHistory(repoPath, output string) ([]MultiRepo
 			RepoPath:      repoPath,
 			RepoName:      repoName,
 			TimestampUnix: timestamp,
+			SourceRef:     strings.TrimSpace(fields[10]),
 		})
 		fields = fields[fieldsPerCommit:]
 	}

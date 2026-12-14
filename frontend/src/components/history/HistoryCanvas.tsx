@@ -23,8 +23,34 @@ interface HistoryCanvasProps {
 export const HistoryCanvas: Component<HistoryCanvasProps> = (props) => {
   const [inspectedCommit, setInspectedCommit] =
     createSignal<MultiRepoCommit | null>(null);
+  const [collapsedRepos, setCollapsedRepos] = createSignal<Set<string>>(
+    new Set(),
+  );
   let commitTrigger: HTMLButtonElement | undefined;
   let canvas: HTMLDivElement | undefined;
+
+  const groupPaths = createMemo(() => Object.keys(historyStore.groupedCommits()));
+  const allGroupsCollapsed = createMemo(() => {
+    const paths = groupPaths();
+    if (paths.length === 0) return false;
+    const collapsed = collapsedRepos();
+    return paths.every((path) => collapsed.has(path));
+  });
+  const toggleRepoCollapsed = (path: string) => {
+    setCollapsedRepos((prev) => {
+      const next = new Set(prev);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  };
+  const toggleAllGroups = () => {
+    if (allGroupsCollapsed()) {
+      setCollapsedRepos(new Set<string>());
+    } else {
+      setCollapsedRepos(new Set(groupPaths()));
+    }
+  };
 
   const repositories = createMemo(() => {
     const activePaths = new Set(workspaceStore.effectiveRepoPaths());
@@ -75,6 +101,11 @@ export const HistoryCanvas: Component<HistoryCanvasProps> = (props) => {
         <HistoryFilterBar
           repositories={repositories()}
           onRefresh={refreshHistory}
+          showExpandToggle={
+            historyStore.historyMode() === "grouped" && groupPaths().length > 0
+          }
+          allCollapsed={allGroupsCollapsed()}
+          onToggleExpandAll={toggleAllGroups}
         />
         <div class="min-h-0 flex flex-1 flex-col">
           <Show when={historyStore.repoErrors().length}>
@@ -108,6 +139,8 @@ export const HistoryCanvas: Component<HistoryCanvasProps> = (props) => {
               fallback={
                 <GroupedHistoryView
                   groups={historyStore.groupedCommits()}
+                  collapsedRepos={collapsedRepos()}
+                  onToggleRepo={toggleRepoCollapsed}
                   isSelected={selected}
                   onSelect={inspect}
                 />

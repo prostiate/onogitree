@@ -24,10 +24,14 @@ func (r historyRunner) RunBatch(ctx context.Context, path string, args ...string
 }
 
 func historyRecord(hash string, timestamp int64) string {
+	return historyRecordWithSource(hash, timestamp, "")
+}
+
+func historyRecordWithSource(hash string, timestamp int64, sourceRef string) string {
 	return strings.Join([]string{
 		hash, hash[:7], "Author", "author@example.test", "2024-01-01T00:00:00+00:00",
 		"yesterday", "Fix parser | preserve tabs\there", "HEAD -> main", "parent-a parent-b",
-		strconv.FormatInt(timestamp, 10), "",
+		strconv.FormatInt(timestamp, 10), sourceRef, "",
 	}, "\x00")
 }
 
@@ -81,13 +85,35 @@ func TestGetMultiRepoHistoryPassesBranchScopeAndLimit(t *testing.T) {
 			var args []string
 			runner := historyRunner(func(_ context.Context, _ string, command ...string) (string, error) {
 				args = command
-				return historyRecord("scope-commit", 1700000000), nil
+				sourceRef := ""
+				if allBranches {
+					sourceRef = "feat/demo"
+				}
+				return historyRecordWithSource("scope-commit", 1700000000, sourceRef), nil
 			})
-			if _, err := GetMultiRepoHistory(t.Context(), runner, []string{"repo"}, 12, allBranches); err != nil {
+			result, err := GetMultiRepoHistory(t.Context(), runner, []string{"repo"}, 12, allBranches)
+			if err != nil {
 				t.Fatal(err)
 			}
-			if !slices.Contains(args, "log") || !slices.Contains(args, "-n12") || slices.Contains(args, "--all") != allBranches {
-				t.Errorf("git arguments = %q, want log limit 12 and --all=%v", args, allBranches)
+			if !slices.Contains(args, "log") || !slices.Contains(args, "-n12") {
+				t.Errorf("git arguments = %q, want log limit 12", args)
+			}
+			if slices.Contains(args, "--all") {
+				t.Errorf("git arguments = %q, must not include --all (leaks hidden refs)", args)
+			}
+			hasBranches := slices.Contains(args, "--branches") &&
+				slices.Contains(args, "--remotes") &&
+				slices.Contains(args, "--tags") &&
+				slices.Contains(args, "--source")
+			if hasBranches != allBranches {
+				t.Errorf("git arguments = %q, want --branches --remotes --tags --source=%v", args, allBranches)
+			}
+			wantSource := ""
+			if allBranches {
+				wantSource = "feat/demo"
+			}
+			if len(result.Commits) != 1 || result.Commits[0].SourceRef != wantSource {
+				t.Errorf("sourceRef = %q, want %q", result.Commits[0].SourceRef, wantSource)
 			}
 		})
 	}
@@ -213,16 +239,41 @@ func TestGetMultiRepoHistoryWithRealGit(t *testing.T) {
 	t.Setenv("GIT_AUTHOR_DATE", "2023-01-01T00:00:00+00:00")
 	run(healthy, "-c", "user.name=Test Author", "-c", "user.email=author@example.test", "-c", "commit.gpgsign=false",
 		"commit", "--allow-empty", "-m", "Initial commit")
-	run(healthy, "branch", "other")
+	run(healthy, "checkout", "-b", "other")
+	t.Setenv("GIT_COMMITTER_DATE", "2024-01-02T00:00:00+00:00")
+	run(healthy, "-c", "user.name=Test Author", "-c", "user.email=author@example.test", "-c", "commit.gpgsign=false",
+		"commit", "--allow-empty", "-m", "Other branch commit")
+	run(healthy, "checkout", "main")
+	// Create a hidden tool ref (like refs/t3/...) that must NOT appear in All branches.
+	run(healthy, "checkout", "--detach", "main")
+	t.Setenv("GIT_COMMITTER_DATE", "2024-01-03T00:00:00+00:00")
+	run(healthy, "-c", "user.name=T3 Code", "-c", "user.email=t3@example.test", "-c", "commit.gpgsign=false",
+		"commit", "--allow-empty", "-m", "t3 checkpoint ref=refs/t3/checkpoints/0")
+	run(healthy, "update-ref", "refs/t3/orchestration-v2/checkpoints/test/ordinal/0", "HEAD")
+	run(healthy, "checkout", "main")
 
-	for _, allBranches := range []bool{false, true} {
-		result, err := GetMultiRepoHistory(t.Context(), runner, []string{unborn, healthy}, 1, allBranches)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(result.Commits) != 1 || result.Commits[0].TimestampUnix != 1704067200 || result.Commits[0].Subject != "Initial commit" ||
-			len(result.Errors) != 1 || result.Errors[0].RepoPath != unborn {
-			t.Errorf("allBranches=%v, history = %+v", allBranches, result)
+	currentRes, err := GetMultiRepoHistory(t.Context(), runner, []string{unborn, healthy}, 5, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(currentRes.Commits) != 1 || currentRes.Commits[0].TimestampUnix != 1704067200 || currentRes.Commits[0].Subject != "Initial commit" ||
+		len(currentRes.Errors) != 1 || currentRes.Errors[0].RepoPath != unborn {
+		t.Errorf("allBranches=false, history = %+v", currentRes)
+	}
+
+	allRes, err := GetMultiRepoHistory(t.Context(), runner, []string{unborn, healthy}, 5, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(allRes.Commits) != 2 || len(allRes.Errors) != 1 || allRes.Errors[0].RepoPath != unborn {
+		t.Fatalf("allBranches=true, want 2 commits (no hidden refs), got %+v", allRes)
+	}
+	if allRes.Commits[0].Subject != "Other branch commit" || allRes.Commits[0].SourceRef != "other" {
+		t.Errorf("newest commit = %+v, want Other branch commit with SourceRef=other", allRes.Commits[0])
+	}
+	for _, c := range allRes.Commits {
+		if c.AuthorName == "T3 Code" {
+			t.Errorf("hidden ref commit leaked into All branches history: %+v", c)
 		}
 	}
 }

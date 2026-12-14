@@ -144,6 +144,7 @@ export interface MultiRepoCommit extends CommitSummary {
   repoPath: string;
   repoName: string;
   timestampUnix: number;
+  sourceRef?: string;
 }
 
 export interface RepoHistoryError {

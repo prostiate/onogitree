@@ -71,6 +71,7 @@ type MultiRepoCommit struct {
 	RepoPath      string `json:"repoPath"`
 	RepoName      string `json:"repoName"`
 	TimestampUnix int64  `json:"timestampUnix"`
+	SourceRef     string `json:"sourceRef,omitempty"`
 }
 
 // RepoHistoryError describes a failure to load history for one repository.

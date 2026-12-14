@@ -58,6 +58,7 @@ export function createHistoryStore() {
             commit.authorName,
             commit.authorEmail,
             commit.refs,
+            commit.sourceRef,
           ].some((value) => value?.toLowerCase().includes(query))),
     );
   });

@@ -1,5 +1,5 @@
-import { For, type Component } from "solid-js";
-import { RefreshCw, Search } from "lucide-solid";
+import { For, Show, type Component } from "solid-js";
+import { ChevronsDownUp, ChevronsUpDown, RefreshCw, Search } from "lucide-solid";
 import {
   historyStore,
   type BranchScope,
@@ -10,6 +10,9 @@ import type { RepoStatus } from "../../types/git";
 interface HistoryFilterBarProps {
   repositories: readonly Pick<RepoStatus, "path" | "name">[];
   onRefresh: () => void;
+  showExpandToggle?: boolean;
+  allCollapsed?: boolean;
+  onToggleExpandAll?: () => void;
 }
 
 const layouts: { value: HistoryMode; label: string }[] = [
@@ -92,6 +95,30 @@ export const HistoryFilterBar: Component<HistoryFilterBarProps> = (props) => (
         }
       />
     </label>
+    <Show when={props.showExpandToggle && props.onToggleExpandAll}>
+      <button
+        type="button"
+        class="shrink-0 cursor-pointer rounded p-1.5 text-theme-muted hover:bg-theme-hover hover:text-theme-text"
+        title={
+          props.allCollapsed
+            ? "Expand all repositories"
+            : "Collapse all repositories"
+        }
+        aria-label={
+          props.allCollapsed
+            ? "Expand all repositories"
+            : "Collapse all repositories"
+        }
+        onClick={() => props.onToggleExpandAll?.()}
+      >
+        <Show
+          when={props.allCollapsed}
+          fallback={<ChevronsDownUp size={15} aria-hidden="true" />}
+        >
+          <ChevronsUpDown size={15} aria-hidden="true" />
+        </Show>
+      </button>
+    </Show>
     <button
       type="button"
       class="shrink-0 cursor-pointer rounded p-1.5 text-theme-muted hover:bg-theme-hover hover:text-theme-text disabled:cursor-default disabled:opacity-60"
