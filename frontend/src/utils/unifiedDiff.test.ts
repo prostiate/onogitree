@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseUnifiedDiff } from "./unifiedDiff";
+import { pairSplitDiffRows, parseUnifiedDiff } from "./unifiedDiff";
 
 describe("parseUnifiedDiff", () => {
   it("preserves paths and assigns lines only inside the hunk", () => {
@@ -68,5 +68,44 @@ describe("parseUnifiedDiff", () => {
     );
     expect(sections.map((s) => s.filePath)).toEqual(["src/App.tsx"]);
     expect(sections[0].additions).toBe(1);
+  });
+
+  it("pairs consecutive deletions and additions side-by-side", () => {
+    const [file] = parseUnifiedDiff(
+      [
+        "diff --git a/a.ts b/a.ts",
+        "@@ -1,3 +1,4 @@",
+        " keep",
+        "-old1",
+        "-old2",
+        "+new1",
+        "+new2",
+        "+new3",
+      ].join("\n"),
+    );
+    const hunkAndBody = file.lines.filter((l) => l.type !== "header");
+    const paired = pairSplitDiffRows(hunkAndBody);
+    expect(paired).toHaveLength(5);
+    expect(paired[0].kind).toBe("single");
+    expect(paired[1]).toMatchObject({
+      kind: "pair",
+      left: { type: "context", line: " keep" },
+      right: { type: "context", line: " keep" },
+    });
+    expect(paired[2]).toMatchObject({
+      kind: "pair",
+      left: { type: "deletion", line: "-old1" },
+      right: { type: "addition", line: "+new1" },
+    });
+    expect(paired[3]).toMatchObject({
+      kind: "pair",
+      left: { type: "deletion", line: "-old2" },
+      right: { type: "addition", line: "+new2" },
+    });
+    expect(paired[4]).toMatchObject({
+      kind: "pair",
+      left: undefined,
+      right: { type: "addition", line: "+new3" },
+    });
   });
 });

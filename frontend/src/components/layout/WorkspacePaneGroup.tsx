@@ -51,6 +51,10 @@ export const WorkspacePaneGroup: Component<WorkspacePaneGroupProps> = (
 ) => {
   let containerRef: HTMLElement | undefined;
   const [weights, setWeights] = createSignal<number[]>([1]);
+  const [dropTarget, setDropTarget] = createSignal<{
+    paneId: string;
+    zone: "left" | "right" | "center";
+  } | null>(null);
   let dragState:
     | {
         index: number;
@@ -223,8 +227,87 @@ export const WorkspacePaneGroup: Component<WorkspacePaneGroupProps> = (
 
                 <div
                   role="tabpanel"
+                  onDragOver={(e) => {
+                    if (
+                      !e.dataTransfer?.types.includes(
+                        "application/x-onogitree-tab",
+                      )
+                    ) {
+                      return;
+                    }
+                    e.preventDefault();
+                    if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const relX =
+                      rect.width > 0 ? (e.clientX - rect.left) / rect.width : 0.5;
+                    const zone: "left" | "right" | "center" =
+                      relX < 0.28 ? "left" : relX > 0.72 ? "right" : "center";
+                    setDropTarget({ paneId: pane.id, zone });
+                  }}
+                  onDragLeave={(e) => {
+                    if (
+                      !e.currentTarget.contains(e.relatedTarget as Node | null)
+                    ) {
+                      setDropTarget((cur) =>
+                        cur?.paneId === pane.id ? null : cur,
+                      );
+                    }
+                  }}
+                  onDrop={(e) => {
+                    const currentDrop = dropTarget();
+                    setDropTarget(null);
+                    const raw = e.dataTransfer?.getData(
+                      "application/x-onogitree-tab",
+                    );
+                    if (!raw) return;
+                    e.preventDefault();
+                    try {
+                      const parsed = JSON.parse(raw) as {
+                        paneId: string;
+                        tabId: string;
+                      };
+                      if (parsed.paneId && parsed.tabId) {
+                        workspaceStore.dropTabOnPane(
+                          parsed.paneId,
+                          parsed.tabId,
+                          pane.id,
+                          currentDrop?.paneId === pane.id
+                            ? currentDrop.zone
+                            : "center",
+                        );
+                      }
+                    } catch {
+                      // Ignore malformed drag payloads.
+                    }
+                  }}
                   class="flex-1 flex flex-col overflow-hidden relative min-h-0"
                 >
+                  <Show
+                    when={
+                      dropTarget()?.paneId === pane.id ? dropTarget() : undefined
+                    }
+                  >
+                    {(activeDrop) => (
+                      <div
+                        aria-hidden="true"
+                        class={`pointer-events-none absolute inset-y-0 z-30 flex items-center justify-center border-2 border-theme-accent bg-theme-accent/15 backdrop-blur-[1px] transition-all ${
+                          activeDrop().zone === "left"
+                            ? "left-0 w-1/2"
+                            : activeDrop().zone === "right"
+                              ? "right-0 w-1/2"
+                              : "inset-x-0"
+                        }`}
+                      >
+                        <span class="rounded-md bg-theme-elevated/95 border border-theme-accent/60 px-3 py-1 text-meta font-semibold text-theme-text shadow-lg">
+                          {activeDrop().zone === "left"
+                            ? "Split Left"
+                            : activeDrop().zone === "right"
+                              ? "Split Right"
+                              : "Move Tab Here"}
+                        </span>
+                      </div>
+                    )}
+                  </Show>
                   <Show
                     when={!activeDynamicTab()}
                     fallback={

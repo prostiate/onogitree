@@ -1,6 +1,9 @@
-import { Component, For, Show } from "solid-js";
+import { Component, createMemo, For, Show } from "solid-js";
 import { ChevronRight, ChevronDown } from "lucide-solid";
-import type { FileDiffSection } from "../../../utils/unifiedDiff";
+import {
+  pairSplitDiffRows,
+  type FileDiffSection,
+} from "../../../utils/unifiedDiff";
 import { DiffInlineRow } from "./DiffInlineRow";
 import { DiffSplitRow } from "./DiffSplitRow";
 import { FileIcon } from "../../common/FileIcon";
@@ -35,9 +38,22 @@ function isNoiseHeader(line: string, type: string): boolean {
 }
 
 export const DiffFileAccordion: Component<DiffFileAccordionProps> = (props) => {
-  const visibleLines = () =>
-    props.section.lines.filter((l) => !isNoiseHeader(l.line, l.type));
-  const hunks = () => visibleLines().filter((l) => l.type === "hunk");
+  const visibleLines = createMemo(() =>
+    props.section.lines.filter((l) => !isNoiseHeader(l.line, l.type)),
+  );
+  const hunkMeta = createMemo(() => {
+    const indexById = new Map<number, number>();
+    let total = 0;
+    for (const line of visibleLines()) {
+      if (line.type === "hunk") {
+        indexById.set(line.id, total++);
+      }
+    }
+    return { indexById, total };
+  });
+  const splitRows = createMemo(() =>
+    props.viewLayout === "split" ? pairSplitDiffRows(visibleLines()) : [],
+  );
 
   return (
     <div class="rounded border border-theme-border overflow-clip bg-theme-canvas">
@@ -85,9 +101,9 @@ export const DiffFileAccordion: Component<DiffFileAccordionProps> = (props) => {
           when={props.viewLayout === "inline"}
           fallback={
             <div>
-              <For each={visibleLines()}>
-                {(item) => (
-                  <DiffSplitRow item={item} filePath={props.section.filePath} />
+              <For each={splitRows()}>
+                {(pair) => (
+                  <DiffSplitRow pair={pair} filePath={props.section.filePath} />
                 )}
               </For>
             </div>
@@ -98,8 +114,8 @@ export const DiffFileAccordion: Component<DiffFileAccordionProps> = (props) => {
               {(item) => (
                 <DiffInlineRow
                   item={item}
-                  hunkNum={hunks().findIndex((h) => h.id === item.id)}
-                  totalHunks={hunks().length}
+                  hunkNum={hunkMeta().indexById.get(item.id) ?? 0}
+                  totalHunks={hunkMeta().total}
                   filePath={props.section.filePath}
                 />
               )}

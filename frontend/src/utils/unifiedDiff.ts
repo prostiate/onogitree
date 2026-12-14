@@ -110,3 +110,48 @@ export function parseUnifiedDiff(
   }
   return sections;
 }
+
+export type SplitDiffRow =
+  | { kind: "single"; line: ParsedLine }
+  | { kind: "pair"; left?: ParsedLine; right?: ParsedLine };
+
+/**
+ * Pairs consecutive deletion and addition blocks row-by-row for true side-by-side diffs
+ * (matching VS Code and GitHub split diff alignment).
+ */
+export function pairSplitDiffRows(
+  lines: readonly ParsedLine[],
+): SplitDiffRow[] {
+  const rows: SplitDiffRow[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (line.type === "hunk" || line.type === "header") {
+      rows.push({ kind: "single", line });
+      i++;
+      continue;
+    }
+    if (line.type === "context") {
+      rows.push({ kind: "pair", left: line, right: line });
+      i++;
+      continue;
+    }
+    const deletions: ParsedLine[] = [];
+    while (i < lines.length && lines[i].type === "deletion") {
+      deletions.push(lines[i++]);
+    }
+    const additions: ParsedLine[] = [];
+    while (i < lines.length && lines[i].type === "addition") {
+      additions.push(lines[i++]);
+    }
+    const count = Math.max(deletions.length, additions.length);
+    for (let j = 0; j < count; j++) {
+      rows.push({
+        kind: "pair",
+        left: deletions[j],
+        right: additions[j],
+      });
+    }
+  }
+  return rows;
+}

@@ -17,6 +17,11 @@ import {
   type WorkspaceTab,
 } from "../types/workspace";
 import { repoStore } from "./repoStore";
+import {
+  keepOnlyTabInPane,
+  trimTabsToRightInPane,
+  upsertTabInPane,
+} from "./workspacePaneOps";
 
 export {
   MAX_WORKSPACE_PANES,
@@ -115,34 +120,7 @@ export function createWorkspaceStore(
 
   function openTabInPane(paneId: string, tab: WorkspaceTab) {
     batch(() => {
-      setPanes((current) =>
-        current.map((pane) => {
-          if (pane.id !== paneId) return pane;
-          const existingIdx = pane.tabs.findIndex(({ id }) => id === tab.id);
-          if (existingIdx !== -1) {
-            const existing = pane.tabs[existingIdx];
-            if (existing.isPreview && !tab.isPreview) {
-              const updated = [...pane.tabs];
-              updated[existingIdx] = { ...existing, isPreview: false };
-              return { ...pane, tabs: updated, activeTabId: tab.id };
-            }
-            return { ...pane, activeTabId: tab.id };
-          }
-          if (tab.isPreview) {
-            const previewIdx = pane.tabs.findIndex((t) => t.isPreview);
-            if (previewIdx !== -1) {
-              const updated = [...pane.tabs];
-              updated[previewIdx] = tab;
-              return { ...pane, tabs: updated, activeTabId: tab.id };
-            }
-          }
-          return {
-            ...pane,
-            tabs: [...pane.tabs, tab],
-            activeTabId: tab.id,
-          };
-        }),
-      );
+      setPanes((current) => upsertTabInPane(current, paneId, tab));
       setActivePaneId(paneId);
     });
   }
@@ -249,37 +227,11 @@ export function createWorkspaceStore(
   }
 
   function closeOtherTabsInPane(paneId: string, keepTabId: string) {
-    const pane = panes().find((p) => p.id === paneId);
-    if (!pane) return;
-    const kept = pane.tabs.filter(
-      (tab) => tab.id === keepTabId || tab.kind === "history",
-    );
-    const nextActive = kept.some((t) => t.id === keepTabId)
-      ? keepTabId
-      : (kept[0]?.id ?? null);
-    setPanes((list) =>
-      list.map((p) =>
-        p.id === paneId ? { ...p, tabs: kept, activeTabId: nextActive } : p,
-      ),
-    );
+    setPanes((list) => keepOnlyTabInPane(list, paneId, keepTabId));
   }
 
   function closeTabsToRightInPane(paneId: string, tabId: string) {
-    const pane = panes().find((p) => p.id === paneId);
-    if (!pane) return;
-    const index = pane.tabs.findIndex((t) => t.id === tabId);
-    if (index === -1) return;
-    const kept = pane.tabs.filter(
-      (tab, i) => i <= index || tab.kind === "history",
-    );
-    const nextActive = kept.some((t) => t.id === pane.activeTabId)
-      ? pane.activeTabId
-      : (kept[kept.length - 1]?.id ?? null);
-    setPanes((list) =>
-      list.map((p) =>
-        p.id === paneId ? { ...p, tabs: kept, activeTabId: nextActive } : p,
-      ),
-    );
+    setPanes((list) => trimTabsToRightInPane(list, paneId, tabId));
   }
 
   function closeAllTabsInPane(paneId: string) {
@@ -308,6 +260,41 @@ export function createWorkspaceStore(
     batch(() => {
       openTabInPane(toPaneId, tab);
       closeTabInPane(fromPaneId, tabId);
+    });
+  }
+
+  function dropTabOnPane(
+    fromPaneId: string,
+    tabId: string,
+    targetPaneId: string,
+    zone: "left" | "right" | "center",
+  ) {
+    if (zone === "center") {
+      moveTabToPane(fromPaneId, tabId, targetPaneId);
+      return;
+    }
+    const current = panes();
+    const fromPane = current.find((p) => p.id === fromPaneId);
+    const tab = fromPane?.tabs.find((t) => t.id === tabId);
+    const targetIndex = current.findIndex((p) => p.id === targetPaneId);
+    if (!tab || targetIndex === -1) return;
+
+    const newPaneId = `pane-${++paneSeq}`;
+    const newPane: WorkspacePane = {
+      id: newPaneId,
+      tabs: [{ ...tab, isPreview: false }],
+      activeTabId: tab.id,
+    };
+    const insertAt = zone === "left" ? targetIndex : targetIndex + 1;
+    const next = [...current];
+    next.splice(insertAt, 0, newPane);
+    batch(() => {
+      setPanes(next);
+      setActivePaneId(newPaneId);
+      // Move dynamic tab out of source pane if source still has other tabs (VS Code behavior).
+      if (tab.kind !== "history" && fromPane && fromPane.tabs.length > 1) {
+        closeTabInPane(fromPaneId, tabId);
+      }
     });
   }
 
@@ -363,6 +350,7 @@ export function createWorkspaceStore(
     closeTabsToRightInPane,
     closeAllTabsInPane,
     moveTabToPane,
+    dropTabOnPane,
     hasOpenTab,
     setActiveTabInPane,
     setActiveTab(id: string) {

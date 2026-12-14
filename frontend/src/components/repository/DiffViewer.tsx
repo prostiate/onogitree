@@ -79,7 +79,19 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
         );
         if (currentReq === requestId) {
           setDiffContent(content);
-          setCollapsedFileIds(new Set<string>());
+          const parsed = parseUnifiedDiff(
+            content,
+            target.filePath === "__ALL__" ? undefined : target.filePath,
+          );
+          const totalLines = parsed.reduce((sum, s) => sum + s.lines.length, 0);
+          // Auto-collapse files beyond the first 2 on large multi-file diffs so WebKit stays 60fps.
+          if (parsed.length > 6 || (parsed.length > 2 && totalLines > 500)) {
+            setCollapsedFileIds(
+              new Set<string>(parsed.slice(2).map((s) => s.id)),
+            );
+          } else {
+            setCollapsedFileIds(new Set<string>());
+          }
         }
       } catch (err) {
         if (currentReq === requestId) {

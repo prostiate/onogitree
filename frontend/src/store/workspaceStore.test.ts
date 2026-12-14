@@ -222,6 +222,14 @@ describe("workspaceStore", () => {
 
       store.openTab(diffA);
       expect(store.openTabs().map((t) => t.id)).toEqual([diffB.id, diffA.id]);
+
+      // Dragging diffA to the right zone splits a new pane and moves diffA into it.
+      const firstPaneId = store.panes()[0].id;
+      store.dropTabOnPane(firstPaneId, diffA.id, firstPaneId, "right");
+      expect(store.panes()).toHaveLength(2);
+      expect(store.panes()[0].tabs.map((t) => t.id)).toEqual([diffB.id]);
+      expect(store.panes()[1].tabs.map((t) => t.id)).toEqual([diffA.id]);
+      expect(store.panes()[1].tabs[0].isPreview).toBe(false);
       dispose();
     }));
 });
