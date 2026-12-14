@@ -120,9 +120,27 @@ func (s *BranchService) GetFileDiff(ctx context.Context, repoPath string, filePa
 		}
 		out, err := s.runner.Run(ctx, repoPath, "diff", "HEAD")
 		if err != nil || strings.TrimSpace(out) == "" {
-			return s.runner.Run(ctx, repoPath, "diff")
+			out, _ = s.runner.Run(ctx, repoPath, "diff")
 		}
-		return out, nil
+		var sb strings.Builder
+		sb.WriteString(out)
+		if untracked, uErr := s.runner.Run(ctx, repoPath, "ls-files", "--others", "--exclude-standard", "-z"); uErr == nil && untracked != "" {
+			count := 0
+			for _, uPath := range strings.Split(strings.TrimSuffix(untracked, "\x00"), "\x00") {
+				if uPath == "" || count >= 50 {
+					continue
+				}
+				uDiff, _ := s.runner.Run(ctx, repoPath, "diff", "--no-index", "/dev/null", uPath)
+				if strings.TrimSpace(uDiff) != "" {
+					if sb.Len() > 0 && !strings.HasSuffix(sb.String(), "\n") {
+						sb.WriteByte('\n')
+					}
+					sb.WriteString(uDiff)
+					count++
+				}
+			}
+		}
+		return sb.String(), nil
 	}
 	if staged {
 		out, err := s.runner.Run(ctx, repoPath, "diff", "--cached", "--", filePath)

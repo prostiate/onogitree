@@ -95,7 +95,14 @@ export const ChangesHeader: Component<ChangesHeaderProps> = (props) => {
             {/* View All Changes Diff Icon */}
             <Show when={props.totalWorkingChanges > 0 && props.activeTab === "workingTree"}>
               <button
-                onClick={() => repoStore.selectFileForDiff("__ALL__", false)}
+                onClick={() =>
+                  repoStore.selectFileForDiff(
+                    "__ALL__",
+                    false,
+                    undefined,
+                    props.repo?.path,
+                  )
+                }
                 class="p-1 hover:bg-indigo-500/20 text-indigo-400 hover:text-indigo-200 rounded-md transition-colors cursor-pointer"
                 title="View All Working Tree Changes Diff"
               >

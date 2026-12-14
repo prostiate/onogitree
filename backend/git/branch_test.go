@@ -96,4 +96,10 @@ func TestGetFileDiffDistinguishesCleanAndUntrackedFiles(t *testing.T) {
 			t.Fatalf("GetFileDiff() = %q, %v; want the added file contents", diff, err)
 		}
 	})
+	t.Run("all working tree changes includes untracked files", func(t *testing.T) {
+		diff, err := svc.GetFileDiff(ctx, repoDir, "__ALL__", false)
+		if err != nil || !strings.Contains(diff, "+new file") {
+			t.Fatalf("GetFileDiff(__ALL__) = %q, %v; want untracked file contents included", diff, err)
+		}
+	})
 }
