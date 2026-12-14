@@ -66,7 +66,13 @@ export function createExplorerStore(
   const [indexLoading, setIndexLoading] = createSignal(false);
   const [indexError, setIndexError] = createSignal<string>();
   const [quickOpenVisible, setQuickOpenVisible] = createSignal(false);
+  const [targetLine, setTargetLine] = createSignal<{
+    tabId: string;
+    line: number;
+    seq: number;
+  } | null>(null);
   let indexRequest = 0;
+  let lineSeq = 0;
 
   function directory(repoPath: string, relDir: string) {
     const key = folderKey(repoPath, relDir);
@@ -98,6 +104,91 @@ export function createExplorerStore(
     const opening = !expanded[key];
     setExpanded(key, opening);
     if (opening) await loadDirectory(repoPath, relDir);
+  }
+
+  async function expandOneLevel(repoPath: string, relDir = "") {
+    const rootKey = folderKey(repoPath, relDir);
+    if (!expanded[rootKey]) {
+      setExpanded(rootKey, true);
+      await loadDirectory(repoPath, relDir);
+      return;
+    }
+    await loadDirectory(repoPath, relDir);
+    const entries = directory(repoPath, relDir).entries ?? [];
+    const subDirs = entries.filter((e) => e.isDir);
+    await Promise.all(
+      subDirs.map(async (dir) => {
+        setExpanded(folderKey(repoPath, dir.relPath), true);
+        await loadDirectory(repoPath, dir.relPath);
+      }),
+    );
+  }
+
+  async function expandDeep(
+    repoPath: string,
+    relDir = "",
+    maxDepth = 5,
+    maxDirs = 80,
+  ) {
+    const queue: { dir: string; depth: number }[] = [{ dir: relDir, depth: 0 }];
+    let visited = 0;
+    while (queue.length > 0 && visited < maxDirs) {
+      const current = queue.shift();
+      if (!current) break;
+      visited++;
+      setExpanded(folderKey(repoPath, current.dir), true);
+      await loadDirectory(repoPath, current.dir);
+      if (current.depth >= maxDepth) continue;
+      const entries = directory(repoPath, current.dir).entries ?? [];
+      for (const entry of entries) {
+        if (entry.isDir) {
+          queue.push({ dir: entry.relPath, depth: current.depth + 1 });
+        }
+      }
+    }
+  }
+
+  function collapseFolderTree(repoPath: string, relDir = "") {
+    const prefix = `${encodeURIComponent(repoPath)}::`;
+    setExpanded(
+      produce((state) => {
+        for (const key of Object.keys(state)) {
+          if (!key.startsWith(prefix)) continue;
+          const sub = key.slice(prefix.length);
+          if (
+            relDir === "" ||
+            sub === relDir ||
+            sub.startsWith(`${relDir}/`)
+          ) {
+            state[key] = false;
+          }
+        }
+      }),
+    );
+  }
+
+  function collapseAllRepos() {
+    setExpanded(
+      produce((state) => {
+        for (const key of Object.keys(state)) {
+          state[key] = false;
+        }
+      }),
+    );
+  }
+
+  async function expandAllOneLevel(repoPaths: readonly string[]) {
+    await Promise.all(repoPaths.map((p) => expandOneLevel(p, "")));
+  }
+
+  async function openFileAtLine(
+    repoPath: string,
+    relPath: string,
+    line: number,
+  ) {
+    const id = explorerFileTabId(repoPath, relPath);
+    await openFile(repoPath, relPath);
+    setTargetLine({ tabId: id, line, seq: ++lineSeq });
   }
 
   async function openFile(repoPath: string, relPath: string) {
@@ -158,7 +249,14 @@ export function createExplorerStore(
     directory,
     loadDirectory,
     toggleFolder,
+    expandOneLevel,
+    expandDeep,
+    collapseFolderTree,
+    collapseAllRepos,
+    expandAllOneLevel,
     openFile,
+    openFileAtLine,
+    targetLine,
     openFileResult() {
       const state = files[workspace.activeTabId() ?? ""];
       return state?.status === "ready" ? state.data : undefined;

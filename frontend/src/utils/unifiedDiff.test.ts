@@ -47,4 +47,26 @@ describe("parseUnifiedDiff", () => {
       ).map(({ filePath }) => filePath),
     ).toEqual(["a b/notes.txt", "bin.png"]);
   });
+
+  it("skips git show commit preamble before the first diff --git header", () => {
+    const sections = parseUnifiedDiff(
+      [
+        "commit 82a749f",
+        "Author: test <test@example.com>",
+        "Date: Mon Dec 14 2026",
+        "",
+        "    feat: summary",
+        "",
+        "diff --git a/src/App.tsx b/src/App.tsx",
+        "index 111..222 100644",
+        "--- a/src/App.tsx",
+        "+++ b/src/App.tsx",
+        "@@ -1,1 +1,2 @@",
+        " line1",
+        "+line2",
+      ].join("\n"),
+    );
+    expect(sections.map((s) => s.filePath)).toEqual(["src/App.tsx"]);
+    expect(sections[0].additions).toBe(1);
+  });
 });

@@ -12,7 +12,6 @@ import {
 import { explorerStore } from "../../store/explorerStore";
 import { repoStore } from "../../store/repoStore";
 import {
-  MAX_WORKSPACE_PANES,
   workspaceStore,
   type WorkspaceCommitDiffTab,
   type WorkspaceFileTab,
@@ -184,10 +183,11 @@ export const WorkspacePaneGroup: Component<WorkspacePaneGroupProps> = (
                 }`}
               >
                 <WorkspaceTabBar
+                  paneId={pane.id}
                   tabs={pane.tabs}
                   activeTabId={pane.activeTabId}
                   showPinnedHistory={isPrimary()}
-                  canSplit={workspaceStore.panes().length < MAX_WORKSPACE_PANES}
+                  canSplit={true}
                   canClosePane={workspaceStore.panes().length > 1}
                   onSelectHistory={() =>
                     workspaceStore.openTabInPane(pane.id, HISTORY_TAB)
@@ -196,8 +196,23 @@ export const WorkspacePaneGroup: Component<WorkspacePaneGroupProps> = (
                     workspaceStore.setActiveTabInPane(pane.id, id)
                   }
                   onCloseTab={(id) => handleCloseTab(pane.id, id)}
+                  onCloseOtherTabs={(id) =>
+                    workspaceStore.closeOtherTabsInPane(pane.id, id)
+                  }
+                  onCloseTabsToRight={(id) =>
+                    workspaceStore.closeTabsToRightInPane(pane.id, id)
+                  }
+                  onCloseAllTabs={() =>
+                    workspaceStore.closeAllTabsInPane(pane.id)
+                  }
                   onSplitPane={() => workspaceStore.splitPane(pane.id)}
+                  onSplitTabRight={(tab) =>
+                    workspaceStore.splitPane(pane.id, tab)
+                  }
                   onClosePane={() => workspaceStore.closePane(pane.id)}
+                  onDropTab={(fromPaneId, tabId) =>
+                    workspaceStore.moveTabToPane(fromPaneId, tabId, pane.id)
+                  }
                 />
 
                 <div

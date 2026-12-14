@@ -8,7 +8,7 @@ import {
 import type { RepoStatus } from "../types/git";
 import { repoStore } from "./repoStore";
 
-export type WorkspaceActivity = "git" | "prs" | "explorer" | "settings";
+export type WorkspaceActivity = "git" | "prs" | "explorer" | "search" | "settings";
 
 interface WorkspaceTabBase {
   id: string;
@@ -161,13 +161,6 @@ export function createWorkspaceStore(
     const current = panes();
     const sourceIndex = current.findIndex((pane) => pane.id === sourcePaneId);
     if (sourceIndex === -1) return;
-    if (current.length >= MAX_WORKSPACE_PANES) {
-      if (initialTab) {
-        const target = current[(sourceIndex + 1) % current.length];
-        openTabInPane(target.id, initialTab);
-      }
-      return;
-    }
     const source = current[sourceIndex];
     const fallbackTab =
       source.tabs.find((t) => t.id === source.activeTabId) ??
@@ -247,6 +240,69 @@ export function createWorkspaceStore(
     });
   }
 
+  function closeOtherTabsInPane(paneId: string, keepTabId: string) {
+    const pane = panes().find((p) => p.id === paneId);
+    if (!pane) return;
+    const kept = pane.tabs.filter(
+      (tab) => tab.id === keepTabId || tab.kind === "history",
+    );
+    const nextActive = kept.some((t) => t.id === keepTabId)
+      ? keepTabId
+      : (kept[0]?.id ?? null);
+    setPanes((list) =>
+      list.map((p) =>
+        p.id === paneId ? { ...p, tabs: kept, activeTabId: nextActive } : p,
+      ),
+    );
+  }
+
+  function closeTabsToRightInPane(paneId: string, tabId: string) {
+    const pane = panes().find((p) => p.id === paneId);
+    if (!pane) return;
+    const index = pane.tabs.findIndex((t) => t.id === tabId);
+    if (index === -1) return;
+    const kept = pane.tabs.filter(
+      (tab, i) => i <= index || tab.kind === "history",
+    );
+    const nextActive = kept.some((t) => t.id === pane.activeTabId)
+      ? pane.activeTabId
+      : (kept[kept.length - 1]?.id ?? null);
+    setPanes((list) =>
+      list.map((p) =>
+        p.id === paneId ? { ...p, tabs: kept, activeTabId: nextActive } : p,
+      ),
+    );
+  }
+
+  function closeAllTabsInPane(paneId: string) {
+    const current = panes();
+    const pane = current.find((p) => p.id === paneId);
+    if (!pane) return;
+    const kept = pane.tabs.filter((t) => t.kind === "history");
+    if (kept.length === 0 && current.length > 1) {
+      closePane(paneId);
+      return;
+    }
+    setPanes((list) =>
+      list.map((p) =>
+        p.id === paneId
+          ? { ...p, tabs: kept, activeTabId: kept[0]?.id ?? null }
+          : p,
+      ),
+    );
+  }
+
+  function moveTabToPane(fromPaneId: string, tabId: string, toPaneId: string) {
+    if (fromPaneId === toPaneId) return;
+    const fromPane = panes().find((p) => p.id === fromPaneId);
+    const tab = fromPane?.tabs.find((t) => t.id === tabId);
+    if (!tab || tab.kind === "history") return;
+    batch(() => {
+      openTabInPane(toPaneId, tab);
+      closeTabInPane(fromPaneId, tabId);
+    });
+  }
+
   function hasOpenTab(id: string) {
     return panes().some((pane) => pane.tabs.some((tab) => tab.id === id));
   }
@@ -294,6 +350,10 @@ export function createWorkspaceStore(
     closePane,
     closeTab,
     closeTabInPane,
+    closeOtherTabsInPane,
+    closeTabsToRightInPane,
+    closeAllTabsInPane,
+    moveTabToPane,
     hasOpenTab,
     setActiveTabInPane,
     setActiveTab(id: string) {

@@ -1,8 +1,11 @@
 import {
   ChevronDown,
   ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Folder,
   FolderOpen,
+  FolderPlus,
   GitFork,
   Search,
 } from "lucide-solid";
@@ -37,64 +40,104 @@ const FolderRow: Component<FolderProps> = (props) => {
 
   return (
     <li>
-      <button
-        type="button"
-        aria-expanded={state().expanded}
-        class={row}
-        style={{ "padding-left": padding() }}
-        title={props.depth === 0 ? props.repoPath : props.relDir}
-        onClick={() =>
-          void explorerStore.toggleFolder(props.repoPath, props.relDir)
-        }
-      >
-        <Show
-          when={state().expanded}
-          fallback={
-            <ChevronRight
+      <div class="group/folder flex items-center min-w-0">
+        <button
+          type="button"
+          aria-expanded={state().expanded}
+          class={`${row} flex-1`}
+          style={{ "padding-left": padding() }}
+          title={props.depth === 0 ? props.repoPath : props.relDir}
+          onClick={() =>
+            void explorerStore.toggleFolder(props.repoPath, props.relDir)
+          }
+        >
+          <Show
+            when={state().expanded}
+            fallback={
+              <ChevronRight
+                class="size-3 shrink-0 text-theme-muted"
+                aria-hidden="true"
+              />
+            }
+          >
+            <ChevronDown
               class="size-3 shrink-0 text-theme-muted"
               aria-hidden="true"
             />
-          }
-        >
-          <ChevronDown
-            class="size-3 shrink-0 text-theme-muted"
-            aria-hidden="true"
-          />
-        </Show>
-        <Show
-          when={props.depth === 0}
-          fallback={
-            <Show
-              when={state().expanded}
-              fallback={
-                <Folder
+          </Show>
+          <Show
+            when={props.depth === 0}
+            fallback={
+              <Show
+                when={state().expanded}
+                fallback={
+                  <Folder
+                    class="size-3.5 shrink-0 text-theme-muted"
+                    aria-hidden="true"
+                  />
+                }
+              >
+                <FolderOpen
                   class="size-3.5 shrink-0 text-theme-muted"
                   aria-hidden="true"
                 />
-              }
-            >
-              <FolderOpen
-                class="size-3.5 shrink-0 text-theme-muted"
-                aria-hidden="true"
-              />
-            </Show>
-          }
-        >
-          <GitFork
-            class="size-3.5 shrink-0 text-theme-accent"
-            aria-hidden="true"
-          />
-        </Show>
-        <span
-          class="truncate"
-          classList={{
-            "font-semibold": props.depth === 0,
-            "text-theme-muted": props.ignored,
-          }}
-        >
-          {props.name}
-        </span>
-      </button>
+              </Show>
+            }
+          >
+            <GitFork
+              class="size-3.5 shrink-0 text-theme-accent"
+              aria-hidden="true"
+            />
+          </Show>
+          <span
+            class="truncate"
+            classList={{
+              "font-semibold": props.depth === 0,
+              "text-theme-muted": props.ignored,
+            }}
+          >
+            {props.name}
+          </span>
+        </button>
+        <div class="flex shrink-0 items-center gap-0.5 pr-1 opacity-0 group-hover/folder:opacity-100 focus-within:opacity-100 transition-opacity">
+          <button
+            type="button"
+            title="Expand 1 level"
+            aria-label={`Expand ${props.name} 1 level`}
+            class="rounded p-0.5 text-theme-muted hover:bg-theme-hover hover:text-theme-text cursor-pointer"
+            onClick={(e) => {
+              e.stopPropagation();
+              void explorerStore.expandOneLevel(props.repoPath, props.relDir);
+            }}
+          >
+            <FolderPlus class="size-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            title="Expand all directories (in-depth)"
+            aria-label={`Expand all directories in ${props.name}`}
+            class="rounded p-0.5 text-theme-muted hover:bg-theme-hover hover:text-theme-text cursor-pointer"
+            onClick={(e) => {
+              e.stopPropagation();
+              void explorerStore.expandDeep(props.repoPath, props.relDir);
+            }}
+          >
+            <ChevronsUpDown class="size-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            title="Collapse all directories"
+            aria-label={`Collapse all directories in ${props.name}`}
+            class="rounded p-0.5 text-theme-muted hover:bg-theme-hover hover:text-theme-text cursor-pointer"
+            onClick={(e) => {
+              e.stopPropagation();
+              explorerStore.collapseFolderTree(props.repoPath, props.relDir);
+            }}
+          >
+            <ChevronsDownUp class="size-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
       <Show when={state().expanded}>
         <ul>
           <Show
@@ -209,16 +252,38 @@ export const CodeExplorerTree: Component = () => (
       <h2 id="code-explorer-title" class="text-section">
         Code Explorer
       </h2>
-      <button
-        type="button"
-        title="Quick Open (Ctrl+P)"
-        aria-label="Quick Open"
-        aria-keyshortcuts="Control+p Meta+p"
-        class="cursor-pointer rounded p-1.5 text-theme-muted hover:bg-theme-hover hover:text-theme-text"
-        onClick={() => explorerStore.setQuickOpenVisible(true)}
-      >
-        <Search class="size-4" aria-hidden="true" />
-      </button>
+      <div class="flex items-center gap-0.5">
+        <button
+          type="button"
+          title="Expand all repos 1 level"
+          aria-label="Expand all repositories 1 level"
+          class="cursor-pointer rounded p-1 text-theme-muted hover:bg-theme-hover hover:text-theme-text"
+          onClick={() =>
+            void explorerStore.expandAllOneLevel(workspaceStore.repoPaths())
+          }
+        >
+          <ChevronsUpDown class="size-3.5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          title="Collapse all folders"
+          aria-label="Collapse all folders"
+          class="cursor-pointer rounded p-1 text-theme-muted hover:bg-theme-hover hover:text-theme-text"
+          onClick={() => explorerStore.collapseAllRepos()}
+        >
+          <ChevronsDownUp class="size-3.5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          title="Quick Open (Ctrl+P)"
+          aria-label="Quick Open"
+          aria-keyshortcuts="Control+p Meta+p"
+          class="cursor-pointer rounded p-1 text-theme-muted hover:bg-theme-hover hover:text-theme-text"
+          onClick={() => explorerStore.setQuickOpenVisible(true)}
+        >
+          <Search class="size-3.5" aria-hidden="true" />
+        </button>
+      </div>
     </header>
     <label class="flex min-h-8 shrink-0 cursor-pointer items-center gap-2 px-3 text-meta text-theme-muted hover:text-theme-text">
       <input

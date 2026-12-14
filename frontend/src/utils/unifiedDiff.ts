@@ -73,9 +73,14 @@ export function parseUnifiedDiff(
   };
 
   const lines = raw.replace(/\n$/, "").split("\n");
+  const hasGitDiffHeader = lines.some((l) => l.startsWith("diff --git "));
   for (const [id, line] of lines.entries()) {
-    if (line.startsWith("diff --git "))
+    if (line.startsWith("diff --git ")) {
       section = startFile(headerPath(line.slice(11)));
+    } else if (!section && hasGitDiffHeader) {
+      // Skip git show commit metadata preamble before the first diff --git section.
+      continue;
+    }
     section ??= startFile(fallbackPath);
     const row: ParsedLine = { id, line, type: "header" };
     const range = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);

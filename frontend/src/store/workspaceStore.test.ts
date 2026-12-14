@@ -168,14 +168,14 @@ describe("workspaceStore", () => {
       store.splitPane(store.activePaneId());
       expect(store.panes()).toHaveLength(4);
 
-      // Capped at 4 panes max.
+      // Unlimited splits supported for wide monitors.
       store.splitPane(store.activePaneId());
-      expect(store.panes()).toHaveLength(4);
+      expect(store.panes()).toHaveLength(5);
 
       // Closing the only tab in a secondary pane closes that pane.
       const secondPaneId = store.panes()[1].id;
       store.closeTabInPane(secondPaneId, commitA.id);
-      expect(store.panes()).toHaveLength(3);
+      expect(store.panes()).toHaveLength(4);
 
       // Closing down to 1 pane never deletes the last remaining pane.
       for (const pane of store.panes().slice(1)) {

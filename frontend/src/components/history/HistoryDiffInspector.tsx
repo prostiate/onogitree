@@ -1,13 +1,20 @@
 import { createMemo, createSignal, For, Show, type Component } from "solid-js";
-import { Columns2, ExternalLink, LocateFixed, X } from "lucide-solid";
+import {
+  Columns2,
+  ExternalLink,
+  LocateFixed,
+  Maximize2,
+  Minimize2,
+  X,
+} from "lucide-solid";
 import { historyStore } from "../../store/historyStore";
 import type { MultiRepoCommit } from "../../types/git";
 import { DiffViewer } from "../repository/DiffViewer";
 import { RepoHistoryPill } from "./RepoHistoryPill";
 
 const DEFAULT_HEIGHT = 42;
-const MIN_HEIGHT = 20;
-const MAX_HEIGHT = 75;
+const MIN_HEIGHT = 15;
+const MAX_HEIGHT = 96;
 
 interface HistoryDiffInspectorProps {
   commit: MultiRepoCommit;
@@ -21,6 +28,16 @@ export const HistoryDiffInspector: Component<HistoryDiffInspectorProps> = (
   props,
 ) => {
   const [height, setHeight] = createSignal(DEFAULT_HEIGHT);
+  const [preMaximizeHeight, setPreMaximizeHeight] = createSignal(DEFAULT_HEIGHT);
+  const isMaximized = () => height() >= MAX_HEIGHT - 1;
+  const toggleMaximize = () => {
+    if (isMaximized()) {
+      resize(preMaximizeHeight());
+    } else {
+      setPreMaximizeHeight(height());
+      resize(MAX_HEIGHT);
+    }
+  };
   const [file, setFile] = createSignal<{
     commit: MultiRepoCommit;
     path: string;
@@ -134,10 +151,13 @@ export const HistoryDiffInspector: Component<HistoryDiffInspectorProps> = (
           <Show when={props.onOpenInTab}>
             <button
               type="button"
-              aria-label="Open diff in new tab"
-              title="Open diff in new tab"
+              aria-label="Move diff to new tab"
+              title="Move diff to new tab"
               class="shrink-0 cursor-pointer rounded p-1 text-theme-muted hover:bg-theme-hover hover:text-theme-text"
-              onClick={() => props.onOpenInTab?.()}
+              onClick={() => {
+                props.onOpenInTab?.();
+                props.onClose();
+              }}
             >
               <ExternalLink size={15} aria-hidden="true" />
             </button>
@@ -153,6 +173,20 @@ export const HistoryDiffInspector: Component<HistoryDiffInspectorProps> = (
               <Columns2 size={15} aria-hidden="true" />
             </button>
           </Show>
+          <button
+            type="button"
+            aria-label={isMaximized() ? "Restore inspector height" : "Maximize inspector"}
+            title={isMaximized() ? "Restore inspector height" : "Maximize inspector"}
+            class="shrink-0 cursor-pointer rounded p-1 text-theme-muted hover:bg-theme-hover hover:text-theme-text"
+            onClick={toggleMaximize}
+          >
+            <Show
+              when={isMaximized()}
+              fallback={<Maximize2 size={15} aria-hidden="true" />}
+            >
+              <Minimize2 size={15} aria-hidden="true" />
+            </Show>
+          </button>
           <button
             type="button"
             aria-label="Close Commit Diff Inspector"

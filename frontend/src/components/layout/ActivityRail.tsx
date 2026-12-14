@@ -1,5 +1,11 @@
 import { Component, For, Show } from "solid-js";
-import { FolderTree, GitBranch, GitPullRequest, Settings } from "lucide-solid";
+import {
+  FolderTree,
+  GitBranch,
+  GitPullRequest,
+  Search,
+  Settings,
+} from "lucide-solid";
 import type { SidebarSide } from "../../store/settingsStore";
 import type { WorkspaceActivity } from "../../store/workspaceStore";
 
@@ -34,6 +40,11 @@ const RAIL_ITEMS: readonly RailItem[] = [
     id: "explorer",
     label: "Code Explorer",
     renderIcon: () => <FolderTree class="w-4 h-4" />,
+  },
+  {
+    id: "search",
+    label: "Search & Replace (Ctrl+Shift+F)",
+    renderIcon: () => <Search class="w-4 h-4" />,
   },
 ];
 

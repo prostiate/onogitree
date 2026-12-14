@@ -9,6 +9,7 @@ import {
 import { QuickOpenModal } from "./components/explorer/QuickOpenModal";
 import { ActivityRail } from "./components/layout/ActivityRail";
 import { LoadingScreen } from "./components/layout/LoadingScreen";
+import { OutputConsoleDrawer } from "./components/layout/OutputConsoleDrawer";
 import { StatusBar } from "./components/layout/StatusBar";
 import { TopToolbar } from "./components/layout/TopToolbar";
 import { WorkspacePaneGroup } from "./components/layout/WorkspacePaneGroup";
@@ -51,6 +52,7 @@ export const App: Component = () => {
   const [isOpenRepoOpen, setIsOpenRepoOpen] = createSignal(false);
   const [isSettingsOpen, setIsSettingsOpen] = createSignal(false);
   const [isDiagnosticsOpen, setIsDiagnosticsOpen] = createSignal(false);
+  const [isConsoleOpen, setIsConsoleOpen] = createSignal(false);
   const [branchPickerRepo, setBranchPickerRepo] =
     createSignal<RepoStatus | null>(null);
 
@@ -170,6 +172,24 @@ export const App: Component = () => {
       ) {
         e.preventDefault();
         if (!isLoadingApp()) explorerStore.setQuickOpenVisible(true);
+      } else if (isCmdOrCtrl && e.shiftKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        workspaceStore.setActiveActivity("search");
+        setIsSidebarCollapsed(false);
+      } else if (isCmdOrCtrl && e.key === "`") {
+        e.preventDefault();
+        setIsConsoleOpen((v) => !v);
+      } else if (
+        isCmdOrCtrl &&
+        !e.altKey &&
+        !e.shiftKey &&
+        e.key.toLowerCase() === "w"
+      ) {
+        const activeId = workspaceStore.activeTabId();
+        if (activeId && activeId !== HISTORY_TAB_ID) {
+          e.preventDefault();
+          workspaceStore.closeTab(activeId);
+        }
       }
     };
 
@@ -291,9 +311,16 @@ export const App: Component = () => {
         />
       </div>
 
+      <OutputConsoleDrawer
+        isOpen={isConsoleOpen()}
+        onClose={() => setIsConsoleOpen(false)}
+      />
+
       <StatusBar
         onBranchClick={(repo) => setBranchPickerRepo(repo)}
         onDiagnosticsClick={() => setIsDiagnosticsOpen(true)}
+        isConsoleOpen={isConsoleOpen()}
+        onToggleConsole={() => setIsConsoleOpen((v) => !v)}
       />
 
       <OpenRepoModal

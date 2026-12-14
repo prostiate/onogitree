@@ -1,4 +1,4 @@
-import { Component, For, Show } from "solid-js";
+import { Component, createMemo, createSignal, For, Show } from "solid-js";
 import {
   Columns2,
   FileCode2,
@@ -9,10 +9,12 @@ import {
   X,
 } from "lucide-solid";
 import type { WorkspaceTab } from "../../store/workspaceStore";
+import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 
 export const HISTORY_TAB_ID = "history";
 
 interface WorkspaceTabBarProps {
+  paneId: string;
   tabs: readonly WorkspaceTab[];
   activeTabId: string | null;
   showPinnedHistory?: boolean;
@@ -21,8 +23,13 @@ interface WorkspaceTabBarProps {
   onSelectHistory: () => void;
   onSelectTab: (id: string) => void;
   onCloseTab: (id: string) => void;
+  onCloseOtherTabs?: (id: string) => void;
+  onCloseTabsToRight?: (id: string) => void;
+  onCloseAllTabs?: () => void;
   onSplitPane?: () => void;
+  onSplitTabRight?: (tab: WorkspaceTab) => void;
   onClosePane?: () => void;
+  onDropTab?: (fromPaneId: string, tabId: string) => void;
 }
 
 function renderTabIcon(kind: WorkspaceTab["kind"]) {
@@ -42,6 +49,13 @@ function renderTabIcon(kind: WorkspaceTab["kind"]) {
 
 export const WorkspaceTabBar: Component<WorkspaceTabBarProps> = (props) => {
   const tabRefs = new Map<string, HTMLButtonElement>();
+  const [contextMenu, setContextMenu] = createSignal<{
+    x: number;
+    y: number;
+    tabId: string;
+    tab?: WorkspaceTab;
+  } | null>(null);
+  const [isDragOver, setIsDragOver] = createSignal(false);
 
   const showPinned = () =>
     props.showPinnedHistory !== false ||
@@ -53,6 +67,67 @@ export const WorkspaceTabBar: Component<WorkspaceTabBarProps> = (props) => {
     props.tabs.filter(
       (tab) => tab.id !== HISTORY_TAB_ID && tab.kind !== "history",
     );
+
+  const menuItems = createMemo<MenuItem[]>(() => {
+    const target = contextMenu();
+    if (!target) return [];
+    const dynamics = dynamicTabs();
+    const isDynamic = target.tabId !== HISTORY_TAB_ID;
+    const idx = dynamics.findIndex((t) => t.id === target.tabId);
+    const hasOthers = isDynamic ? dynamics.length > 1 : dynamics.length > 0;
+    const hasRight = isDynamic
+      ? idx >= 0 && idx < dynamics.length - 1
+      : dynamics.length > 0;
+    const items: MenuItem[] = [];
+    if (isDynamic) {
+      items.push({
+        id: "close-tab",
+        label: "Close Tab",
+        shortcut: "Ctrl+W",
+        onClick: () => props.onCloseTab(target.tabId),
+      });
+    }
+    if (props.onCloseOtherTabs) {
+      items.push({
+        id: "close-others",
+        label: "Close Others",
+        disabled: !hasOthers,
+        onClick: () => props.onCloseOtherTabs?.(target.tabId),
+      });
+    }
+    if (props.onCloseTabsToRight) {
+      items.push({
+        id: "close-right",
+        label: "Close Tabs to the Right",
+        disabled: !hasRight,
+        onClick: () => props.onCloseTabsToRight?.(target.tabId),
+      });
+    }
+    if (props.onCloseAllTabs) {
+      items.push({
+        id: "close-all",
+        label: "Close All Tabs",
+        disabled: dynamics.length === 0,
+        onClick: () => props.onCloseAllTabs?.(),
+      });
+    }
+    if (props.canSplit && (props.onSplitTabRight || props.onSplitPane)) {
+      items.push({ id: "div-split", label: "", divider: true });
+      items.push({
+        id: "split-right",
+        label: "Split Right",
+        icon: <Columns2 class="w-3.5 h-3.5" />,
+        onClick: () => {
+          if (target.tab && props.onSplitTabRight) {
+            props.onSplitTabRight(target.tab);
+          } else {
+            props.onSplitPane?.();
+          }
+        },
+      });
+    }
+    return items;
+  });
 
   const allTabIds = () =>
     showPinned()
@@ -99,7 +174,31 @@ export const WorkspaceTabBar: Component<WorkspaceTabBarProps> = (props) => {
   };
 
   return (
-    <div class="h-9 bg-theme-surface border-b border-theme-border flex items-stretch flex-shrink-0 select-none">
+    <div
+      class={`h-9 bg-theme-surface border-b border-theme-border flex items-stretch flex-shrink-0 select-none ${
+        isDragOver() ? "ring-1 ring-inset ring-theme-accent bg-theme-accent-soft/40" : ""
+      }`}
+      onDragOver={(e) => {
+        if (!props.onDropTab) return;
+        e.preventDefault();
+        setIsDragOver(true);
+      }}
+      onDragLeave={() => setIsDragOver(false)}
+      onDrop={(e) => {
+        setIsDragOver(false);
+        const raw = e.dataTransfer?.getData("application/x-onogitree-tab");
+        if (!raw || !props.onDropTab) return;
+        e.preventDefault();
+        try {
+          const parsed = JSON.parse(raw) as { paneId: string; tabId: string };
+          if (parsed.paneId && parsed.tabId) {
+            props.onDropTab(parsed.paneId, parsed.tabId);
+          }
+        } catch {
+          // Ignore malformed drag payloads.
+        }
+      }}
+    >
       <div
         role="tablist"
         aria-label="Workspace tabs"
@@ -108,6 +207,14 @@ export const WorkspaceTabBar: Component<WorkspaceTabBarProps> = (props) => {
         {/* Pinned History tab */}
         <Show when={showPinned()}>
           <div
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setContextMenu({
+                x: e.clientX,
+                y: e.clientY,
+                tabId: HISTORY_TAB_ID,
+              });
+            }}
             class={`relative flex items-center border-r border-theme-border flex-shrink-0 ${
               isHistoryActive()
                 ? "bg-theme-canvas text-theme-text"
@@ -148,6 +255,23 @@ export const WorkspaceTabBar: Component<WorkspaceTabBarProps> = (props) => {
 
           return (
             <div
+              draggable={true}
+              onDragStart={(e) => {
+                e.dataTransfer?.setData(
+                  "application/x-onogitree-tab",
+                  JSON.stringify({ paneId: props.paneId, tabId: tab.id }),
+                );
+                if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+              }}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                setContextMenu({
+                  x: e.clientX,
+                  y: e.clientY,
+                  tabId: tab.id,
+                  tab,
+                });
+              }}
               onAuxClick={(e) => {
                 if (e.button === 1) {
                   e.preventDefault();
@@ -217,7 +341,7 @@ export const WorkspaceTabBar: Component<WorkspaceTabBarProps> = (props) => {
               type="button"
               onClick={() => props.onSplitPane?.()}
               aria-label="Split pane right"
-              title="Split pane right (up to 4 panes)"
+              title="Split pane right"
               class="p-1 rounded text-theme-muted hover:bg-theme-hover hover:text-theme-text transition-colors cursor-pointer"
             >
               <Columns2 class="w-3.5 h-3.5" />
@@ -236,6 +360,13 @@ export const WorkspaceTabBar: Component<WorkspaceTabBarProps> = (props) => {
           </Show>
         </div>
       </Show>
+      <ContextMenu
+        x={contextMenu()?.x ?? 0}
+        y={contextMenu()?.y ?? 0}
+        isOpen={contextMenu() !== null}
+        items={menuItems()}
+        onClose={() => setContextMenu(null)}
+      />
     </div>
   );
 };

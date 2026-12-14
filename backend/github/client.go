@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -33,12 +35,23 @@ type GHCommandRunner struct {
 	timeout time.Duration
 }
 
-// NewGHCommandRunner defaults to looking up gh on PATH when ghPath is empty.
+// NewGHCommandRunner defaults to ~/.local/bin/gh (if present) before falling back to gh on PATH.
+// Desktop taskbar launchers often omit ~/.local/bin from PATH, which would otherwise pick up an older system gh.
 func NewGHCommandRunner(ghPath string) *GHCommandRunner {
 	if ghPath == "" {
-		ghPath = "gh"
+		ghPath = resolveGHBinary()
 	}
 	return &GHCommandRunner{ghPath: ghPath, timeout: commandTimeout}
+}
+
+func resolveGHBinary() string {
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		localBin := filepath.Join(home, ".local", "bin", "gh")
+		if info, statErr := os.Stat(localBin); statErr == nil && !info.IsDir() {
+			return localBin
+		}
+	}
+	return "gh"
 }
 
 // RunGH returns stdout verbatim so callers can consume JSON or diffs.

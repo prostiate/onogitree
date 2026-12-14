@@ -1,5 +1,5 @@
 import { Component, createSignal, onMount, onCleanup, Show } from "solid-js";
-import { Cpu, GitBranch, HardDrive, ShieldCheck } from "lucide-solid";
+import { Cpu, GitBranch, HardDrive, ShieldCheck, Terminal } from "lucide-solid";
 import { WailsBridge } from "../../services/wailsBridge";
 import { repoStore } from "../../store/repoStore";
 import { ResourceStats, RepoStatus } from "../../types/git";
@@ -7,6 +7,8 @@ import { ResourceStats, RepoStatus } from "../../types/git";
 interface StatusBarProps {
   onBranchClick?: (repo: RepoStatus) => void;
   onDiagnosticsClick?: () => void;
+  isConsoleOpen?: boolean;
+  onToggleConsole?: () => void;
 }
 
 export const StatusBar: Component<StatusBarProps> = (props) => {
@@ -66,8 +68,23 @@ export const StatusBar: Component<StatusBarProps> = (props) => {
         </Show>
       </div>
 
-      {/* Right: Live Telemetry Metrics (Clickable for Diagnostics Modal) */}
+      {/* Right: Output Console toggle & Live Telemetry Metrics */}
       <div class="flex items-center gap-2 sm:gap-4 text-[10.5px] flex-shrink-0">
+        <Show when={props.onToggleConsole}>
+          <button
+            type="button"
+            onClick={props.onToggleConsole}
+            class={`flex items-center gap-1 px-1.5 py-0.5 rounded transition-colors cursor-pointer ${
+              props.isConsoleOpen
+                ? "bg-theme-accent-soft text-theme-accent font-semibold"
+                : "text-gray-300 hover:bg-carbon-hover hover:text-white"
+            }`}
+            title="Toggle Output Console (Ctrl+`)"
+          >
+            <Terminal class="w-3 h-3 flex-shrink-0" />
+            <span>Output</span>
+          </button>
+        </Show>
         <button
           onClick={props.onDiagnosticsClick}
           class="flex items-center gap-1 text-gray-300 px-1.5 py-0.5 hover:bg-carbon-hover hover:text-white rounded transition-colors cursor-pointer"

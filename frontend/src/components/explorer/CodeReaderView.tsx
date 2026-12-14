@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, FileWarning, X } from "lucide-solid";
 import {
+  createEffect,
   createMemo,
   createSignal,
   Match,
@@ -26,7 +27,20 @@ export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
     const state = explorerStore.fileState(props.tab.id);
     return state?.status === "error" ? state.message : undefined;
   };
-  const file = () => explorerStore.openFileResult();
+  const file = () => {
+    const state = explorerStore.fileState(props.tab.id);
+    return state?.status === "ready" ? state.data : undefined;
+  };
+  const [highlightedLine, setHighlightedLine] = createSignal<
+    number | undefined
+  >();
+
+  createEffect(() => {
+    const target = explorerStore.targetLine();
+    if (target && target.tabId === props.tab.id) {
+      setHighlightedLine(Math.max(0, target.line - 1));
+    }
+  });
   const readable = () => {
     const result = file();
     return result && !result.isBinary && !result.isTruncated;
@@ -215,7 +229,9 @@ export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
             lines={lines()}
             path={props.tab.relPath}
             matches={matches()}
-            activeLine={matches()[matchIndex()]}
+            activeLine={
+              matches().length > 0 ? matches()[matchIndex()] : highlightedLine()
+            }
           />
         </Match>
       </Switch>

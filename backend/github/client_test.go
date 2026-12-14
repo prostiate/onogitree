@@ -15,6 +15,24 @@ import (
 	"onogitree/backend/git"
 )
 
+func TestResolveGHBinaryPrefersLocalBin(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if got := resolveGHBinary(); got != "gh" {
+		t.Fatalf("resolveGHBinary() without ~/.local/bin/gh = %q, want gh", got)
+	}
+	localBin := filepath.Join(home, ".local", "bin", "gh")
+	if err := os.MkdirAll(filepath.Dir(localBin), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(localBin, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := resolveGHBinary(); got != localBin {
+		t.Fatalf("resolveGHBinary() with ~/.local/bin/gh = %q, want %q", got, localBin)
+	}
+}
+
 func TestParseGitHubRemote(t *testing.T) {
 	for _, remote := range []string{
 		"https://github.com/octo-org/hello.world",

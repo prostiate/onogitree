@@ -12,8 +12,32 @@ interface DiffFileAccordionProps {
   onToggleCollapse: () => void;
 }
 
+const NOISE_HEADER_PREFIXES = [
+  "diff --git ",
+  "index ",
+  "--- ",
+  "+++ ",
+  "old mode ",
+  "new mode ",
+  "new file mode ",
+  "deleted file mode ",
+  "similarity index ",
+  "dissimilarity index ",
+  "rename from ",
+  "rename to ",
+  "copy from ",
+  "copy to ",
+];
+
+function isNoiseHeader(line: string, type: string): boolean {
+  if (type !== "header") return false;
+  return NOISE_HEADER_PREFIXES.some((prefix) => line.startsWith(prefix));
+}
+
 export const DiffFileAccordion: Component<DiffFileAccordionProps> = (props) => {
-  const hunks = () => props.section.lines.filter((l) => l.type === "hunk");
+  const visibleLines = () =>
+    props.section.lines.filter((l) => !isNoiseHeader(l.line, l.type));
+  const hunks = () => visibleLines().filter((l) => l.type === "hunk");
 
   return (
     <div
@@ -33,9 +57,9 @@ export const DiffFileAccordion: Component<DiffFileAccordionProps> = (props) => {
         <div class="flex items-center gap-2.5 min-w-0">
           <Show
             when={!props.isCollapsed}
-            fallback={<ChevronRight class="w-4 h-4 text-gray-400" />}
+            fallback={<ChevronRight class="w-4 h-4 text-theme-muted" />}
           >
-            <ChevronDown class="w-4 h-4 text-indigo-400" />
+            <ChevronDown class="w-4 h-4 text-theme-accent" />
           </Show>
           <FileIcon
             filePath={props.section.filePath}
@@ -66,8 +90,8 @@ export const DiffFileAccordion: Component<DiffFileAccordionProps> = (props) => {
         <Show
           when={props.viewLayout === "inline"}
           fallback={
-            <div class="divide-y divide-theme-border">
-              <For each={props.section.lines}>
+            <div>
+              <For each={visibleLines()}>
                 {(item) => (
                   <DiffSplitRow item={item} filePath={props.section.filePath} />
                 )}
@@ -75,8 +99,8 @@ export const DiffFileAccordion: Component<DiffFileAccordionProps> = (props) => {
             </div>
           }
         >
-          <div class="divide-y divide-theme-border">
-            <For each={props.section.lines}>
+          <div>
+            <For each={visibleLines()}>
               {(item) => (
                 <DiffInlineRow
                   item={item}

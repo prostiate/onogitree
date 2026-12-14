@@ -1,5 +1,6 @@
 import { Component, Match, Show, Switch, createSignal } from "solid-js";
 import { CodeExplorerTree } from "../explorer/CodeExplorerTree";
+import { SearchPanel } from "../explorer/SearchPanel";
 import { PrListPanel } from "../pr/PrListPanel";
 import { ChangesView } from "../repository/ChangesView";
 import { RepoTree } from "../repository/RepoTree";
@@ -114,6 +115,10 @@ export const WorkspaceSidebar: Component<WorkspaceSidebarProps> = (props) => {
 
         <Match when={props.activeActivity === "explorer"}>
           <CodeExplorerTree />
+        </Match>
+
+        <Match when={props.activeActivity === "search"}>
+          <SearchPanel />
         </Match>
       </Switch>
     </aside>

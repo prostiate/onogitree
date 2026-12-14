@@ -26,6 +26,16 @@ func (a *App) IndexWorkspaceFiles(repoPaths []string, maxFilesPerRepo int) ([]wo
 	return workspace.IndexWorkspaceFiles(a.ctx, repoPaths, maxFilesPerRepo)
 }
 
+// SearchWorkspaceFiles searches text files across the selected repositories.
+func (a *App) SearchWorkspaceFiles(req workspace.SearchRequest) (*workspace.SearchResult, error) {
+	return workspace.SearchWorkspace(a.ctx, req)
+}
+
+// ReplaceInWorkspaceFiles replaces matches across one or more repository files.
+func (a *App) ReplaceInWorkspaceFiles(req workspace.ReplaceRequest) (*workspace.ReplaceResult, error) {
+	return workspace.ReplaceInWorkspace(a.ctx, req)
+}
+
 // OpenFileInExternalEditor opens a repository file in a supported editor.
 func (a *App) OpenFileInExternalEditor(repoPath, relPath, editorCmd string) error {
 	editor := strings.TrimSpace(editorCmd)
