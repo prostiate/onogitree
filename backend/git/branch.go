@@ -310,10 +310,11 @@ func (s *BranchService) GetCommitDetails(ctx context.Context, repoPath string, c
 }
 
 // GetCommitFileDiff returns unified diff for a file in a specific commit, or entire commit diff if filePath is empty or "__ALL__".
+// Uses -m --first-parent --format= so merge commits show their actual file diffs cleanly without commit header noise.
 func (s *BranchService) GetCommitFileDiff(ctx context.Context, repoPath string, commitHash string, filePath string) (string, error) {
 	if filePath == "" || filePath == "__ALL__" {
-		return s.runner.Run(ctx, repoPath, "show", commitHash)
+		return s.runner.Run(ctx, repoPath, "show", "-m", "--first-parent", "--format=", commitHash)
 	}
-	out, err := s.runner.Run(ctx, repoPath, "show", commitHash, "--", filePath)
+	out, err := s.runner.Run(ctx, repoPath, "show", "-m", "--first-parent", "--format=", commitHash, "--", filePath)
 	return out, err
 }

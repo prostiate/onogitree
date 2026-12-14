@@ -35,6 +35,7 @@ import {
 import type { RepoStatus } from "./types/git";
 
 const DIFF_TAB_ID = "diff:active";
+const UI_LAYOUT_STORAGE_KEY = "onogitree_ui_layout_v1";
 const DEFAULT_SIDEBAR_WIDTH = 380;
 const DEFAULT_CHANGES_VIEW_HEIGHT = 280;
 const MIN_SIDEBAR_WIDTH = 160;
@@ -44,7 +45,45 @@ const HISTORY_TAB: WorkspaceTab = {
   title: "History",
 };
 
+interface PersistedUILayout {
+  isSidebarCollapsed: boolean;
+  sidebarWidth: number;
+  changesViewHeight: number;
+  isConsoleOpen: boolean;
+}
+
+function loadUILayout(): PersistedUILayout {
+  const defaults: PersistedUILayout = {
+    isSidebarCollapsed: false,
+    sidebarWidth: DEFAULT_SIDEBAR_WIDTH,
+    changesViewHeight: DEFAULT_CHANGES_VIEW_HEIGHT,
+    isConsoleOpen: false,
+  };
+  try {
+    const raw = localStorage.getItem(UI_LAYOUT_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw) as Partial<PersistedUILayout>;
+    return {
+      isSidebarCollapsed: Boolean(parsed.isSidebarCollapsed),
+      sidebarWidth:
+        typeof parsed.sidebarWidth === "number" &&
+        Number.isFinite(parsed.sidebarWidth)
+          ? Math.max(MIN_SIDEBAR_WIDTH, parsed.sidebarWidth)
+          : DEFAULT_SIDEBAR_WIDTH,
+      changesViewHeight:
+        typeof parsed.changesViewHeight === "number" &&
+        Number.isFinite(parsed.changesViewHeight)
+          ? Math.max(120, parsed.changesViewHeight)
+          : DEFAULT_CHANGES_VIEW_HEIGHT,
+      isConsoleOpen: Boolean(parsed.isConsoleOpen),
+    };
+  } catch {
+    return defaults;
+  }
+}
+
 export const App: Component = () => {
+  const initialLayout = loadUILayout();
   const [isLoadingApp, setIsLoadingApp] = createSignal(true);
   const [loadingStatus, setLoadingStatus] = createSignal(
     "Initializing Polyrepo Engine...",
@@ -52,19 +91,39 @@ export const App: Component = () => {
   const [isOpenRepoOpen, setIsOpenRepoOpen] = createSignal(false);
   const [isSettingsOpen, setIsSettingsOpen] = createSignal(false);
   const [isDiagnosticsOpen, setIsDiagnosticsOpen] = createSignal(false);
-  const [isConsoleOpen, setIsConsoleOpen] = createSignal(false);
+  const [isConsoleOpen, setIsConsoleOpen] = createSignal(
+    initialLayout.isConsoleOpen,
+  );
   const [branchPickerRepo, setBranchPickerRepo] =
     createSignal<RepoStatus | null>(null);
 
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = createSignal(false);
-  const [sidebarWidth, setSidebarWidth] = createSignal(DEFAULT_SIDEBAR_WIDTH);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = createSignal(
+    initialLayout.isSidebarCollapsed,
+  );
+  const [sidebarWidth, setSidebarWidth] = createSignal(
+    initialLayout.sidebarWidth,
+  );
   const [changesViewHeight, setChangesViewHeight] = createSignal(
-    DEFAULT_CHANGES_VIEW_HEIGHT,
+    initialLayout.changesViewHeight,
   );
   const [isDraggingSidebar, setIsDraggingSidebar] = createSignal(false);
   const [isDraggingVertical, setIsDraggingVertical] = createSignal(false);
   let dragStartX = 0;
   let dragStartWidth = DEFAULT_SIDEBAR_WIDTH;
+
+  createEffect(() => {
+    const layout: PersistedUILayout = {
+      isSidebarCollapsed: isSidebarCollapsed(),
+      sidebarWidth: sidebarWidth(),
+      changesViewHeight: changesViewHeight(),
+      isConsoleOpen: isConsoleOpen(),
+    };
+    try {
+      localStorage.setItem(UI_LAYOUT_STORAGE_KEY, JSON.stringify(layout));
+    } catch {
+      // Ignore storage errors.
+    }
+  });
 
   const sidebarSide = () => settingsStore.settings().sidebarSide;
   const selectedRepo = () => repoStore.selectedRepo();

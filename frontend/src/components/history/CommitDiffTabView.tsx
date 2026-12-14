@@ -3,6 +3,7 @@ import {
   createMemo,
   createSignal,
   For,
+  onCleanup,
   Show,
   type Component,
 } from "solid-js";
@@ -20,12 +21,24 @@ import { WailsBridge } from "../../services/wailsBridge";
 import { settingsStore } from "../../store/settingsStore";
 import type { WorkspaceCommitDiffTab } from "../../store/workspaceStore";
 import type { CommitDetail, CommitFileChange } from "../../types/git";
-import { buildGenericTree } from "../../utils/fileTree";
+import { buildGenericTree, type GenericTreeNode } from "../../utils/fileTree";
 import { FileIcon } from "../common/FileIcon";
 import { GenericFileTree } from "../common/GenericFileTree";
 import { SearchableSelect } from "../common/SearchableSelect";
 import { DiffViewer } from "../repository/DiffViewer";
 import { RepoHistoryPill } from "./RepoHistoryPill";
+
+const COMMIT_TREE_WIDTH_KEY = "onogitree_commit_tree_width_v1";
+const DEFAULT_TREE_WIDTH = 256;
+
+function loadTreeWidth(): number {
+  try {
+    const val = Number(localStorage.getItem(COMMIT_TREE_WIDTH_KEY));
+    return Number.isFinite(val) && val >= 160 ? val : DEFAULT_TREE_WIDTH;
+  } catch {
+    return DEFAULT_TREE_WIDTH;
+  }
+}
 
 interface CommitDiffTabViewProps {
   tab: WorkspaceCommitDiffTab;
@@ -42,11 +55,36 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
     seq: number;
   } | null>(null);
   const [showFileTree, setShowFileTree] = createSignal(false);
+  const [treeWidth, setTreeWidth] = createSignal(loadTreeWidth());
   const [treeViewMode, setTreeViewMode] = createSignal<"tree" | "list">("tree");
   const [collapsedFolders, setCollapsedFolders] = createSignal<Set<string>>(
     new Set(),
   );
   let collapseSeq = 0;
+  let treeDrag: { startX: number; startWidth: number } | undefined;
+
+  const handleTreeMouseMove = (e: MouseEvent) => {
+    if (!treeDrag) return;
+    const next = Math.max(
+      160,
+      Math.min(640, treeDrag.startWidth + (e.clientX - treeDrag.startX)),
+    );
+    setTreeWidth(next);
+    try {
+      localStorage.setItem(COMMIT_TREE_WIDTH_KEY, String(Math.round(next)));
+    } catch {
+      // ignore
+    }
+  };
+  const handleTreeMouseUp = () => {
+    treeDrag = undefined;
+  };
+  window.addEventListener("mousemove", handleTreeMouseMove);
+  window.addEventListener("mouseup", handleTreeMouseUp);
+  onCleanup(() => {
+    window.removeEventListener("mousemove", handleTreeMouseMove);
+    window.removeEventListener("mouseup", handleTreeMouseUp);
+  });
 
   createEffect(() => {
     const { repoPath, hash } = props.tab;
@@ -63,9 +101,6 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
         if (cancelled) return;
         if (result) {
           setDetail(result);
-          if ((result.files?.length ?? 0) >= 6) {
-            setShowFileTree(true);
-          }
         } else {
           setError("Commit details are unavailable.");
         }
@@ -88,6 +123,30 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
 
   const files = createMemo(() => detail()?.files ?? []);
   const fileTree = createMemo(() => buildGenericTree(files()));
+  const allTreeFolderIds = createMemo(() => {
+    const ids: string[] = [];
+    const walk = (nodes: GenericTreeNode<CommitFileChange>[]) => {
+      for (const n of nodes) {
+        if (n.isFolder) {
+          ids.push(n.id);
+          walk(n.children);
+        }
+      }
+    };
+    walk(fileTree());
+    return ids;
+  });
+  const isAllFoldersCollapsed = createMemo(() => {
+    const ids = allTreeFolderIds();
+    return ids.length > 0 && ids.every((id) => collapsedFolders().has(id));
+  });
+  const toggleAllTreeFolders = () => {
+    if (isAllFoldersCollapsed()) {
+      setCollapsedFolders(new Set<string>());
+    } else {
+      setCollapsedFolders(new Set(allTreeFolderIds()));
+    }
+  };
 
   const fileOptions = createMemo(() => [
     { value: "__ALL__", label: `All changed files (${files().length})` },
@@ -258,9 +317,10 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
         <Show when={showFileTree() && detail()}>
           <aside
             aria-label="Commit changed files"
-            class="w-64 shrink-0 border-r border-theme-border bg-theme-surface flex flex-col overflow-hidden select-none"
+            style={{ width: `${treeWidth()}px` }}
+            class="shrink-0 border-r border-theme-border bg-theme-surface flex flex-col overflow-hidden select-none"
           >
-            <div class="flex items-center justify-between gap-2 border-b border-theme-border px-2.5 py-1.5 text-meta">
+            <div class="flex items-center justify-between gap-1 border-b border-theme-border px-2.5 py-1.5 text-meta">
               <button
                 type="button"
                 onClick={() => setFilePath("__ALL__")}
@@ -272,26 +332,52 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
               >
                 All files ({files().length})
               </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setTreeViewMode((m) => (m === "tree" ? "list" : "tree"))
-                }
-                title={
-                  treeViewMode() === "tree"
-                    ? "Switch to flat list"
-                    : "Switch to folder tree"
-                }
-                aria-label="Toggle file tree or list view"
-                class="p-1 rounded text-theme-muted hover:bg-theme-hover hover:text-theme-text cursor-pointer"
-              >
-                <Show
-                  when={treeViewMode() === "tree"}
-                  fallback={<FolderTree class="size-3.5" />}
-                >
-                  <List class="size-3.5" />
+              <div class="flex items-center gap-0.5 shrink-0">
+                <Show when={treeViewMode() === "tree" && allTreeFolderIds().length > 0}>
+                  <button
+                    type="button"
+                    onClick={toggleAllTreeFolders}
+                    title={
+                      isAllFoldersCollapsed()
+                        ? "Expand all folders"
+                        : "Collapse all folders"
+                    }
+                    aria-label={
+                      isAllFoldersCollapsed()
+                        ? "Expand all folders"
+                        : "Collapse all folders"
+                    }
+                    class="p-1 rounded text-theme-muted hover:bg-theme-hover hover:text-theme-text cursor-pointer"
+                  >
+                    <Show
+                      when={isAllFoldersCollapsed()}
+                      fallback={<ChevronsDownUp class="size-3.5" />}
+                    >
+                      <ChevronsUpDown class="size-3.5" />
+                    </Show>
+                  </button>
                 </Show>
-              </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTreeViewMode((m) => (m === "tree" ? "list" : "tree"))
+                  }
+                  title={
+                    treeViewMode() === "tree"
+                      ? "Switch to flat list"
+                      : "Switch to folder tree"
+                  }
+                  aria-label="Toggle file tree or list view"
+                  class="p-1 rounded text-theme-muted hover:bg-theme-hover hover:text-theme-text cursor-pointer"
+                >
+                  <Show
+                    when={treeViewMode() === "tree"}
+                    fallback={<FolderTree class="size-3.5" />}
+                  >
+                    <List class="size-3.5" />
+                  </Show>
+                </button>
+              </div>
             </div>
 
             <div class="min-h-0 flex-1 overflow-auto p-1">
@@ -353,6 +439,24 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
               </Show>
             </div>
           </aside>
+          <div
+            onMouseDown={(e) => {
+              treeDrag = { startX: e.clientX, startWidth: treeWidth() };
+            }}
+            onDblClick={() => {
+              setTreeWidth(DEFAULT_TREE_WIDTH);
+              try {
+                localStorage.setItem(
+                  COMMIT_TREE_WIDTH_KEY,
+                  String(DEFAULT_TREE_WIDTH),
+                );
+              } catch {
+                // ignore
+              }
+            }}
+            class="w-1 hover:w-1.5 bg-transparent hover:bg-theme-accent cursor-col-resize z-10 flex-shrink-0"
+            title="Drag to resize file explorer (Double-click to reset)"
+          />
         </Show>
 
         <DiffViewer
