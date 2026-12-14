@@ -89,7 +89,10 @@ export const WorkspaceSidebar: Component<WorkspaceSidebarProps> = (props) => {
             }`}
           >
             <Show
-              when={workspaceStore.effectiveRepoPaths().length > 1}
+              when={
+                workspaceStore.checkedRepoPaths().length > 1 &&
+                workspaceStore.focusedRepoPath() === null
+              }
               fallback={
                 <ChangesView
                   isExpanded={isChangesExpanded()}

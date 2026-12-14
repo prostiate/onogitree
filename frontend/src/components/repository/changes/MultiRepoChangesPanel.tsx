@@ -160,7 +160,7 @@ export const MultiRepoChangesPanel: Component<MultiRepoChangesPanelProps> = (
 
   const expandAll = () => {
     if (!props.isExpanded) props.onToggleAccordion();
-    setOpenPaths(new Set(workspaceStore.effectiveRepoPaths()));
+    setOpenPaths(new Set(workspaceStore.checkedRepoPaths()));
   };
 
   const collapseAll = () => {
@@ -231,7 +231,7 @@ export const MultiRepoChangesPanel: Component<MultiRepoChangesPanelProps> = (
         </div>
       </div>
       <div class="min-h-0 flex-1 overflow-y-auto" hidden={!props.isExpanded}>
-        <For each={workspaceStore.effectiveRepoPaths()}>
+        <For each={workspaceStore.checkedRepoPaths()}>
           {(path) => (
             <Show when={repositories().get(path)}>
               {(repo) => (
