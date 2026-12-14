@@ -128,7 +128,7 @@ export const StatusBar: Component<StatusBarProps> = (props) => {
           title="Git Execution Binary Engine"
         >
           <ShieldCheck class="w-3 h-3 text-gray-400 flex-shrink-0" />
-          <span>Engine: /usr/bin/git</span>
+          <span>Engine: Git CLI</span>
         </button>
       </div>
     </footer>

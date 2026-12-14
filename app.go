@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	goruntime "runtime"
 	"strings"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -252,9 +253,17 @@ func (a *App) DiscardFiles(repoPath string, files []string) error {
 	return a.branchSvc.DiscardFiles(a.ctx, repoPath, files...)
 }
 
-// OpenPathInSystem opens a file or folder using the system default application.
+// OpenPathInSystem opens a file or folder using the system default application across Linux, macOS, and Windows.
 func (a *App) OpenPathInSystem(targetPath string) error {
-	cmd := exec.Command("xdg-open", targetPath)
+	var cmd *exec.Cmd
+	switch goruntime.GOOS {
+	case "darwin":
+		cmd = exec.Command("open", targetPath)
+	case "windows":
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", targetPath)
+	default:
+		cmd = exec.Command("xdg-open", targetPath)
+	}
 	return cmd.Start()
 }
 
