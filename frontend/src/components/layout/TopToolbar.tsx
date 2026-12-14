@@ -24,15 +24,10 @@ interface TopToolbarProps {
 }
 
 export const TopToolbar: Component<TopToolbarProps> = (props) => {
-  const isDarkMode = () => {
-    const mode = settingsStore.settings().themeMode;
-    if (mode !== "system") return mode === "dark";
-    return typeof window !== "undefined"
-      ? window.matchMedia?.("(prefers-color-scheme: dark)").matches !== false
-      : true;
-  };
+  const isDarkMode = () => settingsStore.resolvedThemeMode() === "dark";
 
   const handleKeyDown = (e: KeyboardEvent) => {
+    if (e.repeat) return;
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "l") {
       e.preventDefault();
       settingsStore.toggleThemeMode();

@@ -208,10 +208,13 @@ function createSettingsStore() {
     typeof window !== "undefined"
       ? window.matchMedia?.("(prefers-color-scheme: dark)")
       : undefined;
+  const [systemPrefersDark, setSystemPrefersDark] = createSignal<boolean>(
+    systemTheme?.matches !== false,
+  );
 
   function resolveMode(mode: ThemeAppearance): "dark" | "light" {
     if (mode !== "system") return mode;
-    return systemTheme?.matches === false ? "light" : "dark";
+    return systemPrefersDark() ? "dark" : "light";
   }
 
   function applyAppearance(next: AppSettings) {
@@ -239,7 +242,10 @@ function createSettingsStore() {
 
   applyAppearance(settings());
 
-  function onSystemThemeChange() {
+  function onSystemThemeChange(e?: MediaQueryListEvent) {
+    setSystemPrefersDark(
+      e ? e.matches : systemTheme?.matches !== false,
+    );
     const current = settings();
     if (current.themeMode === "system") applyAppearance(current);
   }
@@ -271,6 +277,7 @@ function createSettingsStore() {
 
   return {
     settings,
+    resolvedThemeMode: () => resolveMode(settings().themeMode),
     updateSetting,
     toggleThemeMode() {
       updateSetting(

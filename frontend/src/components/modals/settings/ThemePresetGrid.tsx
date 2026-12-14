@@ -24,6 +24,22 @@ function orbBackground(canvas: string, accent: string): string {
 }
 
 export const ThemePresetGrid: Component<ThemePresetGridProps> = (props) => {
+  const buttons: (HTMLButtonElement | undefined)[] = [];
+
+  const handleKeyDown = (e: KeyboardEvent, index: number) => {
+    let next = -1;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+      next = (index + 1) % PRESET_IDS.length;
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+      next = (index - 1 + PRESET_IDS.length) % PRESET_IDS.length;
+    }
+    if (next >= 0) {
+      e.preventDefault();
+      props.onSelectPreset(PRESET_IDS[next]);
+      buttons[next]?.focus();
+    }
+  };
+
   return (
     <div
       class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
@@ -31,16 +47,21 @@ export const ThemePresetGrid: Component<ThemePresetGridProps> = (props) => {
       aria-label="Theme preset"
     >
       <For each={PRESET_IDS}>
-        {(presetId) => {
+        {(presetId, idx) => {
           const preset = THEME_PRESETS[presetId];
           const isSelected = () => props.activePreset === presetId;
 
           return (
             <button
+              ref={(el) => {
+                buttons[idx()] = el;
+              }}
               type="button"
               role="radio"
               aria-checked={isSelected()}
+              tabIndex={isSelected() ? 0 : -1}
               onClick={() => props.onSelectPreset(presetId)}
+              onKeyDown={(e) => handleKeyDown(e, idx())}
               class={`p-3 rounded-lg border text-left transition-colors cursor-pointer flex flex-col gap-3 ${
                 isSelected()
                   ? "bg-theme-accent-soft/50 border-theme-accent ring-1 ring-theme-accent text-theme-text"

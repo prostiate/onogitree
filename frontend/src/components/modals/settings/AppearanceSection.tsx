@@ -33,11 +33,33 @@ const SIDEBAR_OPTIONS: readonly {
 
 export const AppearanceSection: Component<AppearanceSectionProps> = (props) => {
   const settings = () => settingsStore.settings();
+  const modeButtons: (HTMLButtonElement | undefined)[] = [];
+  const sidebarButtons: (HTMLButtonElement | undefined)[] = [];
 
   const selectSidebarSide = (side: SidebarSide) => {
     if (settings().sidebarSide !== side) {
       settingsStore.toggleSidebarSide();
       props.onSavedToast();
+    }
+  };
+
+  const handleRadioNav = <T,>(
+    e: KeyboardEvent,
+    index: number,
+    options: readonly { value: T }[],
+    refs: (HTMLButtonElement | undefined)[],
+    onSelect: (val: T) => void,
+  ) => {
+    let next = -1;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+      next = (index + 1) % options.length;
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+      next = (index - 1 + options.length) % options.length;
+    }
+    if (next >= 0) {
+      e.preventDefault();
+      onSelect(options[next].value);
+      refs[next]?.focus();
     }
   };
 
@@ -64,18 +86,28 @@ export const AppearanceSection: Component<AppearanceSectionProps> = (props) => {
           aria-label="Color mode"
         >
           <For each={MODE_OPTIONS}>
-            {(option) => {
+            {(option, idx) => {
               const Icon = option.icon;
               const isSelected = () => settings().themeMode === option.value;
               return (
                 <button
+                  ref={(el) => {
+                    modeButtons[idx()] = el;
+                  }}
                   type="button"
                   role="radio"
                   aria-checked={isSelected()}
+                  tabIndex={isSelected() ? 0 : -1}
                   onClick={() => {
                     settingsStore.updateSetting("themeMode", option.value);
                     props.onSavedToast();
                   }}
+                  onKeyDown={(e) =>
+                    handleRadioNav(e, idx(), MODE_OPTIONS, modeButtons, (v) => {
+                      settingsStore.updateSetting("themeMode", v);
+                      props.onSavedToast();
+                    })
+                  }
                   class={`px-3 py-1.5 rounded text-row font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                     isSelected()
                       ? "bg-theme-accent text-theme-on-accent"
@@ -193,15 +225,28 @@ export const AppearanceSection: Component<AppearanceSectionProps> = (props) => {
           aria-label="Sidebar position"
         >
           <For each={SIDEBAR_OPTIONS}>
-            {(option) => {
+            {(option, idx) => {
               const Icon = option.icon;
               const isSelected = () => settings().sidebarSide === option.value;
               return (
                 <button
+                  ref={(el) => {
+                    sidebarButtons[idx()] = el;
+                  }}
                   type="button"
                   role="radio"
                   aria-checked={isSelected()}
+                  tabIndex={isSelected() ? 0 : -1}
                   onClick={() => selectSidebarSide(option.value)}
+                  onKeyDown={(e) =>
+                    handleRadioNav(
+                      e,
+                      idx(),
+                      SIDEBAR_OPTIONS,
+                      sidebarButtons,
+                      selectSidebarSide,
+                    )
+                  }
                   class={`px-3.5 py-1.5 rounded text-row font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                     isSelected()
                       ? "bg-theme-accent text-theme-on-accent"
