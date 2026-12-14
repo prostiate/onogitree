@@ -108,7 +108,7 @@ export const DiagnosticsSection: Component<DiagnosticsSectionProps> = (props) =>
           All Git commands, timestamps, execution durations, stdout, and stderr error traces are saved to disk:
         </p>
 
-        <div class="flex items-center gap-2 font-mono text-xs bg-[#080A0F] border border-gray-800 rounded-lg p-2.5">
+        <div class="flex items-center gap-2 font-mono text-xs bg-theme-canvas border border-theme-border rounded-lg p-2.5">
           <span class="text-indigo-300 truncate flex-1 select-all">
             {logInfo()?.logPath || "~/.config/onogitree/logs/onogitree.log"}
           </span>

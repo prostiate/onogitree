@@ -9,7 +9,7 @@ interface LoadingScreenProps {
 export const LoadingScreen: Component<LoadingScreenProps> = (props) => {
   return (
     <Show when={props.isVisible}>
-      <div class="fixed inset-0 z-[100] bg-[#0A0C10] flex flex-col items-center justify-center select-none transition-opacity duration-500">
+      <div class="fixed inset-0 z-[100] bg-theme-canvas text-theme-text flex flex-col items-center justify-center select-none transition-opacity duration-500">
         {/* Glow ambient background effect */}
         <div class="absolute w-96 h-96 bg-git-indigo/10 rounded-full blur-3xl pointer-events-none -top-12 animate-pulse" />
         <div class="absolute w-72 h-72 bg-git-emerald/10 rounded-full blur-3xl pointer-events-none -bottom-12" />

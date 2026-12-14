@@ -379,7 +379,7 @@ export const DiffHeader: Component<DiffHeaderProps> = (props) => {
         {/* Close Button */}
         <button
           onClick={props.onClose}
-          class="p-1.5 hover:bg-gray-800 text-gray-400 hover:text-white rounded-lg transition-colors cursor-pointer"
+          class="p-1.5 hover:bg-theme-hover text-theme-muted hover:text-theme-text rounded-lg transition-colors cursor-pointer"
           title="Close Diff Viewer (Esc)"
         >
           <X class="w-4 h-4" />

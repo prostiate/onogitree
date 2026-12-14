@@ -297,9 +297,9 @@ export const ChangesHeader: Component<ChangesHeaderProps> = (props) => {
       <Show when={isExpanded()}>
         <Show when={props.repo}>
           {(repo) => (
-            <div class="px-3.5 py-1.5 flex items-center justify-between gap-2 bg-[#0E1119] border-b border-carbon-border/40">
+            <div class="px-3.5 py-1.5 flex items-center justify-between gap-2 bg-theme-canvas border-b border-theme-border/60">
               <div class="flex items-center gap-1.5 min-w-0">
-                <span class="font-bold text-gray-200 text-xs truncate">
+                <span class="font-bold text-theme-text text-xs truncate">
                   {repo().name}
                 </span>
                 <Show when={repo().isDirty}>

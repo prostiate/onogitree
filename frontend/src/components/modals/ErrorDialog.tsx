@@ -54,7 +54,7 @@ export const ErrorDialog: Component<ErrorDialogProps> = (props) => {
             onClick={() => repoStore.clearActiveError()}
           >
             <div
-              class="w-full max-w-xl bg-[#0F131C] border border-rose-500/40 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]"
+              class="w-full max-w-xl bg-theme-surface border border-theme-deleted/40 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}
@@ -64,7 +64,7 @@ export const ErrorDialog: Component<ErrorDialogProps> = (props) => {
                     <AlertTriangle class="w-4 h-4" />
                   </div>
                   <div>
-                    <h2 class="text-sm font-bold text-rose-200 flex items-center gap-2">
+                    <h2 class="text-sm font-bold text-theme-deleted flex items-center gap-2">
                       <span>{err().title}</span>
                     </h2>
                     <Show when={err().repoPath}>
@@ -90,10 +90,10 @@ export const ErrorDialog: Component<ErrorDialogProps> = (props) => {
                   <div class="p-3 bg-amber-500/15 border border-amber-500/30 rounded-xl text-amber-300 font-sans text-xs flex items-start gap-2.5">
                     <span class="text-base leading-none mt-0.5">💡</span>
                     <div>
-                      <strong class="font-bold block text-amber-200 mb-0.5">
+                      <strong class="font-bold block text-theme-modified mb-0.5">
                         Developer Guidance
                       </strong>
-                      <p class="text-[11.5px] leading-relaxed text-amber-300/90">
+                      <p class="text-[11.5px] leading-relaxed text-theme-modified">
                         {hint}
                       </p>
                     </div>
@@ -117,7 +117,7 @@ export const ErrorDialog: Component<ErrorDialogProps> = (props) => {
                   <span class="text-[10px] text-gray-400 uppercase tracking-wider font-sans font-bold">
                     Terminal Output (STDERR)
                   </span>
-                  <pre class="p-3.5 bg-[#080A0F] border border-gray-800 rounded-xl text-rose-300 text-[11.5px] whitespace-pre-wrap break-all leading-relaxed overflow-x-auto max-h-56 select-text">
+                  <pre class="p-3.5 bg-theme-canvas border border-theme-border rounded-xl text-theme-deleted text-[11.5px] whitespace-pre-wrap break-all leading-relaxed overflow-x-auto max-h-56 select-text">
                     {err().stderr || err().message}
                   </pre>
                 </div>

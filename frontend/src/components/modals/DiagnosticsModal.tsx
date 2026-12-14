@@ -151,11 +151,11 @@ export const DiagnosticsModal: Component<DiagnosticsModalProps> = (props) => {
         onClick={props.onClose}
       >
         <div
-          class="w-full max-w-3xl bg-[#0C0F17] border border-gray-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col h-[82vh] text-xs"
+          class="w-full max-w-3xl bg-theme-surface border border-theme-border rounded-2xl shadow-2xl overflow-hidden flex flex-col h-[82vh] text-xs"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Modal Header with Live Tabs */}
-          <div class="px-5 py-3 bg-[#111520] border-b border-gray-800 flex items-center justify-between flex-shrink-0">
+          <div class="px-5 py-3 bg-theme-elevated border-b border-theme-border flex items-center justify-between flex-shrink-0">
             <div class="flex items-center gap-3">
               <div class="p-1.5 bg-indigo-500/15 border border-indigo-500/30 rounded-lg text-indigo-400">
                 <Terminal class="w-4 h-4" />
@@ -298,7 +298,7 @@ export const DiagnosticsModal: Component<DiagnosticsModalProps> = (props) => {
                 </div>
 
                 {/* Command Logs Stream */}
-                <div class="flex-1 overflow-y-auto border border-gray-800 rounded-xl bg-[#080A0F] divide-y divide-gray-800/60 font-mono">
+                <div class="flex-1 overflow-y-auto border border-theme-border rounded-xl bg-theme-canvas divide-y divide-theme-border/60 font-mono">
                   <Show
                     when={filteredLogs().length > 0}
                     fallback={
@@ -315,7 +315,7 @@ export const DiagnosticsModal: Component<DiagnosticsModalProps> = (props) => {
                         const repoName = log.repoPath.split("/").pop() || "global";
 
                         return (
-                          <div class="hover:bg-[#0F131C] transition-colors">
+                          <div class="hover:bg-theme-hover transition-colors">
                             {/* Row Header */}
                             <div
                               onClick={() => toggleExpand(log.id)}
@@ -378,7 +378,7 @@ export const DiagnosticsModal: Component<DiagnosticsModalProps> = (props) => {
 
                             {/* Expanded Details: Stdout, Stderr, and Error */}
                             <Show when={isExpanded()}>
-                              <div class="px-5 py-3 bg-[#05060A] border-t border-gray-800/80 space-y-2.5 text-[11px] font-mono select-text">
+                              <div class="px-5 py-3 bg-theme-surface border-t border-theme-border space-y-2.5 text-[11px] font-mono select-text">
                                 <div class="text-gray-400">
                                   <span class="text-gray-500">Working Directory:</span>{" "}
                                   <span class="text-gray-300">{log.repoPath || "(system default)"}</span>
@@ -389,7 +389,7 @@ export const DiagnosticsModal: Component<DiagnosticsModalProps> = (props) => {
                                     <span class="text-[10px] text-rose-400 font-bold uppercase tracking-wider block">
                                       Error Trace
                                     </span>
-                                    <pre class="p-2.5 bg-rose-950/20 border border-rose-900/40 rounded-lg text-rose-300 whitespace-pre-wrap break-all leading-relaxed">
+                                    <pre class="p-2.5 bg-theme-deleted-bg border border-theme-deleted/30 rounded-lg text-theme-deleted whitespace-pre-wrap break-all leading-relaxed">
                                       {log.error}
                                     </pre>
                                   </div>
@@ -400,7 +400,7 @@ export const DiagnosticsModal: Component<DiagnosticsModalProps> = (props) => {
                                     <span class="text-[10px] text-rose-400 font-bold uppercase tracking-wider block">
                                       STDERR Output
                                     </span>
-                                    <pre class="p-2.5 bg-[#12070A] border border-rose-900/30 rounded-lg text-rose-300/90 whitespace-pre-wrap break-all leading-relaxed max-h-48 overflow-y-auto">
+                                    <pre class="p-2.5 bg-theme-deleted-bg border border-theme-deleted/30 rounded-lg text-theme-deleted whitespace-pre-wrap break-all leading-relaxed max-h-48 overflow-y-auto">
                                       {log.stderr}
                                     </pre>
                                   </div>
@@ -485,10 +485,10 @@ export const DiagnosticsModal: Component<DiagnosticsModalProps> = (props) => {
 
                         <div class="bg-carbon-base border border-carbon-border/80 rounded-xl p-3.5 space-y-1">
                           <div class="flex items-center gap-1.5 text-[10.5px] text-gray-400 font-sans">
-                            <Cpu class="w-3.5 h-3.5 text-purple-400" />
+                            <Cpu class="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                             <span>Logical CPU Cores</span>
                           </div>
-                          <span class="text-xl font-black text-purple-300 tabular-nums">
+                          <span class="text-xl font-black text-purple-700 dark:text-purple-300 tabular-nums">
                             {s().numCpu}
                           </span>
                         </div>
@@ -554,7 +554,7 @@ export const DiagnosticsModal: Component<DiagnosticsModalProps> = (props) => {
           </div>
 
           {/* Modal Footer */}
-          <div class="px-5 py-3 bg-[#111520] border-t border-gray-800 flex items-center justify-between flex-shrink-0">
+          <div class="px-5 py-3 bg-theme-elevated border-t border-theme-border flex items-center justify-between flex-shrink-0">
             <button
               onClick={() => fetchData()}
               disabled={isLoading()}
@@ -568,7 +568,7 @@ export const DiagnosticsModal: Component<DiagnosticsModalProps> = (props) => {
 
             <button
               onClick={props.onClose}
-              class="px-4 py-1.5 bg-indigo-500 hover:bg-indigo-400 text-white font-bold rounded-lg text-xs cursor-pointer transition-colors shadow-sm"
+              class="px-4 py-1.5 bg-theme-accent hover:opacity-90 text-theme-on-accent font-bold rounded-lg text-xs cursor-pointer transition-opacity shadow-sm"
             >
               Close
             </button>
