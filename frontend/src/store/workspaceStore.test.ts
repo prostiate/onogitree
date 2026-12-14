@@ -110,7 +110,13 @@ describe("workspaceStore", () => {
         kind: "history",
         title: "History",
       } as const;
-      const file = { id: "file", kind: "file", title: "README" } as const;
+      const file = {
+        id: "file",
+        kind: "file",
+        title: "README",
+        repoPath: "/repo1",
+        relPath: "README",
+      } as const;
       store.openTab(history);
       store.openTab(file);
       store.openTab({ ...history, title: "Duplicate" });

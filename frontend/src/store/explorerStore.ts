@@ -1,0 +1,187 @@
+import { batch, createSignal } from "solid-js";
+import { createStore, produce } from "solid-js/store";
+import { explorerBridge } from "../services/explorerBridge";
+import type {
+  FileContentResult,
+  FileEntry,
+  IndexedFile,
+} from "../types/explorer";
+import { workspaceStore } from "./workspaceStore";
+
+type LoadState<T> =
+  | { status: "loading" }
+  | { status: "ready"; data: T }
+  | { status: "error"; message: string };
+
+type ExplorerBridge = Pick<
+  typeof explorerBridge,
+  "listRepoDirectory" | "readRepoFile" | "indexWorkspaceFiles"
+>;
+type ExplorerWorkspace = Pick<typeof workspaceStore, "openTab" | "activeTabId">;
+
+function folderKey(repoPath: string, relDir: string) {
+  return `${encodeURIComponent(repoPath)}::${relDir}`;
+}
+
+export function explorerFileTabId(repoPath: string, relPath: string) {
+  return `file:${JSON.stringify([repoPath, relPath])}`;
+}
+
+function fuzzyMatch(text: string, query: string) {
+  let position = 0;
+  for (const char of query) {
+    const match = text.indexOf(char, position);
+    if (match < 0) return false;
+    position = match + char.length;
+  }
+  return true;
+}
+
+function matchRank(path: string, query: string) {
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  const extension = name.lastIndexOf(".");
+  if (name === query || (extension > 0 && name.slice(0, extension) === query))
+    return 0;
+  if (name.startsWith(query)) return 1;
+  if (name.includes(query)) return 2;
+  if (fuzzyMatch(name, query)) return 3;
+  if (path.includes(query)) return 4;
+  if (fuzzyMatch(path, query)) return 5;
+  return -1;
+}
+
+export function createExplorerStore(
+  bridge: ExplorerBridge,
+  workspace: ExplorerWorkspace,
+) {
+  const [showHidden, setShowHidden] = createSignal(false);
+  const [expanded, setExpanded] = createStore<Record<string, boolean>>({});
+  const [directories, setDirectories] = createStore<
+    Record<string, LoadState<FileEntry[]> | undefined>
+  >({});
+  const [files, setFiles] = createStore<
+    Record<string, LoadState<FileContentResult> | undefined>
+  >({});
+  const [fileIndex, setFileIndex] = createSignal<IndexedFile[]>([]);
+  const [indexLoading, setIndexLoading] = createSignal(false);
+  const [indexError, setIndexError] = createSignal<string>();
+  const [quickOpenVisible, setQuickOpenVisible] = createSignal(false);
+  let indexRequest = 0;
+
+  function directory(repoPath: string, relDir: string) {
+    const key = folderKey(repoPath, relDir);
+    const state = directories[`${showHidden()}:${key}`];
+    return {
+      expanded: expanded[key] ?? false,
+      entries: state?.status === "ready" ? state.data : undefined,
+      error: state?.status === "error" ? state.message : undefined,
+    };
+  }
+
+  async function loadDirectory(repoPath: string, relDir: string) {
+    const hidden = showHidden();
+    const key = `${hidden}:${folderKey(repoPath, relDir)}`;
+    const state = directories[key];
+    if (state?.status === "ready" || state?.status === "loading") return;
+
+    setDirectories(key, { status: "loading" });
+    try {
+      const data = await bridge.listRepoDirectory(repoPath, relDir, hidden);
+      setDirectories(key, { status: "ready", data });
+    } catch (error) {
+      setDirectories(key, { status: "error", message: String(error) });
+    }
+  }
+
+  async function toggleFolder(repoPath: string, relDir: string) {
+    const key = folderKey(repoPath, relDir);
+    const opening = !expanded[key];
+    setExpanded(key, opening);
+    if (opening) await loadDirectory(repoPath, relDir);
+  }
+
+  async function openFile(repoPath: string, relPath: string) {
+    const id = explorerFileTabId(repoPath, relPath);
+    const title = relPath.slice(relPath.lastIndexOf("/") + 1);
+    workspace.openTab({ id, kind: "file", title, repoPath, relPath });
+    if (files[id]?.status === "loading") return;
+    const request = { status: "loading" } as const;
+    setFiles(id, request);
+    const pending = files[id];
+    try {
+      const data = await bridge.readRepoFile(repoPath, relPath);
+      if (files[id] === pending) setFiles(id, { status: "ready", data });
+    } catch (error) {
+      if (files[id] === pending)
+        setFiles(id, { status: "error", message: String(error) });
+    }
+  }
+
+  async function refreshFileIndex(repoPaths: readonly string[]) {
+    const request = ++indexRequest;
+    batch(() => {
+      setFileIndex([]);
+      setIndexError(undefined);
+      setIndexLoading(repoPaths.length > 0);
+    });
+    if (!repoPaths.length) return;
+    try {
+      const result = await bridge.indexWorkspaceFiles([...repoPaths]);
+      if (request === indexRequest) setFileIndex(result);
+    } catch (error) {
+      if (request === indexRequest) setIndexError(String(error));
+    } finally {
+      if (request === indexRequest) setIndexLoading(false);
+    }
+  }
+
+  function searchFiles(query: string) {
+    const term = query.trim().toLowerCase();
+    if (!term) return fileIndex();
+    const matches = fileIndex().flatMap((file) => {
+      const rank = matchRank(file.relPath.toLowerCase(), term);
+      return rank < 0 ? [] : [{ file, rank }];
+    });
+    matches.sort(
+      (a, b) =>
+        a.rank - b.rank ||
+        a.file.relPath.length - b.file.relPath.length ||
+        a.file.relPath.localeCompare(b.file.relPath) ||
+        a.file.repoPath.localeCompare(b.file.repoPath),
+    );
+    return matches.map(({ file }) => file);
+  }
+
+  return {
+    showHidden,
+    setShowHidden,
+    directory,
+    loadDirectory,
+    toggleFolder,
+    openFile,
+    openFileResult() {
+      const state = files[workspace.activeTabId() ?? ""];
+      return state?.status === "ready" ? state.data : undefined;
+    },
+    fileState: (id: string) => files[id],
+    releaseFile(id: string) {
+      setFiles(
+        produce((state) => {
+          delete state[id];
+        }),
+      );
+    },
+    fileIndex,
+    indexLoading,
+    indexError,
+    refreshFileIndex,
+    searchFiles,
+    quickOpenVisible,
+    setQuickOpenVisible,
+  };
+}
+
+export const explorerStore = createExplorerStore(
+  explorerBridge,
+  workspaceStore,
+);

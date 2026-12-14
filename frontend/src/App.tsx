@@ -10,6 +10,7 @@ import {
   onCleanup,
   onMount,
 } from "solid-js";
+import { QuickOpenModal } from "./components/explorer/QuickOpenModal";
 import { ActivityRail } from "./components/layout/ActivityRail";
 import { LoadingScreen } from "./components/layout/LoadingScreen";
 import { StatusBar } from "./components/layout/StatusBar";
@@ -28,6 +29,7 @@ import { OpenRepoModal } from "./components/modals/OpenRepoModal";
 import { PullAllModal } from "./components/modals/PullAllModal";
 import { PushReviewModal } from "./components/modals/PushReviewModal";
 import { SettingsModal } from "./components/modals/SettingsModal";
+import { explorerStore } from "./store/explorerStore";
 import { prStore } from "./store/prStore";
 import { repoStore } from "./store/repoStore";
 import { historyStore } from "./store/historyStore";
@@ -40,6 +42,12 @@ import {
 import type { RepoStatus } from "./types/git";
 
 const PrDetailView = lazy(() => import("./components/pr/PrDetailView"));
+
+const CodeReaderView = lazy(() =>
+  import("./components/explorer/CodeReaderView").then((module) => ({
+    default: module.CodeReaderView,
+  })),
+);
 
 const DIFF_TAB_ID = "diff:active";
 const DEFAULT_SIDEBAR_WIDTH = 380;
@@ -88,6 +96,11 @@ export const App: Component = () => {
     return tab?.kind === "pr" ? tab : undefined;
   };
 
+  const activeFileTab = () => {
+    const tab = activeDynamicTab();
+    return tab?.kind === "file" ? tab : undefined;
+  };
+
   const toggleSidebar = () => setIsSidebarCollapsed((v) => !v);
 
   const handleSelectActivity = (activity: WorkspaceActivity) => {
@@ -109,6 +122,7 @@ export const App: Component = () => {
 
   const handleCloseTab = (id: string) => {
     workspaceStore.closeTab(id);
+    if (id.startsWith("file:")) explorerStore.releaseFile(id);
     if (id === DIFF_TAB_ID) {
       repoStore.clearFileDiff();
     }
@@ -128,21 +142,22 @@ export const App: Component = () => {
     }
   });
 
-  createEffect(() => {
-    const diff = repoStore.selectedFileDiff();
-    if (diff) {
-      const label = diff.filePath.split("/").pop() || diff.filePath;
-      workspaceStore.openTab({
-        id: DIFF_TAB_ID,
-        kind: "diff",
-        title: label,
-      });
-    } else if (
-      workspaceStore.openTabs().some((tab) => tab.id === DIFF_TAB_ID)
-    ) {
-      workspaceStore.closeTab(DIFF_TAB_ID);
-    }
-  });
+  createEffect(
+    on(repoStore.selectedFileDiff, (diff) => {
+      if (diff) {
+        const label = diff.filePath.split("/").pop() || diff.filePath;
+        workspaceStore.openTab({
+          id: DIFF_TAB_ID,
+          kind: "diff",
+          title: label,
+        });
+      } else if (
+        workspaceStore.openTabs().some((tab) => tab.id === DIFF_TAB_ID)
+      ) {
+        workspaceStore.closeTab(DIFF_TAB_ID);
+      }
+    }),
+  );
 
   onMount(() => {
     workspaceStore.openTab(HISTORY_TAB);
@@ -174,6 +189,14 @@ export const App: Component = () => {
       } else if (isCmdOrCtrl && e.key.toLowerCase() === "o") {
         e.preventDefault();
         setIsOpenRepoOpen(true);
+      } else if (
+        isCmdOrCtrl &&
+        !e.altKey &&
+        !e.shiftKey &&
+        e.key.toLowerCase() === "p"
+      ) {
+        e.preventDefault();
+        if (!isLoadingApp()) explorerStore.setQuickOpenVisible(true);
       }
     };
 
@@ -316,6 +339,9 @@ export const App: Component = () => {
                   <Match when={activePrTab()} keyed>
                     {(tab) => <PrDetailView tab={tab} />}
                   </Match>
+                  <Match when={activeFileTab()} keyed>
+                    {(tab) => <CodeReaderView tab={tab} />}
+                  </Match>
                 </Switch>
               }
             >
@@ -352,6 +378,7 @@ export const App: Component = () => {
         onClose={() => setIsDiagnosticsOpen(false)}
       />
       <ErrorDialog onOpenDiagnostics={() => setIsDiagnosticsOpen(true)} />
+      <QuickOpenModal />
       <PullAllModal />
       <PushReviewModal />
     </div>

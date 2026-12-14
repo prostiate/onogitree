@@ -1,0 +1,223 @@
+import { ArrowDown, ArrowUp, FileWarning, X } from "lucide-solid";
+import {
+  createMemo,
+  createSignal,
+  Match,
+  onCleanup,
+  onMount,
+  Show,
+  Switch,
+  type Component,
+} from "solid-js";
+import { explorerStore } from "../../store/explorerStore";
+import type { WorkspaceFileTab } from "../../store/workspaceStore";
+import { CodeReaderLines } from "./CodeReaderLines";
+import { CodeReaderToolbar } from "./CodeReaderToolbar";
+
+const button =
+  "inline-flex min-h-7 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded px-2 text-meta text-theme-muted hover:bg-theme-hover hover:text-theme-text disabled:cursor-default disabled:opacity-60";
+export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
+  const [finding, setFinding] = createSignal(false);
+  const [query, setQuery] = createSignal("");
+  const [matchIndex, setMatchIndex] = createSignal(0);
+  let findInput: HTMLInputElement | undefined;
+  let findButton: HTMLButtonElement | undefined;
+  const readError = () => {
+    const state = explorerStore.fileState(props.tab.id);
+    return state?.status === "error" ? state.message : undefined;
+  };
+  const file = () => explorerStore.openFileResult();
+  const readable = () => {
+    const result = file();
+    return result && !result.isBinary && !result.isTruncated;
+  };
+  const lines = createMemo(() => {
+    const result = file();
+    if (!result?.content) return [];
+    return result.content.split(/\r?\n/).slice(0, result.lineCount);
+  });
+  const matches = createMemo(() => {
+    const needle = query().toLowerCase();
+    if (!needle) return [];
+    const result: number[] = [];
+    lines().forEach((line, index) => {
+      if (line.toLowerCase().includes(needle)) result.push(index);
+    });
+    return result;
+  });
+
+  function openFind() {
+    setFinding(true);
+    findInput?.focus();
+    findInput?.select();
+  }
+
+  function closeFind() {
+    setFinding(false);
+    setQuery("");
+    setMatchIndex(0);
+    findButton?.focus();
+  }
+
+  function stepMatch(step: number) {
+    const count = matches().length;
+    if (count) setMatchIndex((current) => (current + step + count) % count);
+  }
+
+  onMount(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        !readable() ||
+        explorerStore.quickOpenVisible() ||
+        (event.target instanceof Element &&
+          event.target.closest('[role="dialog"]'))
+      )
+        return;
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        event.key.toLowerCase() === "f"
+      ) {
+        event.preventDefault();
+        openFind();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    onCleanup(() => window.removeEventListener("keydown", onKeyDown));
+  });
+
+  return (
+    <section aria-label="Code reader" class="flex min-h-0 flex-1 flex-col">
+      <CodeReaderToolbar
+        tab={props.tab}
+        finding={finding()}
+        canFind={Boolean(readable())}
+        findButtonRef={(element) => {
+          findButton = element;
+        }}
+        onFind={openFind}
+      />
+      <Show when={finding() && readable()}>
+        <div
+          role="search"
+          aria-label="Find in file"
+          class="flex shrink-0 flex-wrap items-center gap-2 border-b border-theme-border bg-theme-surface px-3 py-1.5"
+        >
+          <label class="flex min-w-0 items-center gap-2 text-meta">
+            Find
+            <input
+              ref={findInput}
+              type="text"
+              value={query()}
+              spellcheck={false}
+              class="min-h-7 w-40 min-w-0 rounded border border-theme-control-border bg-theme-canvas px-2 text-row"
+              onInput={(event) => {
+                setQuery(event.currentTarget.value);
+                setMatchIndex(0);
+              }}
+              onKeyDown={(event) => {
+                if (event.isComposing) return;
+                if (event.key === "Escape" || event.key === "Enter")
+                  event.preventDefault();
+                if (event.key === "Escape") closeFind();
+                if (event.key === "Enter") stepMatch(event.shiftKey ? -1 : 1);
+              }}
+            />
+          </label>
+          <span role="status" class="text-meta tabular-nums text-theme-muted">
+            {matches().length
+              ? `${matchIndex() + 1} of ${matches().length} matching lines`
+              : query()
+                ? "No matches"
+                : ""}
+          </span>
+          <button
+            type="button"
+            class={button}
+            aria-label="Previous match"
+            disabled={!matches().length}
+            onClick={() => stepMatch(-1)}
+          >
+            <ArrowUp class="size-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            class={button}
+            aria-label="Next match"
+            disabled={!matches().length}
+            onClick={() => stepMatch(1)}
+          >
+            <ArrowDown class="size-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            class={button}
+            aria-label="Close find"
+            onClick={closeFind}
+          >
+            <X class="size-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </Show>
+      <Switch
+        fallback={
+          <p role="status" class="px-4 py-3 text-row text-theme-muted">
+            Loading file…
+          </p>
+        }
+      >
+        <Match when={readError()}>
+          {(message) => (
+            <div class="m-4 self-start rounded border border-theme-border bg-theme-surface p-3 text-row">
+              <p role="alert" class="break-words text-theme-deleted">
+                Could not read file. {message()}
+              </p>
+              <button
+                type="button"
+                class={`${button} mt-1 !text-theme-accent`}
+                onClick={() =>
+                  void explorerStore.openFile(
+                    props.tab.repoPath,
+                    props.tab.relPath,
+                  )
+                }
+              >
+                Retry
+              </button>
+            </div>
+          )}
+        </Match>
+        <Match when={file()?.isBinary || file()?.isTruncated}>
+          <div
+            role="status"
+            class="m-4 flex items-start gap-3 self-start rounded border border-theme-border bg-theme-surface p-3"
+          >
+            <FileWarning
+              class="mt-0.5 size-4 shrink-0 text-theme-modified"
+              aria-hidden="true"
+            />
+            <div>
+              <p class="text-section">
+                {file()?.isTruncated
+                  ? "File exceeds the 1 MiB preview limit"
+                  : "Binary file"}
+              </p>
+              <p class="mt-0.5 text-meta text-theme-muted">
+                Open it in an external editor to view its contents.
+              </p>
+            </div>
+          </div>
+        </Match>
+        <Match when={readable()}>
+          <CodeReaderLines
+            lines={lines()}
+            path={props.tab.relPath}
+            matches={matches()}
+            activeLine={matches()[matchIndex()]}
+          />
+        </Match>
+      </Switch>
+    </section>
+  );
+};

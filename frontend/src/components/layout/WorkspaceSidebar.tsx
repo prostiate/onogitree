@@ -1,5 +1,5 @@
 import { Component, Match, Show, Switch, createSignal } from "solid-js";
-import { FolderTree } from "lucide-solid";
+import { CodeExplorerTree } from "../explorer/CodeExplorerTree";
 import { PrListPanel } from "../pr/PrListPanel";
 import { ChangesView } from "../repository/ChangesView";
 import { RepoTree } from "../repository/RepoTree";
@@ -21,18 +21,6 @@ interface WorkspaceSidebarProps {
   onFocusRepo: () => void;
   onBranchPickerOpen: (repo: RepoStatus) => void;
 }
-
-const SidebarEmptyState: Component<{
-  title: string;
-  description: string;
-  icon: () => ReturnType<typeof FolderTree>;
-}> = (props) => (
-  <div class="flex-1 flex flex-col items-center justify-center p-6 text-center gap-2">
-    {props.icon()}
-    <h2 class="text-section text-theme-text">{props.title}</h2>
-    <p class="text-meta text-theme-muted max-w-[240px]">{props.description}</p>
-  </div>
-);
 
 export const WorkspaceSidebar: Component<WorkspaceSidebarProps> = (props) => {
   const [isReposExpanded, setIsReposExpanded] = createSignal(true);
@@ -122,13 +110,7 @@ export const WorkspaceSidebar: Component<WorkspaceSidebarProps> = (props) => {
         </Match>
 
         <Match when={props.activeActivity === "explorer"}>
-          <SidebarEmptyState
-            title="Code Explorer"
-            description="Browse files across workspace repositories and open them in the wide canvas reader."
-            icon={() => (
-              <FolderTree class="w-8 h-8 text-theme-muted opacity-60" />
-            )}
-          />
+          <CodeExplorerTree />
         </Match>
       </Switch>
     </aside>

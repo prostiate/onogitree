@@ -21,10 +21,17 @@ export interface WorkspacePrTab extends WorkspaceTabBase {
   number: number;
 }
 
+export interface WorkspaceFileTab extends WorkspaceTabBase {
+  kind: "file";
+  repoPath: string;
+  relPath: string;
+}
+
 export type WorkspaceTab =
   | WorkspacePrTab
+  | WorkspaceFileTab
   | (WorkspaceTabBase & {
-      kind: "history" | "diff" | "file";
+      kind: "history" | "diff";
     });
 
 export function createWorkspaceStore(
@@ -130,6 +137,7 @@ export function createWorkspaceStore(
       const paths = previousCheckedRepoPaths();
       return paths.length ? paths : repoPaths();
     },
+    repoPaths,
     effectiveRepoPaths,
     toggleRepoChecked,
     focusSingleRepo,
