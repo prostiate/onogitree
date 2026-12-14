@@ -1,0 +1,129 @@
+import { createRoot, createSignal } from "solid-js";
+import { describe, expect, it } from "vitest";
+import { createWorkspaceStore } from "./workspaceStore";
+
+const repos = [
+  { path: "/repo1", isDirty: false },
+  { path: "/repo2", isDirty: true },
+  { path: "/repo3", isDirty: false },
+  { path: "/repo4", isDirty: true },
+];
+
+describe("workspaceStore", () => {
+  it("offers a return to the implicit all-repository view after focusing", () =>
+    createRoot((dispose) => {
+      const store = createWorkspaceStore(() => repos);
+      store.focusSingleRepo("/repo2");
+      expect(store.previousEffectiveRepoPaths?.()).toEqual([
+        "/repo1",
+        "/repo2",
+        "/repo3",
+        "/repo4",
+      ]);
+      store.restoreMultiSelect();
+      expect(store.effectiveRepoPaths()).toHaveLength(4);
+      expect(store.checkedRepoPaths()).toEqual([]);
+      dispose();
+    }));
+
+  it("keeps the effective path list stable across status-only refreshes", () =>
+    createRoot((dispose) => {
+      const [repositories, setRepositories] = createSignal(repos);
+      const store = createWorkspaceStore(repositories);
+      const paths = store.effectiveRepoPaths();
+      setRepositories(
+        repos.map((repo) => ({ ...repo, isDirty: !repo.isDirty })),
+      );
+      expect(store.effectiveRepoPaths()).toBe(paths);
+      dispose();
+    }));
+
+  it("uses the three checked repositories", () =>
+    createRoot((dispose) => {
+      const store = createWorkspaceStore(() => repos);
+      for (const path of ["/repo1", "/repo2", "/repo3"]) {
+        store.toggleRepoChecked(path);
+      }
+      expect(store.effectiveRepoPaths()).toEqual([
+        "/repo1",
+        "/repo2",
+        "/repo3",
+      ]);
+      dispose();
+    }));
+
+  it("restores the checked repositories after changing single focus", () =>
+    createRoot((dispose) => {
+      const store = createWorkspaceStore(() => repos);
+      for (const path of ["/repo1", "/repo2", "/repo3"]) {
+        store.toggleRepoChecked(path);
+      }
+      store.focusSingleRepo("/repo2");
+      store.focusSingleRepo("/repo4");
+      expect(store.effectiveRepoPaths()).toEqual(["/repo4"]);
+      expect(store.previousCheckedRepoPaths()).toEqual([
+        "/repo1",
+        "/repo2",
+        "/repo3",
+      ]);
+      store.restoreMultiSelect();
+      expect(store.effectiveRepoPaths()).toEqual([
+        "/repo1",
+        "/repo2",
+        "/repo3",
+      ]);
+      dispose();
+    }));
+
+  it("falls back to all live workspace repos when the selection is empty", () =>
+    createRoot((dispose) => {
+      const [repositories, setRepositories] = createSignal(repos);
+      const store = createWorkspaceStore(repositories);
+      expect(store.effectiveRepoPaths()).toEqual([
+        "/repo1",
+        "/repo2",
+        "/repo3",
+        "/repo4",
+      ]);
+      store.focusSingleRepo("/repo4");
+      store.selectAllRepos();
+      expect(store.checkedRepoPaths()).toEqual([
+        "/repo1",
+        "/repo2",
+        "/repo3",
+        "/repo4",
+      ]);
+      store.selectDirtyRepos();
+      expect(store.effectiveRepoPaths()).toEqual(["/repo2", "/repo4"]);
+      store.clearRepoSelection();
+      expect(store.checkedRepoPaths()).toEqual([]);
+      setRepositories(repos.slice(0, 2));
+      expect(store.effectiveRepoPaths()).toEqual(["/repo1", "/repo2"]);
+      dispose();
+    }));
+
+  it("activates an existing tab without replacing it and selects a neighbor on close", () =>
+    createRoot((dispose) => {
+      const store = createWorkspaceStore(() => repos);
+      const history = {
+        id: "history",
+        kind: "history",
+        title: "History",
+      } as const;
+      const file = {
+        id: "file",
+        kind: "file",
+        title: "README",
+        repoPath: "/repo1",
+        relPath: "README",
+      } as const;
+      store.openTab(history);
+      store.openTab(file);
+      store.openTab({ ...history, title: "Duplicate" });
+      expect(store.openTabs()).toEqual([history, file]);
+      expect(store.activeTabId()).toBe("history");
+      store.closeTab("history");
+      expect(store.activeTabId()).toBe("file");
+      dispose();
+    }));
+});

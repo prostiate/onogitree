@@ -2,24 +2,24 @@ package git
 
 // FileStatus represents the status of a changed file in working tree or index.
 type FileStatus struct {
-	Path     string `json:"path"`
-	OldPath  string `json:"oldPath,omitempty"`
-	Status   string `json:"status"` // "modified", "staged", "untracked", "deleted", "renamed", "conflicted"
-	Staged   bool   `json:"staged"`
+	Path      string `json:"path"`
+	OldPath   string `json:"oldPath,omitempty"`
+	Status    string `json:"status"` // "modified", "staged", "untracked", "deleted", "renamed", "conflicted"
+	Staged    bool   `json:"staged"`
 	Additions int    `json:"additions"`
 	Deletions int    `json:"deletions"`
 }
 
 // BranchInfo represents a Git branch (local or remote tracking).
 type BranchInfo struct {
-	Name       string `json:"name"`
-	IsCurrent  bool   `json:"isCurrent"`
-	IsRemote   bool   `json:"isRemote"`
-	RemoteName string `json:"remoteName,omitempty"`
-	Upstream   string `json:"upstream,omitempty"`
-	AheadCount int    `json:"aheadCount"`
-	BehindCount int   `json:"behindCount"`
-	LastCommit string `json:"lastCommit"`
+	Name        string `json:"name"`
+	IsCurrent   bool   `json:"isCurrent"`
+	IsRemote    bool   `json:"isRemote"`
+	RemoteName  string `json:"remoteName,omitempty"`
+	Upstream    string `json:"upstream,omitempty"`
+	AheadCount  int    `json:"aheadCount"`
+	BehindCount int    `json:"behindCount"`
+	LastCommit  string `json:"lastCommit"`
 }
 
 // RepoStatus represents the complete status snapshot of a repository.
@@ -65,6 +65,27 @@ type CommitSummary struct {
 	Parents      []string `json:"parents"`
 }
 
+// MultiRepoCommit is a commit summary with its repository and committer timestamp.
+type MultiRepoCommit struct {
+	CommitSummary
+	RepoPath      string `json:"repoPath"`
+	RepoName      string `json:"repoName"`
+	TimestampUnix int64  `json:"timestampUnix"`
+}
+
+// RepoHistoryError describes a failure to load history for one repository.
+type RepoHistoryError struct {
+	RepoPath string `json:"repoPath"`
+	RepoName string `json:"repoName"`
+	Error    string `json:"error"`
+}
+
+// MultiRepoHistoryResult holds merged commits and any individual repository failures.
+type MultiRepoHistoryResult struct {
+	Commits []MultiRepoCommit  `json:"commits"`
+	Errors  []RepoHistoryError `json:"errors"`
+}
+
 // CommitFileChange represents a file modified in a specific commit.
 type CommitFileChange struct {
 	Path      string `json:"path"`
@@ -88,4 +109,3 @@ type CommitDetail struct {
 	TotalAdditions int                `json:"totalAdditions"`
 	TotalDeletions int                `json:"totalDeletions"`
 }
-

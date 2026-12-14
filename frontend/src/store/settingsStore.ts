@@ -1,35 +1,56 @@
-import { createSignal, createRoot } from "solid-js";
+import { createRoot, createSignal, onCleanup } from "solid-js";
 
-export type ThemeMode = "system" | "dark" | "light" | "oled" | "custom";
-export type AccentColor =
-  "indigo" | "emerald" | "cyan" | "purple" | "amber" | "custom";
-export type FontFamily =
-  | "Inter"
-  | "JetBrains Mono"
-  | "Fira Code"
-  | "Ubuntu Mono"
-  | "Cascadia Code"
-  | "Hack"
-  | "system-ui"
-  | "custom";
+export type ThemeAppearance = "dark" | "light" | "system";
+export type SidebarSide = "right" | "left";
+export type UiFontFamily = "Inter Variable" | "Inter" | "system-ui";
+export type MonoFontFamily = "Liberation Mono" | "JetBrains Mono" | "Fira Code";
 
-export interface AppearanceProfile {
-  name: string;
-  themeMode: ThemeMode;
-  accentColor: AccentColor;
-  customAccentHex?: string;
-  customBgHex?: string;
-  customSurfaceHex?: string;
-  fontFamily: FontFamily;
-  customFontName?: string;
-  densityPx: number; // 10 to 16px
-}
+const DARK_ACCENT = "#8cc6ef";
+const LIGHT_ACCENT = "#195680";
 
-export interface AppSettings extends AppearanceProfile {
+export const THEME_PRESETS = {
+  ocean: {
+    label: "Ocean",
+    dark: { canvas: "#211f1d", accent: DARK_ACCENT },
+    light: { canvas: "#f6f1e8", accent: LIGHT_ACCENT },
+  },
+  carbon: {
+    label: "Carbon",
+    dark: { canvas: "#21201f", accent: DARK_ACCENT },
+    light: { canvas: "#f4f0ea", accent: LIGHT_ACCENT },
+  },
+  "warm-sand": {
+    label: "Warm Sand",
+    dark: { canvas: "#29231e", accent: DARK_ACCENT },
+    light: { canvas: "#f4edde", accent: LIGHT_ACCENT },
+  },
+  slate: {
+    label: "Slate",
+    dark: { canvas: "#232429", accent: DARK_ACCENT },
+    light: { canvas: "#f1efe9", accent: LIGHT_ACCENT },
+  },
+} as const;
+
+export type ThemePresetId = keyof typeof THEME_PRESETS;
+
+const UI_FONT_STACKS: Record<UiFontFamily, string> = {
+  "Inter Variable": "'Inter Variable', Inter, system-ui, sans-serif",
+  Inter: "Inter, system-ui, sans-serif",
+  "system-ui": "system-ui, sans-serif",
+};
+
+const MONO_FONT_STACKS: Record<MonoFontFamily, string> = {
+  "Liberation Mono":
+    "'Liberation Mono', 'JetBrains Mono', 'Fira Code', monospace",
+  "JetBrains Mono":
+    "'JetBrains Mono', 'Liberation Mono', 'Fira Code', monospace",
+  "Fira Code": "'Fira Code', 'Liberation Mono', 'JetBrains Mono', monospace",
+};
+
+interface WorkflowSettings {
   autoFetchInterval: string;
   workerConcurrency: number;
   skipDirtyByDefault: boolean;
-  activeAppearanceProfile: string;
   diffViewLayout: "inline" | "split";
   diffCollapseUnchanged: boolean;
   commitFilesViewMode: "tree" | "list";
@@ -37,20 +58,31 @@ export interface AppSettings extends AppearanceProfile {
   commitHistoryViewMode: "graph" | "list";
 }
 
+export interface AppSettings extends WorkflowSettings {
+  themeMode: ThemeAppearance;
+  themePreset: ThemePresetId;
+  sidebarSide: SidebarSide;
+  uiFont: UiFontFamily;
+  monoFont: MonoFontFamily;
+  uiFontSize: number;
+  monoFontSize: number;
+  contrastPercent: number;
+  wordWrap: boolean;
+}
+
 const DEFAULT_SETTINGS: AppSettings = {
-  name: "Default Dark",
-  themeMode: "system",
-  accentColor: "indigo",
-  customAccentHex: "#6366F1",
-  customBgHex: "#0F1117",
-  customSurfaceHex: "#161922",
-  fontFamily: "Inter",
-  customFontName: "",
-  densityPx: 12,
+  themeMode: "dark",
+  themePreset: "ocean",
+  sidebarSide: "right",
+  uiFont: "Inter Variable",
+  monoFont: "Liberation Mono",
+  uiFontSize: 13,
+  monoFontSize: 13,
+  contrastPercent: 100,
+  wordWrap: true,
   autoFetchInterval: "10m",
   workerConcurrency: 6,
   skipDirtyByDefault: true,
-  activeAppearanceProfile: "Default Dark",
   diffViewLayout: "inline",
   diffCollapseUnchanged: true,
   commitFilesViewMode: "tree",
@@ -58,226 +90,211 @@ const DEFAULT_SETTINGS: AppSettings = {
   commitHistoryViewMode: "graph",
 };
 
-const STORAGE_KEY = "onogitree_settings_v2";
-const PROFILES_KEY = "onogitree_appearance_profiles_v2";
+const STORAGE_KEY = "onogitree_settings_v3";
+const LEGACY_STORAGE_KEY = "onogitree_settings_v2";
+
+function readSettings(key: string): Record<string, unknown> | undefined {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return undefined;
+    const data: unknown = JSON.parse(raw);
+    if (data && typeof data === "object" && !Array.isArray(data)) {
+      return data as Record<string, unknown>;
+    }
+  } catch {
+    // Storage can be unavailable or contain invalid JSON.
+  }
+  return undefined;
+}
+
+function saveSettings(settings: AppSettings) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // Preferences still apply for the current session.
+  }
+}
+
+function readWorkflowSettings(data: Record<string, unknown>): WorkflowSettings {
+  return {
+    autoFetchInterval:
+      typeof data.autoFetchInterval === "string"
+        ? data.autoFetchInterval
+        : DEFAULT_SETTINGS.autoFetchInterval,
+    workerConcurrency: positiveNumber(
+      data.workerConcurrency,
+      DEFAULT_SETTINGS.workerConcurrency,
+    ),
+    skipDirtyByDefault: readBoolean(
+      data.skipDirtyByDefault,
+      DEFAULT_SETTINGS.skipDirtyByDefault,
+    ),
+    diffViewLayout: data.diffViewLayout === "split" ? "split" : "inline",
+    diffCollapseUnchanged: readBoolean(
+      data.diffCollapseUnchanged,
+      DEFAULT_SETTINGS.diffCollapseUnchanged,
+    ),
+    commitFilesViewMode: data.commitFilesViewMode === "list" ? "list" : "tree",
+    uncommittedChangesViewMode:
+      data.uncommittedChangesViewMode === "list" ? "list" : "tree",
+    commitHistoryViewMode:
+      data.commitHistoryViewMode === "list" ? "list" : "graph",
+  };
+}
+
+function readBoolean(value: unknown, fallback: boolean): boolean {
+  return typeof value === "boolean" ? value : fallback;
+}
+
+function positiveNumber(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0
+    ? value
+    : fallback;
+}
+
+function clampContrast(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.min(125, Math.max(100, value))
+    : DEFAULT_SETTINGS.contrastPercent;
+}
+
+function isKey<T extends string>(
+  value: unknown,
+  options: Record<T, unknown>,
+): value is T {
+  return typeof value === "string" && Object.hasOwn(options, value);
+}
+
+function loadSettings(): AppSettings {
+  const saved = readSettings(STORAGE_KEY);
+  if (saved) {
+    return {
+      ...readWorkflowSettings(saved),
+      themeMode:
+        saved.themeMode === "light" || saved.themeMode === "system"
+          ? saved.themeMode
+          : DEFAULT_SETTINGS.themeMode,
+      themePreset: isKey(saved.themePreset, THEME_PRESETS)
+        ? saved.themePreset
+        : DEFAULT_SETTINGS.themePreset,
+      sidebarSide: saved.sidebarSide === "left" ? "left" : "right",
+      uiFont: isKey(saved.uiFont, UI_FONT_STACKS)
+        ? saved.uiFont
+        : DEFAULT_SETTINGS.uiFont,
+      monoFont: isKey(saved.monoFont, MONO_FONT_STACKS)
+        ? saved.monoFont
+        : DEFAULT_SETTINGS.monoFont,
+      uiFontSize: positiveNumber(saved.uiFontSize, DEFAULT_SETTINGS.uiFontSize),
+      monoFontSize: positiveNumber(
+        saved.monoFontSize,
+        DEFAULT_SETTINGS.monoFontSize,
+      ),
+      contrastPercent: clampContrast(saved.contrastPercent),
+      wordWrap: readBoolean(saved.wordWrap, DEFAULT_SETTINGS.wordWrap),
+    };
+  }
+
+  const legacy = readSettings(LEGACY_STORAGE_KEY);
+  if (!legacy) return DEFAULT_SETTINGS;
+
+  const migrated = { ...DEFAULT_SETTINGS, ...readWorkflowSettings(legacy) };
+  saveSettings(migrated);
+  return migrated;
+}
 
 function createSettingsStore() {
-  const loadSavedSettings = (): AppSettings => {
-    try {
-      const data = localStorage.getItem(STORAGE_KEY);
-      if (data) return { ...DEFAULT_SETTINGS, ...JSON.parse(data) };
-    } catch {
-      // ignore
-    }
-    return DEFAULT_SETTINGS;
-  };
+  const [settings, setSettings] = createSignal<AppSettings>(loadSettings());
+  const systemTheme =
+    typeof window !== "undefined"
+      ? window.matchMedia?.("(prefers-color-scheme: dark)")
+      : undefined;
+  const [systemPrefersDark, setSystemPrefersDark] = createSignal<boolean>(
+    systemTheme?.matches !== false,
+  );
 
-  const loadSavedProfiles = (): Record<string, AppearanceProfile> => {
-    try {
-      const data = localStorage.getItem(PROFILES_KEY);
-      if (data) return JSON.parse(data);
-    } catch {
-      // ignore
-    }
-    return {
-      "Default Dark": {
-        name: "Default Dark",
-        themeMode: "system",
-        accentColor: "indigo",
-        customAccentHex: "#6366F1",
-        customBgHex: "#0F1117",
-        customSurfaceHex: "#161922",
-        fontFamily: "Inter",
-        densityPx: 12,
-      },
-      "JetBrains Carbon": {
-        name: "JetBrains Carbon",
-        themeMode: "dark",
-        accentColor: "emerald",
-        customAccentHex: "#10B981",
-        customBgHex: "#0B0D13",
-        customSurfaceHex: "#141824",
-        fontFamily: "JetBrains Mono",
-        densityPx: 11,
-      },
-      "OLED Midnight": {
-        name: "OLED Midnight",
-        themeMode: "oled",
-        accentColor: "cyan",
-        customAccentHex: "#06B6D4",
-        customBgHex: "#000000",
-        customSurfaceHex: "#0A0A0A",
-        fontFamily: "Fira Code",
-        densityPx: 12,
-      },
-      "Solarized Light": {
-        name: "Solarized Light",
-        themeMode: "light",
-        accentColor: "amber",
-        customAccentHex: "#F59E0B",
-        customBgHex: "#F8FAFC",
-        customSurfaceHex: "#FFFFFF",
-        fontFamily: "Inter",
-        densityPx: 13,
-      },
-    };
-  };
+  function resolveMode(mode: ThemeAppearance): "dark" | "light" {
+    if (mode !== "system") return mode;
+    return systemPrefersDark() ? "dark" : "light";
+  }
 
-  const initial = loadSavedSettings();
-  const [settings, setSettings] = createSignal<AppSettings>(initial);
-  const [profiles, setProfiles] =
-    createSignal<Record<string, AppearanceProfile>>(loadSavedProfiles());
-
-  const applyThemeToDOM = (s: AppSettings) => {
+  function applyAppearance(next: AppSettings) {
     if (typeof document === "undefined") return;
     const root = document.documentElement;
+    const mode = resolveMode(next.themeMode);
+    root.classList.toggle("theme-dark", mode === "dark");
+    root.classList.toggle("theme-light", mode === "light");
+    root.dataset.preset = next.themePreset;
 
-    // Reset theme classes
-    root.classList.remove(
-      "theme-dark",
-      "theme-light",
-      "theme-oled",
-      "theme-custom",
-    );
-
-    let effectiveTheme = s.themeMode;
-    if (effectiveTheme === "system") {
-      const prefersDark = window.matchMedia(
-        "(prefers-color-scheme: dark)",
-      ).matches;
-      effectiveTheme = prefersDark ? "dark" : "light";
-    }
-
-    root.classList.add(`theme-${effectiveTheme}`);
-
-    // Font attribute
-    const font =
-      s.fontFamily === "custom" && s.customFontName
-        ? s.customFontName
-        : s.fontFamily;
+    const uiFont = UI_FONT_STACKS[next.uiFont];
+    root.style.setProperty("--ui-font", uiFont);
+    root.style.setProperty("--mono-font", MONO_FONT_STACKS[next.monoFont]);
+    root.style.setProperty("--ui-font-size", `${next.uiFontSize}px`);
+    root.style.setProperty("--mono-font-size", `${next.monoFontSize}px`);
     root.style.setProperty(
-      "--app-font-family",
-      s.fontFamily === "system-ui"
-        ? "system-ui, sans-serif"
-        : `'${font}', monospace, sans-serif`,
+      "--contrast-scale",
+      String(next.contrastPercent / 100),
     );
-    root.setAttribute("data-font", font);
 
-    // Font density
-    root.style.fontSize = `${s.densityPx}px`;
+    // Keep the current stylesheet's typography working until it uses --ui-font.
+    root.style.setProperty("--app-font-family", uiFont);
+    root.style.fontSize = `${next.uiFontSize}px`;
+  }
 
-    // Custom Colors
-    if (s.themeMode === "custom") {
-      if (s.customBgHex) root.style.setProperty("--custom-bg", s.customBgHex);
-      if (s.customSurfaceHex)
-        root.style.setProperty("--custom-surface", s.customSurfaceHex);
-    } else {
-      root.style.removeProperty("--custom-bg");
-      root.style.removeProperty("--custom-surface");
-    }
+  applyAppearance(settings());
 
-    if (s.accentColor === "custom" && s.customAccentHex) {
-      root.style.setProperty("--custom-accent", s.customAccentHex);
-    } else {
-      root.style.removeProperty("--custom-accent");
-    }
-  };
+  function onSystemThemeChange(e?: MediaQueryListEvent) {
+    setSystemPrefersDark(e ? e.matches : systemTheme?.matches !== false);
+    const current = settings();
+    if (current.themeMode === "system") applyAppearance(current);
+  }
 
-  // Initial apply
-  applyThemeToDOM(initial);
+  systemTheme?.addEventListener?.("change", onSystemThemeChange);
+  onCleanup(() =>
+    systemTheme?.removeEventListener?.("change", onSystemThemeChange),
+  );
 
-  const updateSetting = <K extends keyof AppSettings>(
+  function commit(next: AppSettings) {
+    saveSettings(next);
+    applyAppearance(next);
+    setSettings(next);
+  }
+
+  function updateSetting<K extends keyof AppSettings>(
     key: K,
     value: AppSettings[K],
-  ) => {
-    setSettings((prev) => {
-      const next = { ...prev, [key]: value };
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // ignore
-      }
-      applyThemeToDOM(next);
-      return next;
-    });
-  };
-
-  const saveAppearanceProfile = (name: string) => {
-    if (!name.trim()) return;
-    const s = settings();
-    const newProfile: AppearanceProfile = {
-      name: name.trim(),
-      themeMode: s.themeMode,
-      accentColor: s.accentColor,
-      customAccentHex: s.customAccentHex,
-      customBgHex: s.customBgHex,
-      customSurfaceHex: s.customSurfaceHex,
-      fontFamily: s.fontFamily,
-      customFontName: s.customFontName,
-      densityPx: s.densityPx,
-    };
-
-    setProfiles((prev) => {
-      const next = { ...prev, [name.trim()]: newProfile };
-      try {
-        localStorage.setItem(PROFILES_KEY, JSON.stringify(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-    updateSetting("activeAppearanceProfile", name.trim());
-  };
-
-  const loadAppearanceProfile = (name: string) => {
-    const p = profiles()[name];
-    if (p) {
-      setSettings((prev) => {
-        const next: AppSettings = {
-          ...prev,
-          themeMode: p.themeMode,
-          accentColor: p.accentColor,
-          customAccentHex: p.customAccentHex || prev.customAccentHex,
-          customBgHex: p.customBgHex || prev.customBgHex,
-          customSurfaceHex: p.customSurfaceHex || prev.customSurfaceHex,
-          fontFamily: p.fontFamily,
-          customFontName: p.customFontName || prev.customFontName,
-          densityPx: p.densityPx || prev.densityPx,
-          activeAppearanceProfile: name,
-        };
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-        } catch {
-          // ignore
-        }
-        applyThemeToDOM(next);
-        return next;
-      });
-    }
-  };
-
-  const deleteAppearanceProfile = (name: string) => {
-    if (name === "Default Dark") return;
-    setProfiles((prev) => {
-      const next = { ...prev };
-      delete next[name];
-      try {
-        localStorage.setItem(PROFILES_KEY, JSON.stringify(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-  };
+  ) {
+    const next = { ...settings(), [key]: value };
+    next.contrastPercent = clampContrast(next.contrastPercent);
+    next.uiFontSize = positiveNumber(next.uiFontSize, settings().uiFontSize);
+    next.monoFontSize = positiveNumber(
+      next.monoFontSize,
+      settings().monoFontSize,
+    );
+    commit(next);
+  }
 
   return {
     settings,
-    profiles,
+    resolvedThemeMode: () => resolveMode(settings().themeMode),
     updateSetting,
-    saveAppearanceProfile,
-    loadAppearanceProfile,
-    deleteAppearanceProfile,
-    applyThemeToDOM,
+    toggleThemeMode() {
+      updateSetting(
+        "themeMode",
+        resolveMode(settings().themeMode) === "dark" ? "light" : "dark",
+      );
+    },
+    applyPreset(presetId: ThemePresetId) {
+      updateSetting("themePreset", presetId);
+    },
+    toggleSidebarSide() {
+      updateSetting(
+        "sidebarSide",
+        settings().sidebarSide === "right" ? "left" : "right",
+      );
+    },
+    resetSettings() {
+      commit(DEFAULT_SETTINGS);
+    },
   };
 }
 

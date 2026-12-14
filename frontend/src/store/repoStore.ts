@@ -6,11 +6,17 @@ import {
   CommitDetail,
 } from "../types/git";
 import { WailsBridge } from "../services/wailsBridge";
+import { historyStore } from "./historyStore";
+import { createRepoDiffCache } from "./repoDiffCache";
 
 export interface DiffSelection {
   filePath: string;
   staged: boolean;
   commitHash?: string; // If diffing a file from a commit
+}
+
+interface RepositoryDiffSelection extends DiffSelection {
+  repoPath: string;
 }
 
 export interface AppErrorDetail {
@@ -33,7 +39,7 @@ function createRepoStore() {
   const [activeWorkspace, setActiveWorkspace] =
     createSignal<WorkspaceRecord | null>(null);
   const [selectedFileDiff, setSelectedFileDiff] =
-    createSignal<DiffSelection | null>(null);
+    createSignal<RepositoryDiffSelection | null>(null);
   const [recentCommits, setRecentCommits] = createSignal<CommitSummary[]>([]);
   const [commitLimit, setCommitLimit] = createSignal<number>(25);
   const [expandedCommitHash, setExpandedCommitHash] = createSignal<
@@ -53,10 +59,9 @@ function createRepoStore() {
     Set<string>
   >(new Set<string>());
 
-  // Fast In-Memory Diff & Commit Cache to prevent flash/flicker
-  const workingTreeDiffCache = new Map<string, string>();
-  const commitDiffCache = new Map<string, string>();
+  const diffCache = createRepoDiffCache();
   const commitCache = new Map<string, CommitDetail>();
+  let recentCommitsRequest = 0;
 
   const selectedRepo = createMemo(() => {
     const id = selectedRepoId();
@@ -120,6 +125,7 @@ function createRepoStore() {
     selectRepo(id: string) {
       batch(() => {
         setSelectedRepoId(id);
+        setRecentCommits([]);
         setSelectedFileDiff(null);
         setExpandedCommitHash(null);
         setExpandedCommitHashes(new Set<string>());
@@ -133,8 +139,14 @@ function createRepoStore() {
       }
     },
 
-    selectFileForDiff(filePath: string, staged: boolean, commitHash?: string) {
-      setSelectedFileDiff({ filePath, staged, commitHash });
+    selectFileForDiff(
+      filePath: string,
+      staged: boolean,
+      commitHash?: string,
+      repoPath = selectedRepo()?.path,
+    ) {
+      if (repoPath)
+        setSelectedFileDiff({ repoPath, filePath, staged, commitHash });
     },
 
     clearFileDiff() {
@@ -253,48 +265,20 @@ function createRepoStore() {
       });
     },
 
-    async getDiff(
-      repoPath: string,
-      filePath: string,
-      staged: boolean,
-      commitHash?: string,
-    ): Promise<string> {
-      if (commitHash) {
-        const cacheKey = `${repoPath}::${commitHash}::${filePath}`;
-        if (commitDiffCache.has(cacheKey)) {
-          return commitDiffCache.get(cacheKey)!;
-        }
-        const diff = await WailsBridge.getCommitFileDiff(
-          repoPath,
-          commitHash,
-          filePath,
-        );
-        commitDiffCache.set(cacheKey, diff);
-        return diff;
-      }
-
-      const cacheKey = `${repoPath}::${staged ? "staged" : "unstaged"}::${filePath}`;
-      if (workingTreeDiffCache.has(cacheKey)) {
-        return workingTreeDiffCache.get(cacheKey)!;
-      }
-
-      const diff = await WailsBridge.getFileDiff(repoPath, filePath, staged);
-      workingTreeDiffCache.set(cacheKey, diff);
-      return diff;
-    },
-
-    invalidateDiffCache(all = false) {
-      workingTreeDiffCache.clear();
-      if (all) {
-        commitDiffCache.clear();
-      }
-    },
+    ...diffCache,
 
     async loadRecentCommits(repoPath: string, limit?: number) {
+      if (selectedRepo()?.path !== repoPath) return;
+      const request = ++recentCommitsRequest;
       const l = limit ?? commitLimit();
       try {
         const commits = await WailsBridge.getRecentCommits(repoPath, l);
-        setRecentCommits(commits);
+        if (
+          request === recentCommitsRequest &&
+          selectedRepo()?.path === repoPath
+        ) {
+          setRecentCommits(commits);
+        }
       } catch (err) {
         console.error("Failed to load recent commits:", err);
       }
@@ -459,6 +443,7 @@ function createRepoStore() {
       try {
         this.invalidateDiffCache();
         await WailsBridge.checkoutBranch(repoPath, branchName);
+        void historyStore.refreshHistoryForRepo(repoPath);
         await this.refreshRepo(repoPath);
       } catch (err) {
         console.error("Failed to checkout branch:", err);
@@ -492,10 +477,8 @@ function createRepoStore() {
       try {
         this.invalidateDiffCache();
         await WailsBridge.discardFiles(repoPath, files);
-        if (
-          selectedFileDiff() &&
-          files.includes(selectedFileDiff()!.filePath)
-        ) {
+        const diff = selectedFileDiff();
+        if (diff?.repoPath === repoPath && files.includes(diff.filePath)) {
           setSelectedFileDiff(null);
         }
         await this.refreshRepo(repoPath);
@@ -544,6 +527,7 @@ function createRepoStore() {
       try {
         this.invalidateDiffCache();
         await WailsBridge.commit(repoPath, message, amend);
+        void historyStore.refreshHistoryForRepo(repoPath);
         await this.refreshRepo(repoPath);
       } catch (err: any) {
         console.error("Failed to commit:", err);
@@ -551,7 +535,9 @@ function createRepoStore() {
         this.reportError({
           title: "Git Commit Failed",
           repoPath,
-          command: amend ? "git commit --amend" : `git commit -m "${message.slice(0, 30)}..."`,
+          command: amend
+            ? "git commit --amend"
+            : `git commit -m "${message.slice(0, 30)}..."`,
           message: errMsg,
         });
         throw err;

@@ -1,27 +1,34 @@
-import { Component, createMemo } from "solid-js";
+import { Component, createMemo, type JSX } from "solid-js";
 import { highlightCode } from "../../../utils/syntaxHighlight";
 
-export interface ParsedLine {
-  id: number;
-  line: string;
-  type: "header" | "hunk" | "addition" | "deletion" | "context";
-  oldLineNo?: number;
-  newLineNo?: number;
-}
+import type { ParsedLine } from "../../../utils/unifiedDiff";
 
 interface DiffInlineRowProps {
   item: ParsedLine;
   hunkNum: number;
   totalHunks: number;
   filePath: string;
+  wordWrap?: boolean;
+  leftGutter?: JSX.Element;
+  rightGutter?: JSX.Element;
 }
 
 export const DiffInlineRow: Component<DiffInlineRowProps> = (props) => {
   const item = () => props.item;
+  const codeClass = () =>
+    `min-w-0 flex-1 font-mono text-theme-text ${
+      props.wordWrap === false
+        ? "overflow-x-auto whitespace-pre"
+        : "whitespace-pre-wrap [overflow-wrap:anywhere]"
+    }`;
 
   const highlightedContent = createMemo(() => {
     const rawLine = item().line;
-    if (item().type === "addition" || item().type === "deletion") {
+    if (
+      item().type === "addition" ||
+      item().type === "deletion" ||
+      item().type === "context"
+    ) {
       return highlightCode(rawLine.slice(1), props.filePath);
     }
     return highlightCode(rawLine, props.filePath);
@@ -31,10 +38,10 @@ export const DiffInlineRow: Component<DiffInlineRowProps> = (props) => {
     return (
       <div
         data-hunk={item().id}
-        class="px-4 py-1.5 bg-[#161B2B] text-indigo-300 font-bold border-y border-indigo-500/20 text-[11px] select-none flex items-center justify-between font-mono"
+        class="px-4 py-1.5 bg-theme-accent-soft text-theme-text font-bold border-y border-theme-border text-[11px] select-none flex items-center justify-between font-mono"
       >
         <span>{item().line}</span>
-        <span class="text-[10px] text-gray-500 font-normal">
+        <span class="text-[10px] text-theme-muted font-normal">
           Hunk {props.hunkNum + 1} of {props.totalHunks}
         </span>
       </div>
@@ -43,57 +50,58 @@ export const DiffInlineRow: Component<DiffInlineRowProps> = (props) => {
 
   if (item().type === "addition") {
     return (
-      <div class="px-3 py-0.5 bg-[#1b3d2f]/35 text-gray-100 border-l-2 border-l-emerald-500 flex items-start hover:bg-[#1b3d2f]/55 transition-colors font-mono text-[12px] leading-5">
-        <span class="w-9 text-right text-gray-600 select-none mr-2 text-[10.5px]"></span>
-        <span class="w-9 text-right text-emerald-400 select-none mr-3 text-[10.5px] font-bold">
+      <div class="px-3 py-0.5 bg-theme-added-bg text-theme-text border-l border-l-theme-added flex items-start hover:bg-theme-added-bg transition-colors font-mono text-[12px] leading-5">
+        {props.leftGutter}
+        <span class="w-9 shrink-0 text-right text-theme-muted select-none mr-2 text-[10.5px]"></span>
+        {props.rightGutter}
+        <span class="w-9 shrink-0 text-right text-theme-added select-none mr-3 text-[10.5px] font-bold">
           {item().newLineNo}
         </span>
-        <span class="text-emerald-400 select-none mr-2 font-bold flex-shrink-0">+</span>
-        <pre
-          class="flex-1 whitespace-pre-wrap font-mono break-all text-gray-100"
-          innerHTML={highlightedContent()}
-        />
+        <span class="w-3 shrink-0 select-none mr-2 text-theme-added font-bold">
+          +
+        </span>
+        <pre class={codeClass()} innerHTML={highlightedContent()} />
       </div>
     );
   }
 
   if (item().type === "deletion") {
     return (
-      <div class="px-3 py-0.5 bg-[#481e28]/40 text-gray-100 border-l-2 border-l-rose-500 flex items-start hover:bg-[#481e28]/60 transition-colors font-mono text-[12px] leading-5">
-        <span class="w-9 text-right text-rose-400 select-none mr-2 text-[10.5px] font-bold">
+      <div class="px-3 py-0.5 bg-theme-deleted-bg text-theme-text border-l border-l-theme-deleted flex items-start hover:bg-theme-deleted-bg transition-colors font-mono text-[12px] leading-5">
+        {props.leftGutter}
+        <span class="w-9 shrink-0 text-right text-theme-deleted select-none mr-2 text-[10.5px] font-bold">
           {item().oldLineNo}
         </span>
-        <span class="w-9 text-right text-gray-600 select-none mr-3 text-[10.5px]"></span>
-        <span class="text-rose-400 select-none mr-2 font-bold flex-shrink-0">-</span>
-        <pre
-          class="flex-1 whitespace-pre-wrap font-mono break-all text-gray-300 opacity-90"
-          innerHTML={highlightedContent()}
-        />
+        {props.rightGutter}
+        <span class="w-9 shrink-0 text-right text-theme-muted select-none mr-3 text-[10.5px]"></span>
+        <span class="w-3 shrink-0 select-none mr-2 text-theme-deleted font-bold">
+          -
+        </span>
+        <pre class={codeClass()} innerHTML={highlightedContent()} />
       </div>
     );
   }
 
   if (item().type === "header") {
     return (
-      <div class="px-4 py-0.5 text-gray-500 bg-[#0E121B] text-[11px] font-mono">
+      <div class="px-4 py-0.5 text-theme-muted bg-theme-surface break-all text-[11px] font-mono">
         {item().line}
       </div>
     );
   }
 
   return (
-    <div class="px-3 py-0.5 text-gray-300 hover:bg-[#131722] flex items-start font-mono text-[12px] leading-5">
-      <span class="w-9 text-right text-gray-600 select-none mr-2 text-[10.5px]">
+    <div class="border-l border-transparent px-3 py-0.5 text-theme-text hover:bg-theme-hover flex items-start font-mono text-[12px] leading-5">
+      {props.leftGutter}
+      <span class="w-9 shrink-0 text-right text-theme-muted select-none mr-2 text-[10.5px]">
         {item().oldLineNo}
       </span>
-      <span class="w-9 text-right text-gray-600 select-none mr-3 text-[10.5px]">
+      {props.rightGutter}
+      <span class="w-9 shrink-0 text-right text-theme-muted select-none mr-3 text-[10.5px]">
         {item().newLineNo}
       </span>
-      <span class="select-none mr-2 opacity-20 flex-shrink-0"> </span>
-      <pre
-        class="flex-1 whitespace-pre-wrap font-mono break-all text-gray-200"
-        innerHTML={highlightedContent()}
-      />
+      <span class="w-3 shrink-0 mr-2" aria-hidden="true" />
+      <pre class={codeClass()} innerHTML={highlightedContent()} />
     </div>
   );
 };

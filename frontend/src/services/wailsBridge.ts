@@ -11,13 +11,21 @@ import {
   CommitDetail,
   GitCommandLog,
   LogFileInfo,
+  MultiRepoHistoryResult,
 } from "../types/git";
 
 export const WailsBridge = {
+  getMultiRepoHistory(
+    repoPaths: string[],
+    limitPerRepo: number,
+    allBranches: boolean,
+  ): Promise<MultiRepoHistoryResult> {
+    return App.GetMultiRepoHistory(repoPaths, limitPerRepo, allBranches);
+  },
+
   isAvailable(): boolean {
-    return (
-      typeof window !== "undefined" && typeof (window as any).go !== "undefined"
-    );
+    if (typeof window === "undefined") return false;
+    return "go" in window && window.go !== undefined;
   },
 
   async getActiveWorkspace(): Promise<WorkspaceRecord> {
@@ -323,14 +331,14 @@ export const WailsBridge = {
       return await App.GetCommitFileDiff(repoPath, commitHash, filePath);
     } catch (err) {
       console.error("GetCommitFileDiff error:", err);
-      return "";
+      throw err;
     }
   },
 
   async getGitCommandLogs(limit = 100): Promise<GitCommandLog[]> {
     try {
-      if (typeof (App as any).GetGitCommandLogs === "function") {
-        const logs = await (App as any).GetGitCommandLogs(limit);
+      if (typeof App.GetGitCommandLogs === "function") {
+        const logs = await App.GetGitCommandLogs(limit);
         return (logs || []) as GitCommandLog[];
       }
     } catch (err) {
@@ -341,8 +349,8 @@ export const WailsBridge = {
 
   async clearGitCommandLogs(): Promise<void> {
     try {
-      if (typeof (App as any).ClearGitCommandLogs === "function") {
-        await (App as any).ClearGitCommandLogs();
+      if (typeof App.ClearGitCommandLogs === "function") {
+        await App.ClearGitCommandLogs();
       }
     } catch (err) {
       console.error("ClearGitCommandLogs error:", err);
@@ -351,8 +359,8 @@ export const WailsBridge = {
 
   async getLogInfo(): Promise<LogFileInfo | null> {
     try {
-      if (typeof (App as any).GetLogInfo === "function") {
-        return (await (App as any).GetLogInfo()) as LogFileInfo;
+      if (typeof App.GetLogInfo === "function") {
+        return (await App.GetLogInfo()) as LogFileInfo;
       }
     } catch (err) {
       console.error("GetLogInfo error:", err);
@@ -362,8 +370,8 @@ export const WailsBridge = {
 
   async clearLogFile(): Promise<void> {
     try {
-      if (typeof (App as any).ClearLogFile === "function") {
-        await (App as any).ClearLogFile();
+      if (typeof App.ClearLogFile === "function") {
+        await App.ClearLogFile();
       }
     } catch (err) {
       console.error("ClearLogFile error:", err);
@@ -374,14 +382,12 @@ export const WailsBridge = {
     try {
       if (
         typeof window !== "undefined" &&
-        (window as any).runtime &&
-        typeof (Runtime as any).EventsOn === "function"
+        "runtime" in window &&
+        window.runtime
       ) {
-        Runtime.EventsOn("batch:progress", (data: any) => {
-          callback(data as BatchProgressEvent);
-        });
+        Runtime.EventsOn("batch:progress", callback);
         return () => {
-          if (typeof (Runtime as any).EventsOff === "function") {
+          if (typeof Runtime.EventsOff === "function") {
             Runtime.EventsOff("batch:progress");
           }
         };

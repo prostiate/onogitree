@@ -1,11 +1,85 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en" class="theme-dark" data-preset="ocean">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>OnoGitTree</title>
+    <script>
+      // Apply the appearance portion of settingsStore's v3 preferences before first paint.
+      (() => {
+        let settings;
+        try {
+          settings = JSON.parse(localStorage.getItem("onogitree_settings_v3"));
+        } catch {
+          return;
+        }
+        if (
+          !settings ||
+          typeof settings !== "object" ||
+          Array.isArray(settings)
+        )
+          return;
+
+        const root = document.documentElement;
+        const light =
+          settings.themeMode === "light" ||
+          (settings.themeMode === "system" &&
+            window.matchMedia?.("(prefers-color-scheme: dark)")?.matches ===
+              false);
+        root.classList.toggle("theme-light", light);
+        root.classList.toggle("theme-dark", !light);
+
+        if (
+          ["ocean", "carbon", "warm-sand", "slate"].includes(
+            settings.themePreset,
+          )
+        ) {
+          root.dataset.preset = settings.themePreset;
+        }
+
+        const uiFonts = {
+          "Inter Variable": "'Inter Variable', Inter, system-ui, sans-serif",
+          Inter: "Inter, system-ui, sans-serif",
+          "system-ui": "system-ui, sans-serif",
+        };
+        const monoFonts = {
+          "Liberation Mono":
+            "'Liberation Mono', 'JetBrains Mono', 'Fira Code', monospace",
+          "JetBrains Mono":
+            "'JetBrains Mono', 'Liberation Mono', 'Fira Code', monospace",
+          "Fira Code":
+            "'Fira Code', 'Liberation Mono', 'JetBrains Mono', monospace",
+        };
+
+        if (Object.hasOwn(uiFonts, settings.uiFont)) {
+          root.style.setProperty("--ui-font", uiFonts[settings.uiFont]);
+        }
+        if (Object.hasOwn(monoFonts, settings.monoFont)) {
+          root.style.setProperty("--mono-font", monoFonts[settings.monoFont]);
+        }
+        if (Number.isFinite(settings.uiFontSize) && settings.uiFontSize > 0) {
+          root.style.setProperty("--ui-font-size", `${settings.uiFontSize}px`);
+        }
+        if (
+          Number.isFinite(settings.monoFontSize) &&
+          settings.monoFontSize > 0
+        ) {
+          root.style.setProperty(
+            "--mono-font-size",
+            `${settings.monoFontSize}px`,
+          );
+        }
+        if (Number.isFinite(settings.contrastPercent)) {
+          const percent = Math.min(
+            125,
+            Math.max(100, settings.contrastPercent),
+          );
+          root.style.setProperty("--contrast-scale", String(percent / 100));
+        }
+      })();
+    </script>
   </head>
-  <body class="bg-[#0F1117] text-gray-100">
+  <body>
     <div id="root"></div>
     <script type="module" src="/src/index.tsx"></script>
   </body>

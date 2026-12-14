@@ -1,4 +1,4 @@
-import { Component, Show } from "solid-js";
+import { Component, Show, onMount, onCleanup } from "solid-js";
 import {
   FolderPlus,
   Search,
@@ -9,9 +9,14 @@ import {
   Settings,
   Loader2,
   PanelLeft,
+  PanelRight,
+  ArrowLeftRight,
+  Sun,
+  Moon,
 } from "lucide-solid";
 import { repoStore } from "../../store/repoStore";
 import { batchStore } from "../../store/batchStore";
+import { settingsStore } from "../../store/settingsStore";
 
 interface TopToolbarProps {
   onOpenRepoClick: () => void;
@@ -21,16 +26,41 @@ interface TopToolbarProps {
 }
 
 export const TopToolbar: Component<TopToolbarProps> = (props) => {
+  const isDarkMode = () => settingsStore.resolvedThemeMode() === "dark";
+  const sidebarSide = () => settingsStore.settings().sidebarSide;
+
+  const handleKeyDown = (e: KeyboardEvent) => {
+    if (e.repeat) return;
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "l") {
+      e.preventDefault();
+      settingsStore.toggleThemeMode();
+    }
+  };
+
+  onMount(() => {
+    window.addEventListener("keydown", handleKeyDown);
+  });
+
+  onCleanup(() => {
+    window.removeEventListener("keydown", handleKeyDown);
+  });
+
   return (
     <header class="h-10 bg-carbon-surface border-b border-carbon-border px-3 flex items-center justify-between select-none text-xs">
       {/* Left controls: Sidebar Toggle, Open Repo & Search */}
       <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
         <Show when={props.onToggleSidebar}>
           <button
+            type="button"
             onClick={props.onToggleSidebar}
+            aria-label={
+              props.isSidebarCollapsed
+                ? "Expand Sidebar (Ctrl+B)"
+                : "Collapse Sidebar (Ctrl+B)"
+            }
             class={`p-1.5 rounded-lg border transition-colors cursor-pointer flex-shrink-0 ${
               props.isSidebarCollapsed
-                ? "bg-indigo-500/20 text-indigo-300 border-indigo-500/40 hover:bg-indigo-500/30"
+                ? "bg-theme-accent-soft text-theme-accent border-theme-accent/40 hover:bg-theme-accent-soft/80"
                 : "bg-carbon-elevated hover:bg-carbon-hover border-carbon-border text-gray-300 hover:text-white"
             }`}
             title={
@@ -39,9 +69,32 @@ export const TopToolbar: Component<TopToolbarProps> = (props) => {
                 : "Collapse Sidebar (Ctrl+B)"
             }
           >
-            <PanelLeft class="w-3.5 h-3.5" />
+            <Show
+              when={sidebarSide() === "right"}
+              fallback={<PanelLeft class="w-3.5 h-3.5" />}
+            >
+              <PanelRight class="w-3.5 h-3.5" />
+            </Show>
           </button>
         </Show>
+
+        <button
+          type="button"
+          onClick={() => settingsStore.toggleSidebarSide()}
+          aria-label={
+            sidebarSide() === "right"
+              ? "Move sidebar to left"
+              : "Move sidebar to right"
+          }
+          title={
+            sidebarSide() === "right"
+              ? "Dock sidebar on left"
+              : "Dock sidebar on right"
+          }
+          class="p-1.5 rounded-lg border bg-carbon-elevated hover:bg-carbon-hover border-carbon-border text-gray-300 hover:text-white transition-colors cursor-pointer flex-shrink-0"
+        >
+          <ArrowLeftRight class="w-3.5 h-3.5" />
+        </button>
 
         <button
           onClick={props.onOpenRepoClick}
@@ -126,6 +179,27 @@ export const TopToolbar: Component<TopToolbarProps> = (props) => {
           <Zap
             class={`w-3.5 h-3.5 text-git-amber ${repoStore.isLoading() ? "animate-spin" : ""}`}
           />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => settingsStore.toggleThemeMode()}
+          class="p-1.5 hover:bg-carbon-hover border border-carbon-border rounded-lg text-gray-300 hover:text-white transition-colors cursor-pointer shadow-xs"
+          aria-label={
+            isDarkMode() ? "Switch to Warm Light" : "Switch to Warm Dark"
+          }
+          title={
+            isDarkMode()
+              ? "Switch to Warm Light (Ctrl+Shift+L)"
+              : "Switch to Warm Dark (Ctrl+Shift+L)"
+          }
+        >
+          <Show
+            when={isDarkMode()}
+            fallback={<Moon class="w-3.5 h-3.5 text-theme-accent" />}
+          >
+            <Sun class="w-3.5 h-3.5 text-git-amber" />
+          </Show>
         </button>
 
         <button

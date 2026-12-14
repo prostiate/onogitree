@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -71,4 +72,28 @@ func TestBranchService_Lifecycle(t *testing.T) {
 	if err := svc.Checkout(ctx, repoDir, "main"); err != nil {
 		t.Fatalf("failed to checkout main: %v", err)
 	}
+}
+
+func TestGetFileDiffDistinguishesCleanAndUntrackedFiles(t *testing.T) {
+	repoDir := createTestGitRepo(t)
+	defer os.RemoveAll(repoDir)
+	svc := NewBranchService(NewCommandRunner("git"), NewPorcelainParser())
+	ctx := context.Background()
+
+	if err := os.WriteFile(filepath.Join(repoDir, "new.txt"), []byte("new file\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("clean tracked file", func(t *testing.T) {
+		diff, err := svc.GetFileDiff(ctx, repoDir, "README.md", false)
+		if err != nil || diff != "" {
+			t.Fatalf("GetFileDiff() = %q, %v; want an empty diff", diff, err)
+		}
+	})
+	t.Run("untracked file", func(t *testing.T) {
+		diff, err := svc.GetFileDiff(ctx, repoDir, "new.txt", false)
+		if err != nil || !strings.Contains(diff, "+new file") {
+			t.Fatalf("GetFileDiff() = %q, %v; want the added file contents", diff, err)
+		}
+	})
 }

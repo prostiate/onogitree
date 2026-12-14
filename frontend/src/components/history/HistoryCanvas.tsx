@@ -1,0 +1,135 @@
+import {
+  batch,
+  createMemo,
+  createSignal,
+  For,
+  Show,
+  type Component,
+  type JSX,
+} from "solid-js";
+import { historyStore } from "../../store/historyStore";
+import { repoStore } from "../../store/repoStore";
+import { workspaceStore } from "../../store/workspaceStore";
+import type { MultiRepoCommit } from "../../types/git";
+import { HistoryFilterBar } from "./HistoryFilterBar";
+import { GroupedHistoryView } from "./GroupedHistoryView";
+import { UnifiedTimelineView } from "./UnifiedTimelineView";
+import { HistoryDiffInspector } from "./HistoryDiffInspector";
+
+interface HistoryCanvasProps {
+  children: JSX.Element;
+}
+
+export const HistoryCanvas: Component<HistoryCanvasProps> = (props) => {
+  const [inspectedCommit, setInspectedCommit] =
+    createSignal<MultiRepoCommit | null>(null);
+  let commitTrigger: HTMLButtonElement | undefined;
+  let canvas: HTMLDivElement | undefined;
+
+  const repositories = createMemo(() => {
+    const activePaths = new Set(workspaceStore.effectiveRepoPaths());
+    return repoStore
+      .repositories()
+      .filter((repo) => activePaths.has(repo.path));
+  });
+  const selected = (commit: MultiRepoCommit) => {
+    const current = historyStore.selectedCommit();
+    return (
+      current?.repoPath === commit.repoPath && current.hash === commit.hash
+    );
+  };
+  const activeInspector = createMemo(() => {
+    const commit = inspectedCommit();
+    return commit && selected(commit) ? commit : null;
+  });
+
+  const inspect = (commit: MultiRepoCommit, trigger: HTMLButtonElement) => {
+    commitTrigger = trigger;
+    batch(() => {
+      setInspectedCommit(commit);
+      void historyStore.selectCommit(commit.repoPath, commit.hash);
+    });
+  };
+  const closeInspector = () => {
+    if (commitTrigger?.isConnected) commitTrigger.focus();
+    else canvas?.querySelector<HTMLInputElement>("input[type=search]")?.focus();
+    historyStore.clearSelectedCommit();
+    setInspectedCommit(null);
+  };
+  const refreshHistory = () => {
+    void historyStore.loadHistoryForSelection(
+      workspaceStore.effectiveRepoPaths(),
+      true,
+    );
+  };
+
+  return (
+    <Show
+      when={workspaceStore.effectiveRepoPaths().length > 1}
+      fallback={props.children}
+    >
+      <div
+        ref={canvas}
+        class="flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden"
+      >
+        <HistoryFilterBar
+          repositories={repositories()}
+          onRefresh={refreshHistory}
+        />
+        <div class="min-h-0 flex flex-1 flex-col">
+          <Show when={historyStore.repoErrors().length}>
+            <ul
+              role="status"
+              class="max-h-24 overflow-auto border-b border-theme-border bg-theme-deleted-bg px-3 py-1.5 text-meta text-theme-deleted"
+            >
+              <For each={historyStore.repoErrors()}>
+                {(failure) => (
+                  <li class="truncate" title={failure.error}>
+                    <strong>{failure.repoName}</strong> · {failure.error}
+                  </li>
+                )}
+              </For>
+            </ul>
+          </Show>
+          <Show
+            when={historyStore.timelineCommits().length}
+            fallback={
+              <div role="status" class="flex-1 p-4 text-meta text-theme-muted">
+                {historyStore.isLoadingHistory()
+                  ? "Loading commit history…"
+                  : historyStore.searchQuery().trim()
+                    ? "No commits match your search."
+                    : "No commits to show."}
+              </div>
+            }
+          >
+            <Show
+              when={historyStore.historyMode() === "timeline"}
+              fallback={
+                <GroupedHistoryView
+                  groups={historyStore.groupedCommits()}
+                  isSelected={selected}
+                  onSelect={inspect}
+                />
+              }
+            >
+              <UnifiedTimelineView
+                commits={historyStore.timelineCommits()}
+                isSelected={selected}
+                onSelect={inspect}
+              />
+            </Show>
+          </Show>
+          <Show when={activeInspector()}>
+            {(commit) => (
+              <HistoryDiffInspector
+                commit={commit()}
+                onClose={closeInspector}
+              />
+            )}
+          </Show>
+        </div>
+      </div>
+    </Show>
+  );
+};

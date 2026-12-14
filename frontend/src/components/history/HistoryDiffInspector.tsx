@@ -1,0 +1,178 @@
+import { createMemo, createSignal, For, Show, type Component } from "solid-js";
+import { X } from "lucide-solid";
+import { historyStore } from "../../store/historyStore";
+import type { MultiRepoCommit } from "../../types/git";
+import { DiffViewer } from "../repository/DiffViewer";
+import { RepoHistoryPill } from "./RepoHistoryPill";
+
+const DEFAULT_HEIGHT = 42;
+const MIN_HEIGHT = 20;
+const MAX_HEIGHT = 75;
+
+interface HistoryDiffInspectorProps {
+  commit: MultiRepoCommit;
+  onClose: () => void;
+}
+
+export const HistoryDiffInspector: Component<HistoryDiffInspectorProps> = (
+  props,
+) => {
+  const [height, setHeight] = createSignal(DEFAULT_HEIGHT);
+  const [file, setFile] = createSignal<{
+    commit: MultiRepoCommit;
+    path: string;
+  }>();
+  const filePath = () => {
+    const selection = file();
+    return selection?.commit === props.commit ? selection.path : "__ALL__";
+  };
+  let pane: HTMLElement | undefined;
+  let drag:
+    | {
+        pointerId: number;
+        startY: number;
+        startHeight: number;
+        totalHeight: number;
+      }
+    | undefined;
+  const detail = historyStore.commitDetail;
+  const target = createMemo(() => ({
+    repoPath: props.commit.repoPath,
+    commitHash: props.commit.hash,
+    filePath: filePath(),
+    staged: false,
+  }));
+
+  const resize = (value: number) =>
+    setHeight(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.round(value))));
+
+  return (
+    <section
+      ref={pane}
+      aria-label="Commit Diff Inspector"
+      class="relative flex shrink-0 min-h-0 flex-col border-t border-theme-control-border bg-theme-surface"
+      style={{ height: `${height()}%` }}
+    >
+      <div
+        role="separator"
+        tabindex="0"
+        aria-label="Resize Commit Diff Inspector"
+        aria-orientation="horizontal"
+        aria-valuemin={MIN_HEIGHT}
+        aria-valuemax={MAX_HEIGHT}
+        aria-valuenow={height()}
+        aria-valuetext={`${height()} percent of history canvas`}
+        title="Drag to resize. Double-click to reset."
+        class="absolute inset-x-0 -top-1 z-10 h-2 touch-none cursor-row-resize hover:bg-theme-accent focus-visible:bg-theme-accent"
+        onPointerDown={(event) => {
+          const totalHeight = pane?.parentElement?.clientHeight;
+          if (!totalHeight || event.button !== 0) return;
+          drag = {
+            pointerId: event.pointerId,
+            startY: event.clientY,
+            startHeight: height(),
+            totalHeight,
+          };
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={(event) => {
+          if (!drag || drag.pointerId !== event.pointerId) return;
+          resize(
+            drag.startHeight +
+              ((drag.startY - event.clientY) * 100) / drag.totalHeight,
+          );
+        }}
+        onLostPointerCapture={() => {
+          drag = undefined;
+        }}
+        onDblClick={() => resize(DEFAULT_HEIGHT)}
+        onKeyDown={(event) => {
+          const values: Record<string, number> = {
+            ArrowUp: height() + 5,
+            ArrowDown: height() - 5,
+            Home: MIN_HEIGHT,
+            End: MAX_HEIGHT,
+            Enter: DEFAULT_HEIGHT,
+          };
+          const value = values[event.key];
+          if (typeof value !== "number") return;
+          event.preventDefault();
+          resize(value);
+        }}
+      />
+      <div class="flex shrink-0 items-start gap-2 border-b border-theme-border px-3 py-2">
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h2 class="text-section">Commit Diff Inspector</h2>
+            <RepoHistoryPill
+              path={props.commit.repoPath}
+              name={props.commit.repoName}
+            />
+            <code class="text-meta text-theme-muted" title={props.commit.hash}>
+              {props.commit.shortHash}
+            </code>
+          </div>
+          <p class="truncate text-row" title={props.commit.subject}>
+            {props.commit.subject || "(No commit message)"}
+          </p>
+        </div>
+        <button
+          type="button"
+          aria-label="Close Commit Diff Inspector"
+          title="Close Commit Diff Inspector"
+          class="shrink-0 cursor-pointer rounded p-1 text-theme-muted hover:bg-theme-hover hover:text-theme-text"
+          onClick={props.onClose}
+        >
+          <X size={16} aria-hidden="true" />
+        </button>
+      </div>
+      <div class="shrink-0 px-3 py-1.5 border-b border-theme-border text-meta">
+        <Show
+          when={detail()}
+          fallback={
+            <Show
+              when={historyStore.commitDetailError()}
+              fallback={
+                <p role="status" class="text-theme-muted">
+                  Loading changed files…
+                </p>
+              }
+            >
+              {(error) => (
+                <p
+                  role="alert"
+                  title={error()}
+                  class="truncate text-theme-deleted"
+                >
+                  {error()}
+                </p>
+              )}
+            </Show>
+          }
+        >
+          {(commit) => (
+            <select
+              aria-label="Commit files"
+              class="w-full max-w-sm cursor-pointer rounded border border-theme-control-border bg-theme-canvas px-2 py-1"
+              value={filePath()}
+              onChange={(event) =>
+                setFile({
+                  commit: props.commit,
+                  path: event.currentTarget.value,
+                })
+              }
+            >
+              <option value="__ALL__">
+                All changed files ({commit().files?.length ?? 0})
+              </option>
+              <For each={commit().files ?? []}>
+                {(file) => <option value={file.path}>{file.path}</option>}
+              </For>
+            </select>
+          )}
+        </Show>
+      </div>
+      <DiffViewer target={target()} embedded />
+    </section>
+  );
+};

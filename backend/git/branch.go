@@ -129,8 +129,16 @@ func (s *BranchService) GetFileDiff(ctx context.Context, repoPath string, filePa
 		return out, err
 	}
 	out, err := s.runner.Run(ctx, repoPath, "diff", "--", filePath)
-	if err == nil && len(strings.TrimSpace(out)) > 0 {
-		return out, nil
+	if err != nil || strings.TrimSpace(out) != "" {
+		return out, err
+	}
+
+	tracked, err := s.runner.Run(ctx, repoPath, "--literal-pathspecs", "ls-files", "-z", "--", filePath)
+	if err != nil {
+		return "", err
+	}
+	if tracked != "" {
+		return "", nil
 	}
 	// For untracked files, show diff against /dev/null
 	out, _ = s.runner.Run(ctx, repoPath, "diff", "--no-index", "/dev/null", filePath)
@@ -291,7 +299,3 @@ func (s *BranchService) GetCommitFileDiff(ctx context.Context, repoPath string, 
 	out, err := s.runner.Run(ctx, repoPath, "show", commitHash, "--", filePath)
 	return out, err
 }
-
-
-
-

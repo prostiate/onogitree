@@ -140,3 +140,19 @@ export interface LogFileInfo {
   logSize: number;
 }
 
+export interface MultiRepoCommit extends CommitSummary {
+  repoPath: string;
+  repoName: string;
+  timestampUnix: number;
+}
+
+export interface RepoHistoryError {
+  repoPath: string;
+  repoName: string;
+  error: string;
+}
+
+export interface MultiRepoHistoryResult {
+  commits: MultiRepoCommit[];
+  errors: RepoHistoryError[];
+}

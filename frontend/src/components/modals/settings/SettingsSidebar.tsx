@@ -1,13 +1,9 @@
 import { Component, For } from "solid-js";
 import { Search } from "lucide-solid";
-import { settingsStore } from "../../../store/settingsStore";
+import { settingsStore, THEME_PRESETS } from "../../../store/settingsStore";
 
 export type SettingsSection =
-  | "general"
-  | "appearance"
-  | "concurrency"
-  | "integrations"
-  | "diagnostics";
+  "general" | "appearance" | "concurrency" | "integrations" | "diagnostics";
 
 export interface SettingsSectionItem {
   id: SettingsSection;
@@ -65,11 +61,11 @@ export const SettingsSidebar: Component<SettingsSidebarProps> = (props) => {
         </For>
       </div>
 
-      {/* Profile Pill bottom */}
+      {/* Active preset */}
       <div class="p-2.5 border-t border-carbon-border bg-carbon-surface/60 text-[11px] text-gray-400 flex items-center justify-between">
         <span>Theme:</span>
         <span class="font-semibold text-gray-300 font-mono truncate max-w-[110px]">
-          {settings().activeAppearanceProfile}
+          {THEME_PRESETS[settings().themePreset].label}
         </span>
       </div>
     </div>

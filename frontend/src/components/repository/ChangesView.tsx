@@ -5,24 +5,18 @@ import {
   createEffect,
   Show,
 } from "solid-js";
-import {
-  Plus,
-  Minus,
-  FileCode,
-  FolderOpen,
-  Copy,
-  Trash2,
-  EyeOff,
-} from "lucide-solid";
 import { repoStore } from "../../store/repoStore";
 import { FileStatus } from "../../types/git";
-import { ContextMenu, MenuItem } from "../common/ContextMenu";
 import { buildFileTree, sortFiles, FileTreeNode } from "../../utils/fileTree";
 import { ChangesHeader } from "./changes/ChangesHeader";
 import { CommitComposer } from "./changes/CommitComposer";
 import { StagedSection } from "./changes/StagedSection";
 import { UnstagedSection } from "./changes/UnstagedSection";
 import { CommitChangesSection } from "./changes/CommitChangesSection";
+import {
+  WorkingTreeFileMenu,
+  type WorkingTreeFileTarget,
+} from "./changes/WorkingTreeFileMenu";
 
 interface ChangesViewProps {
   isExpanded?: boolean;
@@ -38,11 +32,8 @@ export const ChangesView: Component<ChangesViewProps> = (props) => {
   const [collapsedFolders, setCollapsedFolders] = createSignal<
     Record<string, boolean>
   >({});
-  const [selectedContextMenu, setSelectedContextMenu] = createSignal<{
-    x: number;
-    y: number;
-    file: FileStatus;
-  } | null>(null);
+  const [selectedContextMenu, setSelectedContextMenu] =
+    createSignal<WorkingTreeFileTarget | null>(null);
 
   const isExpanded = () => props.isExpanded ?? true;
 
@@ -52,7 +43,7 @@ export const ChangesView: Component<ChangesViewProps> = (props) => {
   // Active commit tracker: when diffing a commit or expanding one in history
   const activeCommitHash = createMemo(() => {
     const diff = repoStore.selectedFileDiff();
-    if (diff?.commitHash) {
+    if (diff?.repoPath === activeRepo()?.path && diff?.commitHash) {
       return diff.commitHash;
     }
     const expanded = repoStore.expandedCommitHash();
@@ -121,81 +112,6 @@ export const ChangesView: Component<ChangesViewProps> = (props) => {
       ...prev,
       [folderId]: !prev[folderId],
     }));
-  };
-
-  const getFileMenuItems = (file: FileStatus): MenuItem[] => {
-    const repo = activeRepo();
-    if (!repo) return [];
-
-    const fullPath = `${repo.path}/${file.path}`;
-    const dirPath =
-      fullPath.substring(0, fullPath.lastIndexOf("/")) || repo.path;
-
-    return [
-      {
-        id: "open-file",
-        label: "Open File",
-        icon: <FileCode class="w-3.5 h-3.5 text-indigo-400" />,
-        onClick: () => repoStore.openPath(fullPath),
-      },
-      {
-        id: "open-folder",
-        label: "Open Containing Folder",
-        icon: <FolderOpen class="w-3.5 h-3.5 text-amber-400" />,
-        onClick: () => repoStore.openPath(dirPath),
-      },
-      { id: "div-1", label: "", divider: true },
-      {
-        id: "stage-toggle",
-        label: file.staged ? "Unstage Changes" : "Stage Changes",
-        icon: file.staged ? (
-          <Minus class="w-3.5 h-3.5 text-amber-400" />
-        ) : (
-          <Plus class="w-3.5 h-3.5 text-emerald-400" />
-        ),
-        onClick: () => {
-          if (file.staged) {
-            void repoStore.unstageFiles(repo.path, [file.path]);
-          } else {
-            void repoStore.stageFiles(repo.path, [file.path]);
-          }
-        },
-      },
-      {
-        id: "discard",
-        label: "Discard Changes...",
-        icon: <Trash2 class="w-3.5 h-3.5 text-rose-400" />,
-        danger: true,
-        onClick: () => {
-          if (
-            confirm(`Discard changes to "${file.path}"? This cannot be undone.`)
-          ) {
-            void repoStore.discardFiles(repo.path, [file.path]);
-          }
-        },
-      },
-      {
-        id: "gitignore",
-        label: "Add to .gitignore",
-        icon: <EyeOff class="w-3.5 h-3.5 text-gray-400" />,
-        onClick: () => {
-          void repoStore.addToGitignore(repo.path, file.path);
-        },
-      },
-      { id: "div-2", label: "", divider: true },
-      {
-        id: "copy-rel",
-        label: "Copy Relative Path",
-        icon: <Copy class="w-3.5 h-3.5 text-gray-400" />,
-        onClick: () => navigator.clipboard.writeText(file.path),
-      },
-      {
-        id: "copy-full",
-        label: "Copy Full Path",
-        icon: <Copy class="w-3.5 h-3.5 text-gray-400" />,
-        onClick: () => navigator.clipboard.writeText(fullPath),
-      },
-    ];
   };
 
   const handleContextMenu = (e: MouseEvent, file: FileStatus) => {
@@ -290,15 +206,17 @@ export const ChangesView: Component<ChangesViewProps> = (props) => {
       </Show>
 
       {/* Right Click File Context Menu */}
-      <Show when={selectedContextMenu()}>
-        {(menu) => (
-          <ContextMenu
-            x={menu().x}
-            y={menu().y}
-            isOpen={true}
-            items={getFileMenuItems(menu().file)}
-            onClose={() => setSelectedContextMenu(null)}
-          />
+      <Show when={activeRepo()}>
+        {(repo) => (
+          <Show when={selectedContextMenu()}>
+            {(target) => (
+              <WorkingTreeFileMenu
+                repoPath={repo().path}
+                target={target()}
+                onClose={() => setSelectedContextMenu(null)}
+              />
+            )}
+          </Show>
         )}
       </Show>
     </div>

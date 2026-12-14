@@ -1,0 +1,106 @@
+import { For, type Component } from "solid-js";
+import { RefreshCw, Search } from "lucide-solid";
+import {
+  historyStore,
+  type BranchScope,
+  type HistoryMode,
+} from "../../store/historyStore";
+import type { RepoStatus } from "../../types/git";
+
+interface HistoryFilterBarProps {
+  repositories: readonly Pick<RepoStatus, "path" | "name">[];
+  onRefresh: () => void;
+}
+
+const layouts: { value: HistoryMode; label: string }[] = [
+  { value: "timeline", label: "Timeline" },
+  { value: "grouped", label: "Grouped" },
+];
+const scopes: { value: BranchScope; label: string }[] = [
+  { value: "current", label: "Current" },
+  { value: "all", label: "All branches" },
+];
+
+const segment =
+  "px-2 py-1 whitespace-nowrap cursor-pointer rounded-sm hover:bg-theme-hover aria-pressed:bg-theme-accent-soft aria-pressed:font-semibold aria-pressed:text-theme-text";
+
+export const HistoryFilterBar: Component<HistoryFilterBarProps> = (props) => (
+  <div class="flex flex-wrap shrink-0 items-center gap-2 border-b border-theme-border bg-theme-surface px-3 py-2 text-meta">
+    <div
+      role="group"
+      aria-label="History layout"
+      class="flex gap-0.5 rounded border border-theme-control-border p-0.5"
+    >
+      <For each={layouts}>
+        {(layout) => (
+          <button
+            type="button"
+            class={segment}
+            aria-pressed={historyStore.historyMode() === layout.value}
+            onClick={() => historyStore.setHistoryMode(layout.value)}
+          >
+            {layout.label}
+          </button>
+        )}
+      </For>
+    </div>
+    <div
+      role="group"
+      aria-label="Branch scope"
+      class="flex gap-0.5 rounded border border-theme-control-border p-0.5"
+    >
+      <For each={scopes}>
+        {(scope) => (
+          <button
+            type="button"
+            class={segment}
+            aria-pressed={historyStore.branchScope() === scope.value}
+            onClick={() => void historyStore.setBranchScope(scope.value)}
+          >
+            {scope.label}
+          </button>
+        )}
+      </For>
+    </div>
+    <select
+      aria-label="Filter history by repository"
+      class="min-w-0 max-w-40 cursor-pointer rounded border border-theme-control-border bg-theme-canvas px-2 py-1.5"
+      value={historyStore.repoFilter() ?? ""}
+      onChange={(event) =>
+        historyStore.setRepoFilter(event.currentTarget.value || null)
+      }
+    >
+      <option value="">All repos</option>
+      <For each={props.repositories}>
+        {(repo) => (
+          <option value={repo.path} title={repo.path}>
+            {repo.name}
+          </option>
+        )}
+      </For>
+    </select>
+    <label class="flex min-w-32 flex-1 items-center gap-1.5 rounded border border-theme-control-border bg-theme-canvas px-2 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-theme-accent">
+      <Search size={14} class="shrink-0 text-theme-muted" aria-hidden="true" />
+      <input
+        type="search"
+        aria-label="Search commits"
+        placeholder="Search commits"
+        class="min-w-0 flex-1 border-0 bg-transparent py-1.5 placeholder:text-theme-muted focus-visible:outline-none"
+        value={historyStore.searchQuery()}
+        onInput={(event) =>
+          historyStore.setSearchQuery(event.currentTarget.value)
+        }
+      />
+    </label>
+    <button
+      type="button"
+      class="shrink-0 cursor-pointer rounded p-1.5 text-theme-muted hover:bg-theme-hover hover:text-theme-text disabled:cursor-default disabled:opacity-60"
+      title="Refresh history"
+      aria-label="Refresh history"
+      disabled={historyStore.isLoadingHistory()}
+      onClick={props.onRefresh}
+    >
+      <RefreshCw size={15} aria-hidden="true" />
+    </button>
+  </div>
+);

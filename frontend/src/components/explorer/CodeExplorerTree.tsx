@@ -1,0 +1,257 @@
+import {
+  ChevronDown,
+  ChevronRight,
+  Folder,
+  FolderOpen,
+  GitFork,
+  Search,
+} from "lucide-solid";
+import { createEffect, For, on, Show, type Component } from "solid-js";
+import { explorerFileTabId, explorerStore } from "../../store/explorerStore";
+import { repoStore } from "../../store/repoStore";
+import { workspaceStore } from "../../store/workspaceStore";
+import type { FileEntry } from "../../types/explorer";
+import { FileIcon } from "../common/FileIcon";
+
+interface FolderProps {
+  repoPath: string;
+  relDir: string;
+  name: string;
+  depth: number;
+  ignored?: boolean;
+}
+
+const row =
+  "flex min-h-7 w-full min-w-0 cursor-pointer items-center gap-1.5 rounded px-1.5 text-left text-row hover:bg-theme-hover focus-visible:-outline-offset-2";
+
+const FolderRow: Component<FolderProps> = (props) => {
+  const state = () => explorerStore.directory(props.repoPath, props.relDir);
+  const padding = () => `${6 + props.depth * 14}px`;
+
+  createEffect(
+    on(explorerStore.showHidden, () => {
+      if (state().expanded)
+        void explorerStore.loadDirectory(props.repoPath, props.relDir);
+    }),
+  );
+
+  return (
+    <li>
+      <button
+        type="button"
+        aria-expanded={state().expanded}
+        class={row}
+        style={{ "padding-left": padding() }}
+        title={props.depth === 0 ? props.repoPath : props.relDir}
+        onClick={() =>
+          void explorerStore.toggleFolder(props.repoPath, props.relDir)
+        }
+      >
+        <Show
+          when={state().expanded}
+          fallback={
+            <ChevronRight
+              class="size-3 shrink-0 text-theme-muted"
+              aria-hidden="true"
+            />
+          }
+        >
+          <ChevronDown
+            class="size-3 shrink-0 text-theme-muted"
+            aria-hidden="true"
+          />
+        </Show>
+        <Show
+          when={props.depth === 0}
+          fallback={
+            <Show
+              when={state().expanded}
+              fallback={
+                <Folder
+                  class="size-3.5 shrink-0 text-theme-muted"
+                  aria-hidden="true"
+                />
+              }
+            >
+              <FolderOpen
+                class="size-3.5 shrink-0 text-theme-muted"
+                aria-hidden="true"
+              />
+            </Show>
+          }
+        >
+          <GitFork
+            class="size-3.5 shrink-0 text-theme-accent"
+            aria-hidden="true"
+          />
+        </Show>
+        <span
+          class="truncate"
+          classList={{
+            "font-semibold": props.depth === 0,
+            "text-theme-muted": props.ignored,
+          }}
+        >
+          {props.name}
+        </span>
+      </button>
+      <Show when={state().expanded}>
+        <ul>
+          <Show
+            when={state().entries}
+            fallback={
+              <li
+                class="py-1 pr-2 text-meta text-theme-muted"
+                style={{ "padding-left": `${22 + props.depth * 14}px` }}
+              >
+                <Show
+                  when={state().error}
+                  fallback={<span role="status">Loading files…</span>}
+                >
+                  <span role="alert" title={state().error}>
+                    Could not load folder.
+                  </span>
+                  <button
+                    type="button"
+                    class="ml-2 cursor-pointer rounded px-1 text-theme-accent hover:bg-theme-hover"
+                    onClick={() =>
+                      void explorerStore.loadDirectory(
+                        props.repoPath,
+                        props.relDir,
+                      )
+                    }
+                  >
+                    Retry
+                  </button>
+                </Show>
+              </li>
+            }
+          >
+            {(entries) => (
+              <For
+                each={entries()}
+                fallback={
+                  <li
+                    class="py-1 text-meta text-theme-muted"
+                    style={{ "padding-left": `${22 + props.depth * 14}px` }}
+                  >
+                    No visible files
+                  </li>
+                }
+              >
+                {(entry) => (
+                  <Show
+                    when={entry.isDir}
+                    fallback={
+                      <FileRow
+                        entry={entry}
+                        repoPath={props.repoPath}
+                        depth={props.depth + 1}
+                      />
+                    }
+                  >
+                    <FolderRow
+                      repoPath={props.repoPath}
+                      relDir={entry.relPath}
+                      name={entry.name}
+                      ignored={entry.isIgnored}
+                      depth={props.depth + 1}
+                    />
+                  </Show>
+                )}
+              </For>
+            )}
+          </Show>
+        </ul>
+      </Show>
+    </li>
+  );
+};
+
+const FileRow: Component<{
+  entry: FileEntry;
+  repoPath: string;
+  depth: number;
+}> = (props) => {
+  const active = () =>
+    workspaceStore.activeTabId() ===
+    explorerFileTabId(props.repoPath, props.entry.relPath);
+  return (
+    <li>
+      <button
+        type="button"
+        aria-current={active() ? "true" : undefined}
+        title={props.entry.relPath}
+        class={`${row} ${active() ? "bg-theme-accent-soft hover:bg-theme-accent-soft" : ""}`}
+        style={{ "padding-left": `${24 + props.depth * 14}px` }}
+        onClick={() =>
+          void explorerStore.openFile(props.repoPath, props.entry.relPath)
+        }
+      >
+        <FileIcon filePath={props.entry.relPath} class="shrink-0" />
+        <span
+          class="truncate"
+          classList={{ "text-theme-muted": props.entry.isIgnored && !active() }}
+        >
+          {props.entry.name}
+        </span>
+      </button>
+    </li>
+  );
+};
+
+export const CodeExplorerTree: Component = () => (
+  <section
+    aria-labelledby="code-explorer-title"
+    class="flex min-h-0 flex-1 flex-col"
+  >
+    <header class="flex min-h-9 shrink-0 items-center justify-between gap-2 border-b border-theme-border px-3 py-1">
+      <h2 id="code-explorer-title" class="text-section">
+        Code Explorer
+      </h2>
+      <button
+        type="button"
+        title="Quick Open (Ctrl+P)"
+        aria-label="Quick Open"
+        aria-keyshortcuts="Control+p Meta+p"
+        class="cursor-pointer rounded p-1.5 text-theme-muted hover:bg-theme-hover hover:text-theme-text"
+        onClick={() => explorerStore.setQuickOpenVisible(true)}
+      >
+        <Search class="size-4" aria-hidden="true" />
+      </button>
+    </header>
+    <label class="flex min-h-8 shrink-0 cursor-pointer items-center gap-2 px-3 text-meta text-theme-muted hover:text-theme-text">
+      <input
+        type="checkbox"
+        class="accent-theme-accent"
+        checked={explorerStore.showHidden()}
+        onChange={(event) =>
+          explorerStore.setShowHidden(event.currentTarget.checked)
+        }
+      />
+      Show hidden and ignored files
+    </label>
+    <ul class="min-h-0 flex-1 overflow-auto px-1 pb-2">
+      <For
+        each={workspaceStore.repoPaths()}
+        fallback={
+          <li class="px-2 py-2 text-meta text-theme-muted">
+            Add a repository to browse its files.
+          </li>
+        }
+      >
+        {(path) => (
+          <FolderRow
+            repoPath={path}
+            relDir=""
+            name={
+              repoStore.repositories().find((repo) => repo.path === path)
+                ?.name ?? path
+            }
+            depth={0}
+          />
+        )}
+      </For>
+    </ul>
+  </section>
+);

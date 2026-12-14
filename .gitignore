@@ -105,6 +105,7 @@ Thumbs.db
 .claude/
 .gemini/
 .codex/
+.superpowers/
 docs/prompts/
 docs/prompt/
 docs/prompts/**

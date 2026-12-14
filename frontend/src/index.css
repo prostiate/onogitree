@@ -4,106 +4,173 @@
 
 @layer base {
   :root {
-    --app-font-family: "Inter", sans-serif;
+    --ui-font: "Inter Variable", Inter, system-ui, sans-serif;
+    --mono-font: "Liberation Mono", "JetBrains Mono", "Fira Code", monospace;
+    --ui-font-size: 13px;
+    --mono-font-size: 13px;
+    --contrast-scale: 1;
+    --contrast-mix: calc((clamp(1, var(--contrast-scale), 1.25) - 1) * 100%);
+    --theme-foreground: color-mix(
+      in srgb,
+      var(--theme-contrast-ink) var(--contrast-mix),
+      var(--theme-text)
+    );
+    --theme-secondary: color-mix(
+      in srgb,
+      var(--theme-contrast-ink) var(--contrast-mix),
+      var(--theme-muted)
+    );
+    --theme-canvas: #211f1d;
+    --theme-surface: #282624;
+    --theme-elevated: #302e2c;
+    --theme-hover: #383532;
+    --theme-border: #47423d;
+    --theme-control-border: #918a82;
+    --theme-text: #f2ede4;
+    --theme-muted: #bcb4a9;
+    --theme-contrast-ink: #fff9ef;
+    --theme-accent: #8cc6ef;
+    --theme-on-accent: #19232b;
+    --theme-accent-soft: #293f50;
+    --theme-added: #88d5ac;
+    --theme-added-bg: #213a2e;
+    --theme-modified: #edc483;
+    --theme-modified-bg: #413524;
+    --theme-deleted: #f1a4a9;
+    --theme-deleted-bg: #472e33;
+    color-scheme: dark;
   }
 
-  body {
-    @apply bg-carbon-base text-gray-100 antialiased overflow-hidden select-none;
-    font-family: var(--app-font-family);
+  :root[data-preset="carbon"] {
+    --theme-canvas: #21201f;
+    --theme-surface: #292827;
+    --theme-elevated: #323130;
+    --theme-hover: #393735;
+    --theme-border: #494643;
   }
 
-  /* HTML Form & Select Dark Styling */
-  select,
-  select option {
-    background-color: #12151d !important;
-    color: #e2e8f0 !important;
+  :root[data-preset="warm-sand"] {
+    --theme-canvas: #29231e;
+    --theme-surface: #312a24;
+    --theme-elevated: #3a322a;
+    --theme-hover: #413830;
+    --theme-border: #50453a;
   }
 
-  /* Custom Theme Overrides */
-  html.theme-custom,
-  html.theme-custom body,
-  html.theme-custom .bg-carbon-base {
-    background-color: var(--custom-bg, #0f1117) !important;
-  }
-  html.theme-custom .bg-carbon-surface {
-    background-color: var(--custom-surface, #161922) !important;
+  :root[data-preset="slate"] {
+    --theme-canvas: #232429;
+    --theme-surface: #2a2c32;
+    --theme-elevated: #32353c;
+    --theme-hover: #393c43;
+    --theme-border: #484951;
   }
 
-  /* OLED Black Theme */
-  html.theme-oled,
-  html.theme-oled body,
-  html.theme-oled .bg-carbon-base {
-    background-color: #000000 !important;
-  }
-  html.theme-oled .bg-carbon-surface {
-    background-color: #080808 !important;
-  }
-  html.theme-oled .bg-carbon-elevated {
-    background-color: #101010 !important;
-  }
-
-  /* ------------------------------------------------------------- */
-  /* Warm Eye-Friendly Light Theme                                 */
-  /* ------------------------------------------------------------- */
   html.theme-light {
+    --theme-canvas: #f6f1e8;
+    --theme-surface: #fbf7ef;
+    --theme-elevated: #eee7dc;
+    --theme-hover: #e8e0d4;
+    --theme-border: #d5cabd;
+    --theme-control-border: #83776d;
+    --theme-text: #292d33;
+    --theme-muted: #524b45;
+    --theme-contrast-ink: #1b1917;
+    --theme-accent: #195680;
+    --theme-on-accent: #fff9ef;
+    --theme-accent-soft: #d9e8f1;
+    --theme-added: #216246;
+    --theme-added-bg: #dfeee3;
+    --theme-modified: #6c470f;
+    --theme-modified-bg: #f3e8d1;
+    --theme-deleted: #862e41;
+    --theme-deleted-bg: #f4e0e2;
     color-scheme: light;
   }
 
-  html.theme-light,
-  html.theme-light body,
-  html.theme-light .bg-carbon-base {
-    background-color: #f7f5f0 !important;
-    color: #1e232e !important;
+  html.theme-light[data-preset="carbon"] {
+    --theme-canvas: #f4f0ea;
+    --theme-surface: #faf7f2;
+    --theme-elevated: #ebe6df;
+    --theme-hover: #e4ded7;
+    --theme-border: #d3cbc3;
   }
 
-  html.theme-light .bg-carbon-surface {
-    background-color: #ffffff !important;
-    border-color: #e2ddd5 !important;
-    color: #1e232e !important;
+  html.theme-light[data-preset="warm-sand"] {
+    --theme-canvas: #f4edde;
+    --theme-surface: #faf4e9;
+    --theme-elevated: #ede2cf;
+    --theme-hover: #e7dbc7;
+    --theme-border: #d2c4af;
   }
 
-  html.theme-light .bg-carbon-elevated {
-    background-color: #ede9e0 !important;
-    border-color: #dcd6cb !important;
-    color: #1e232e !important;
+  html.theme-light[data-preset="slate"] {
+    --theme-canvas: #f1efe9;
+    --theme-surface: #f8f6f1;
+    --theme-elevated: #e9e6e0;
+    --theme-hover: #e2dfd9;
+    --theme-border: #cfcbc4;
   }
 
-  html.theme-light .bg-carbon-border {
-    background-color: #e2ddd5 !important;
+  html {
+    background-color: var(--theme-canvas);
+    color: var(--theme-foreground);
+    font-family: var(--ui-font);
+    font-size: var(--ui-font-size);
+    line-height: 1.5;
   }
 
-  html.theme-light .bg-carbon-hover {
-    background-color: #ede9e0 !important;
-    color: #1e232e !important;
+  body {
+    @apply antialiased overflow-hidden select-none;
   }
 
-  html.theme-light .border-carbon-border,
-  html.theme-light .border-carbon-border\/50,
-  html.theme-light .border-carbon-border\/40,
-  html.theme-light .border-carbon-border\/30 {
-    border-color: #e2ddd5 !important;
+  pre,
+  code,
+  kbd,
+  samp {
+    font-family: var(--mono-font);
+    font-size: var(--mono-font-size);
+    line-height: 1.55;
   }
 
-  /* Form & inputs in light theme */
-  html.theme-light select,
-  html.theme-light select option,
-  html.theme-light input,
-  html.theme-light textarea {
-    background-color: #ffffff !important;
-    color: #1e232e !important;
-    border-color: #d8d2c5 !important;
+  ::selection {
+    color: var(--theme-foreground);
+    background-color: var(--theme-accent-soft);
   }
 
-  /* Dark arbitrary containers mapped to warm light containers */
+  :focus-visible {
+    outline: 2px solid var(--theme-accent);
+    outline-offset: 2px;
+  }
+
+  :where(input, textarea) {
+    caret-color: var(--theme-accent);
+  }
+
+  :where(
+    select,
+    option,
+    textarea,
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="color"],
+      [type="file"]
+    )
+  ) {
+    background-color: var(--theme-surface);
+    color: var(--theme-foreground);
+    border-color: var(--theme-control-border);
+  }
+
+  /* Compatibility for views that still use literal background utilities. */
   html.theme-light .bg-\[\#11141D\],
   html.theme-light .bg-\[\#121622\],
-  html.theme-light .bg-\[\#0B0E14\],
-  html.theme-light .bg-\[\#0A0D14\],
   html.theme-light .bg-\[\#141721\],
   html.theme-light .bg-\[\#141824\] {
-    background-color: #ffffff !important;
-    border-color: #dcd6cb !important;
-    color: #1e232e !important;
+    background-color: var(--theme-elevated) !important;
+    border-color: var(--theme-border) !important;
+    color: var(--theme-text) !important;
     box-shadow:
       0 4px 20px -2px rgba(0, 0, 0, 0.08),
       0 2px 6px -1px rgba(0, 0, 0, 0.04) !important;
@@ -117,14 +184,14 @@
   html.theme-light .bg-\[\#0D1017\],
   html.theme-light .bg-\[\#0A0C13\],
   html.theme-light .bg-\[\#0E121B\] {
-    background-color: #f4f1ea !important;
-    border-color: #e2ddd5 !important;
-    color: #1e232e !important;
+    background-color: var(--theme-surface) !important;
+    border-color: var(--theme-border) !important;
+    color: var(--theme-text) !important;
   }
 
   html.theme-light .bg-\[\#121624\] {
-    background-color: #eef2ff !important;
-    border-color: #c7d2fe !important;
+    background-color: var(--theme-accent-soft) !important;
+    border-color: var(--theme-border) !important;
   }
 
   html.theme-light .hover\:bg-\[\#141824\]:hover,
@@ -134,14 +201,9 @@
   html.theme-light .hover\:bg-\[\#1E2436\]:hover,
   html.theme-light .hover\:bg-\[\#1E2333\]:hover,
   html.theme-light .hover\:bg-\[\#202534\]:hover,
-  html.theme-light .hover\:bg-\[\#22293D\]:hover,
-  html.theme-light .hover\:bg-carbon-hover:hover {
-    background-color: #eae5db !important;
-    color: #1e232e !important;
-  }
-
-  html.theme-light .bg-carbon-base\/50 {
-    background-color: rgba(247, 245, 240, 0.6) !important;
+  html.theme-light .hover\:bg-\[\#22293D\]:hover {
+    background-color: var(--theme-hover) !important;
+    color: var(--theme-text) !important;
   }
 
   /* Borders */
@@ -152,255 +214,247 @@
   html.theme-light .border-gray-700,
   html.theme-light .border-gray-700\/80,
   html.theme-light .border-gray-700\/60 {
-    border-color: #e2ddd5 !important;
+    border-color: var(--theme-border) !important;
   }
 
   html.theme-light .divide-gray-800 > :not([hidden]) ~ :not([hidden]),
   html.theme-light .divide-gray-800\/60 > :not([hidden]) ~ :not([hidden]),
   html.theme-light .divide-gray-800\/40 > :not([hidden]) ~ :not([hidden]) {
-    border-color: #eae6de !important;
+    border-color: var(--theme-border) !important;
   }
 
   /* Typography */
-  html.theme-light .text-white,
-  html.theme-light .text-gray-100,
-  html.theme-light .text-gray-200,
-  html.theme-light .text-gray-300 {
-    color: #1e232e !important;
+  html.theme-light .text-white:not(.bg-git-indigo, .bg-git-emerald),
+  html :is(.text-gray-100, .text-gray-200, .text-gray-300) {
+    color: var(--theme-foreground) !important;
   }
 
-  html.theme-light .text-gray-400 {
-    color: #555d6e !important;
-  }
-
-  html.theme-light .text-gray-500,
-  html.theme-light .text-gray-600 {
-    color: #727c8e !important;
+  html :is(.text-gray-400, .text-gray-500, .text-gray-600) {
+    color: var(--theme-secondary) !important;
   }
 
   /* Status Badges & Accents in Light Theme */
   html.theme-light .bg-gray-800,
   html.theme-light .bg-gray-700,
   html.theme-light .bg-gray-900 {
-    background-color: #ede9e0 !important;
-    border-color: #dcd6cb !important;
-    color: #1e232e !important;
+    background-color: var(--theme-elevated) !important;
+    border-color: var(--theme-border) !important;
+    color: var(--theme-text) !important;
   }
 
   html.theme-light .bg-indigo-500\/10,
   html.theme-light .bg-indigo-500\/15,
   html.theme-light .bg-indigo-500\/20,
   html.theme-light .bg-indigo-500\/30 {
-    background-color: #eef2ff !important;
-    border-color: #c7d2fe !important;
-    color: #4338ca !important;
+    background-color: var(--theme-accent-soft) !important;
+    border-color: var(--theme-border) !important;
+    color: var(--theme-accent) !important;
   }
 
   html.theme-light .text-indigo-200,
   html.theme-light .text-indigo-300,
   html.theme-light .text-indigo-400 {
-    color: #4338ca !important;
+    color: var(--theme-accent) !important;
   }
 
   html.theme-light .bg-emerald-500\/15,
   html.theme-light .bg-emerald-500\/20 {
-    background-color: #ecfdf5 !important;
-    border-color: #a7f3d0 !important;
-    color: #065f46 !important;
+    background-color: var(--theme-added-bg) !important;
+    border-color: var(--theme-border) !important;
+    color: var(--theme-added) !important;
   }
 
   html.theme-light .text-emerald-300,
   html.theme-light .text-emerald-400 {
-    color: #065f46 !important;
+    color: var(--theme-added) !important;
   }
 
   html.theme-light .bg-amber-500\/15,
   html.theme-light .bg-amber-500\/20 {
-    background-color: #fffbeb !important;
-    border-color: #fde68a !important;
-    color: #92400e !important;
+    background-color: var(--theme-modified-bg) !important;
+    border-color: var(--theme-border) !important;
+    color: var(--theme-modified) !important;
   }
 
   html.theme-light .text-amber-300,
   html.theme-light .text-amber-400 {
-    color: #92400e !important;
+    color: var(--theme-modified) !important;
   }
 
   html.theme-light .bg-rose-500\/15,
   html.theme-light .bg-rose-500\/20 {
-    background-color: #fef2f2 !important;
-    border-color: #fecaca !important;
-    color: #991b1b !important;
+    background-color: var(--theme-deleted-bg) !important;
+    border-color: var(--theme-border) !important;
+    color: var(--theme-deleted) !important;
   }
 
   html.theme-light .text-rose-300,
   html.theme-light .text-rose-400 {
-    color: #991b1b !important;
+    color: var(--theme-deleted) !important;
   }
 
   html.theme-light .bg-cyan-500\/15,
   html.theme-light .bg-cyan-500\/20 {
-    background-color: #ecfeff !important;
-    border-color: #a5f3fc !important;
-    color: #155e75 !important;
+    background-color: var(--theme-accent-soft) !important;
+    border-color: var(--theme-border) !important;
+    color: var(--theme-accent) !important;
   }
 
   html.theme-light .text-cyan-300,
   html.theme-light .text-cyan-400 {
-    color: #155e75 !important;
-  }
-
-  /* Diff Viewer Lines in Light Theme */
-  html.theme-light .bg-emerald-500\/15.text-emerald-200 {
-    background-color: #e6f9f0 !important;
-    color: #064e3b !important;
-    border-left-color: #10b981 !important;
-  }
-  html.theme-light .bg-emerald-500\/15.text-emerald-200 pre {
-    color: #064e3b !important;
-  }
-
-  html.theme-light .bg-rose-500\/15.text-rose-300 {
-    background-color: #feeceb !important;
-    color: #7f1d1d !important;
-    border-left-color: #ef4444 !important;
-  }
-  html.theme-light .bg-rose-500\/15.text-rose-300 pre {
-    color: #7f1d1d !important;
+    color: var(--theme-accent) !important;
   }
 
   html.theme-light .bg-\[\#161B2B\] {
-    background-color: #eae5da !important;
-    color: #3730a3 !important;
-    border-color: #d6cebe !important;
+    background-color: var(--theme-accent-soft) !important;
+    color: var(--theme-accent) !important;
+    border-color: var(--theme-border) !important;
   }
 }
 
-/* Custom subtle scrollbar */
+/* Compatibility for existing action and diff markup. */
+.bg-git-indigo.text-white,
+.bg-git-emerald.text-gray-950 {
+  color: var(--theme-on-accent);
+}
+
+.bg-\[\#0B0E14\],
+.bg-\[\#0A0D14\] {
+  background-color: var(--theme-canvas);
+}
+
+.hover\:bg-\[\#131722\]:hover {
+  background-color: var(--theme-hover);
+}
+
+.bg-\[\#1b3d2f\]\/35 {
+  --diff-fill: var(--theme-added-bg);
+  --diff-ink: var(--theme-added);
+}
+
+.bg-\[\#481e28\]\/40 {
+  --diff-fill: var(--theme-deleted-bg);
+  --diff-ink: var(--theme-deleted);
+}
+
+:is(.bg-\[\#1b3d2f\]\/35, .bg-\[\#481e28\]\/40) {
+  background-color: var(--diff-fill);
+  border-left-color: var(--diff-ink);
+}
+
+:is(.hover\:bg-\[\#1b3d2f\]\/55, .hover\:bg-\[\#481e28\]\/60):hover {
+  background-color: color-mix(in srgb, var(--diff-fill) 94%, var(--diff-ink));
+}
+
+html
+  :is(.bg-\[\#1b3d2f\]\/35, .bg-\[\#481e28\]\/40)
+  :is(.text-emerald-400, .text-rose-400) {
+  color: var(--diff-ink) !important;
+}
+
+.font-mono > pre.break-all,
+.font-mono > div > pre.break-all {
+  color: var(--theme-foreground) !important;
+  opacity: 1;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
-::-webkit-scrollbar-track {
-  background: transparent;
-}
+
 ::-webkit-scrollbar-thumb {
-  background: #282e3e;
+  background: var(--theme-border);
   border-radius: 3px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
-  background: #3d455c;
+  background: var(--theme-control-border);
 }
 
-html.theme-light ::-webkit-scrollbar-thumb {
-  background: #d1c9bc;
-}
-html.theme-light ::-webkit-scrollbar-thumb:hover {
-  background: #b8afa0;
+@media (prefers-reduced-motion: no-preference) {
+  :where(html, .bg-carbon-base, .bg-carbon-surface, .bg-carbon-elevated) {
+    transition:
+      background-color 150ms ease-out,
+      border-color 150ms ease-out,
+      color 150ms ease-out;
+  }
 }
 
-/* ========================================================================= */
-/* VS Code Dark+ Syntax Theme (PrismJS)                                      */
-/* ========================================================================= */
+/* Prism colors retain contrast on code, addition, and deletion backgrounds. */
+:root {
+  --syntax-comment: var(--theme-secondary);
+  --syntax-keyword: #e6b5e8;
+  --syntax-number: #bcd9a6;
+  --syntax-string: #f0bc9e;
+  --syntax-function: var(--theme-modified);
+  --syntax-type: #a0d8cd;
+  --syntax-name: var(--theme-accent);
+  --syntax-regex: var(--theme-deleted);
+}
+
+html.theme-light {
+  --syntax-keyword: #732b77;
+  --syntax-number: #3d5426;
+  --syntax-string: #853324;
+  --syntax-type: #175749;
+}
+
 .token.comment,
 .token.prolog,
 .token.doctype,
 .token.cdata {
-  color: #6a9955 !important;
+  color: var(--syntax-comment);
   font-style: italic;
 }
 
-.token.punctuation {
-  color: #d4d4d4 !important;
+.token.punctuation,
+.token.operator,
+.token.entity,
+.token.url {
+  color: var(--theme-foreground);
 }
 
 .token.keyword,
 .token.atrule {
-  color: #c586c0 !important;
+  color: var(--syntax-keyword);
 }
 
 .token.boolean,
 .token.number {
-  color: #b5cea8 !important;
+  color: var(--syntax-number);
 }
 
 .token.string,
 .token.char,
 .token.attr-value {
-  color: #ce9178 !important;
+  color: var(--syntax-string);
 }
 
 .token.function,
 .token.function-variable {
-  color: #dcdcaa !important;
+  color: var(--syntax-function);
 }
 
 .token.class-name,
 .token.builtin,
-.token.maybe-class-name {
-  color: #4ec9b0 !important;
+.token.maybe-class-name,
+.token.tag .token.class-name {
+  color: var(--syntax-type);
 }
 
 .token.property,
 .token.constant,
-.token.symbol {
-  color: #9cdcfe !important;
-}
-
+.token.symbol,
 .token.variable,
-.token.parameter {
-  color: #9cdcfe !important;
-}
-
-.token.operator,
-.token.entity,
-.token.url {
-  color: #d4d4d4 !important;
-}
-
+.token.parameter,
 .token.tag,
-.token.tag .token.punctuation {
-  color: #569cd6 !important;
-}
-
-.token.tag .token.class-name {
-  color: #4ec9b0 !important;
-}
-
+.token.tag .token.punctuation,
 .token.attr-name {
-  color: #9cdcfe !important;
+  color: var(--syntax-name);
 }
 
 .token.regex,
 .token.important {
-  color: #d16969 !important;
+  color: var(--syntax-regex);
 }
-
-/* Light Theme Syntax Overrides */
-html.theme-light .token.comment {
-  color: #008000 !important;
-}
-html.theme-light .token.keyword {
-  color: #af00db !important;
-}
-html.theme-light .token.string {
-  color: #a31515 !important;
-}
-html.theme-light .token.function {
-  color: #795e26 !important;
-}
-html.theme-light .token.class-name {
-  color: #267f99 !important;
-}
-html.theme-light .token.number {
-  color: #098658 !important;
-}
-html.theme-light .token.variable,
-html.theme-light .token.property,
-html.theme-light .token.attr-name {
-  color: #001080 !important;
-}
-html.theme-light .token.tag {
-  color: #800000 !important;
-}
-
