@@ -13,6 +13,7 @@ import {
   ArrowLeftRight,
   Sun,
   Moon,
+  RotateCcw,
 } from "lucide-solid";
 import { repoStore } from "../../store/repoStore";
 import { batchStore } from "../../store/batchStore";
@@ -23,6 +24,8 @@ interface TopToolbarProps {
   onSettingsClick: () => void;
   isSidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
+  isLayoutModified?: boolean;
+  onResetLayout?: () => void;
 }
 
 export const TopToolbar: Component<TopToolbarProps> = (props) => {
@@ -95,6 +98,19 @@ export const TopToolbar: Component<TopToolbarProps> = (props) => {
         >
           <ArrowLeftRight class="w-3.5 h-3.5" />
         </button>
+
+        <Show when={props.onResetLayout}>
+          <button
+            type="button"
+            onClick={props.onResetLayout}
+            disabled={!props.isLayoutModified}
+            aria-label="Reset UI layout to default"
+            title="Reset sidebar width & Source Control height to default"
+            class="p-1.5 rounded-lg border bg-carbon-elevated hover:bg-carbon-hover border-carbon-border text-gray-300 hover:text-white transition-colors cursor-pointer flex-shrink-0 disabled:opacity-40 disabled:cursor-default disabled:hover:bg-carbon-elevated disabled:hover:text-gray-300"
+          >
+            <RotateCcw class="w-3.5 h-3.5" />
+          </button>
+        </Show>
 
         <button
           onClick={props.onOpenRepoClick}

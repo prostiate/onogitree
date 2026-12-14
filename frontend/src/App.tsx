@@ -101,6 +101,15 @@ export const App: Component = () => {
   };
 
   const toggleSidebar = () => setIsSidebarCollapsed((v) => !v);
+  const isLayoutModified = () =>
+    isSidebarCollapsed() ||
+    sidebarWidth() !== DEFAULT_SIDEBAR_WIDTH ||
+    changesViewHeight() !== DEFAULT_CHANGES_VIEW_HEIGHT;
+  const resetLayout = () => {
+    setIsSidebarCollapsed(false);
+    setSidebarWidth(DEFAULT_SIDEBAR_WIDTH);
+    setChangesViewHeight(DEFAULT_CHANGES_VIEW_HEIGHT);
+  };
 
   const handleSelectActivity = (activity: WorkspaceActivity) => {
     if (activity === "settings") {
@@ -261,6 +270,8 @@ export const App: Component = () => {
         onSettingsClick={() => setIsSettingsOpen(true)}
         isSidebarCollapsed={isSidebarCollapsed()}
         onToggleSidebar={toggleSidebar}
+        isLayoutModified={isLayoutModified()}
+        onResetLayout={resetLayout}
       />
 
       {/* Flexible Shell: left=[Rail|Sidebar|Resizer|Main], right=[Main|Resizer|Sidebar|Rail] */}
