@@ -52,8 +52,7 @@ const CodeReaderView = lazy(() =>
 const DIFF_TAB_ID = "diff:active";
 const DEFAULT_SIDEBAR_WIDTH = 380;
 const DEFAULT_CHANGES_VIEW_HEIGHT = 280;
-const MIN_SIDEBAR_WIDTH = 260;
-const MAX_SIDEBAR_WIDTH = 650;
+const MIN_SIDEBAR_WIDTH = 160;
 const HISTORY_TAB: WorkspaceTab = {
   id: HISTORY_TAB_ID,
   kind: "history",
@@ -217,10 +216,14 @@ export const App: Component = () => {
           sidebarSide() === "right"
             ? dragStartX - e.clientX
             : e.clientX - dragStartX;
+        const maxSidebarWidth = Math.max(
+          MIN_SIDEBAR_WIDTH,
+          window.innerWidth - 64,
+        );
         setSidebarWidth(
           Math.max(
             MIN_SIDEBAR_WIDTH,
-            Math.min(MAX_SIDEBAR_WIDTH, dragStartWidth + delta),
+            Math.min(maxSidebarWidth, dragStartWidth + delta),
           ),
         );
       }
