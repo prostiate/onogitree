@@ -225,8 +225,12 @@ export const App: Component = () => {
         );
       }
       if (isDraggingVertical()) {
+        const maxChangesHeight = Math.max(120, window.innerHeight - 104);
         setChangesViewHeight(
-          Math.max(120, Math.min(550, window.innerHeight - e.clientY - 24)),
+          Math.max(
+            120,
+            Math.min(maxChangesHeight, window.innerHeight - e.clientY - 24),
+          ),
         );
       }
     };

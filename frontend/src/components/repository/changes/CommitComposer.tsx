@@ -118,70 +118,62 @@ export const CommitComposer: Component<CommitComposerProps> = (props) => {
 
       {/* Commit Message Box */}
       <div class="flex flex-col gap-1.5">
-        <Show when={aiSettingsStore.settings().enabled}>
-          <div class="flex items-center justify-end">
-            <button
-              type="button"
-              aria-label="Generate commit message"
-              title="Generate commit message using the default mode"
-              disabled={isGenerating() || isCommitting()}
-              onClick={() =>
-                void generateMessage(aiSettingsStore.settings().defaultMode)
-              }
-              class="inline-flex h-7 items-center justify-center rounded-l border border-theme-control-border bg-theme-elevated px-2 text-theme-accent hover:bg-theme-hover focus-visible:z-10 disabled:cursor-default disabled:opacity-60 cursor-pointer"
-            >
-              <Show
-                when={isGenerating()}
-                fallback={<Sparkles class="size-3.5" aria-hidden="true" />}
-              >
-                <LoaderCircle
-                  class="size-3.5 motion-safe:animate-spin"
-                  aria-hidden="true"
-                />
-              </Show>
-            </button>
-            <DropdownMenu placement="bottom-end" gutter={4}>
-              <DropdownMenu.Trigger
-                aria-label="Choose commit generation mode"
-                title="Choose commit generation mode"
+        <div class="flex items-stretch gap-1.5">
+          <Show when={aiSettingsStore.settings().enabled}>
+            <div class="flex shrink-0 flex-col">
+              <button
+                type="button"
+                aria-label="Generate commit message"
+                title="Generate commit message using the default mode"
                 disabled={isGenerating() || isCommitting()}
-                class="inline-flex h-7 items-center justify-center rounded-r border border-l-0 border-theme-control-border bg-theme-elevated px-1.5 text-theme-text hover:bg-theme-hover focus-visible:z-10 disabled:cursor-default disabled:opacity-60 cursor-pointer"
+                onClick={() =>
+                  void generateMessage(aiSettingsStore.settings().defaultMode)
+                }
+                class="inline-flex flex-1 min-h-7 w-7 items-center justify-center rounded-t border border-theme-control-border bg-theme-elevated text-theme-accent hover:bg-theme-hover focus-visible:z-10 disabled:cursor-default disabled:opacity-60 cursor-pointer"
               >
-                <ChevronDown class="size-3.5" aria-hidden="true" />
-              </DropdownMenu.Trigger>
-              <DropdownMenu.Portal>
-                <DropdownMenu.Content class="z-50 max-w-[calc(100vw-1rem)] overflow-hidden rounded border border-theme-control-border bg-theme-elevated p-1 text-meta text-theme-text shadow-lg">
-                  <DropdownMenu.Item
-                    class="cursor-pointer rounded px-2.5 py-1.5 outline-none data-[highlighted]:bg-theme-hover"
-                    onSelect={() => void generateMessage("quick")}
-                  >
-                    Quick Summary (1 line)
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
-                    class="cursor-pointer rounded px-2.5 py-1.5 outline-none data-[highlighted]:bg-theme-hover"
-                    onSelect={() => void generateMessage("indepth")}
-                  >
-                    In-Depth (Subject + Bullets)
-                  </DropdownMenu.Item>
-                </DropdownMenu.Content>
-              </DropdownMenu.Portal>
-            </DropdownMenu>
-          </div>
-          <Show when={isGenerating()}>
-            <span class="sr-only" role="status">
-              Generating commit message…
-            </span>
+                <Show
+                  when={isGenerating()}
+                  fallback={<Sparkles class="size-3.5" aria-hidden="true" />}
+                >
+                  <LoaderCircle
+                    class="size-3.5 motion-safe:animate-spin"
+                    aria-hidden="true"
+                  />
+                </Show>
+              </button>
+              <DropdownMenu placement="bottom-start" gutter={4}>
+                <DropdownMenu.Trigger
+                  aria-label="Choose commit generation mode"
+                  title="Choose commit generation mode"
+                  disabled={isGenerating() || isCommitting()}
+                  class="inline-flex h-4 w-7 items-center justify-center rounded-b border border-t-0 border-theme-control-border bg-theme-elevated text-theme-muted hover:bg-theme-hover hover:text-theme-text focus-visible:z-10 disabled:cursor-default disabled:opacity-60 cursor-pointer"
+                >
+                  <ChevronDown class="size-3" aria-hidden="true" />
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Portal>
+                  <DropdownMenu.Content class="z-50 max-w-[calc(100vw-1rem)] overflow-hidden rounded border border-theme-control-border bg-theme-elevated p-1 text-meta text-theme-text shadow-lg">
+                    <DropdownMenu.Item
+                      class="cursor-pointer rounded px-2.5 py-1.5 outline-none data-[highlighted]:bg-theme-hover"
+                      onSelect={() => void generateMessage("quick")}
+                    >
+                      Quick Summary (1 line)
+                    </DropdownMenu.Item>
+                    <DropdownMenu.Item
+                      class="cursor-pointer rounded px-2.5 py-1.5 outline-none data-[highlighted]:bg-theme-hover"
+                      onSelect={() => void generateMessage("indepth")}
+                    >
+                      In-Depth (Subject + Bullets)
+                    </DropdownMenu.Item>
+                  </DropdownMenu.Content>
+                </DropdownMenu.Portal>
+              </DropdownMenu>
+            </div>
+            <Show when={isGenerating()}>
+              <span class="sr-only" role="status">
+                Generating commit message…
+              </span>
+            </Show>
           </Show>
-          <Show when={generationError()}>
-            <p
-              role="alert"
-              class="max-h-24 overflow-y-auto break-words text-meta text-theme-deleted"
-            >
-              {generationError()}
-            </p>
-          </Show>
-        </Show>
-        <div class="relative">
           <textarea
             ref={textarea}
             aria-label={`Commit message for ${props.repo.name}`}
@@ -199,9 +191,17 @@ export const CommitComposer: Component<CommitComposerProps> = (props) => {
               }
             }}
             rows={Math.min(5, Math.max(2, commitMessage().split("\n").length))}
-            class="w-full px-2.5 py-1.5 bg-theme-canvas border border-theme-control-border rounded text-theme-text placeholder:text-theme-muted text-meta resize-none"
+            class="min-w-0 flex-1 px-2.5 py-1.5 bg-theme-canvas border border-theme-control-border rounded text-theme-text placeholder:text-theme-muted text-meta resize-none"
           />
         </div>
+        <Show when={aiSettingsStore.settings().enabled && generationError()}>
+          <p
+            role="alert"
+            class="max-h-24 overflow-y-auto break-words text-meta text-theme-deleted"
+          >
+            {generationError()}
+          </p>
+        </Show>
 
         {/* Commit Button & Dropdown */}
         <div class="flex items-center gap-1">

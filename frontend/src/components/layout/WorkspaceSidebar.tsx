@@ -46,10 +46,10 @@ export const WorkspaceSidebar: Component<WorkspaceSidebarProps> = (props) => {
       <Switch>
         <Match when={props.activeActivity === "git"}>
           <div
-            class={`overflow-hidden transition-all ${
+            class={`overflow-hidden ${
               isReposExpanded()
                 ? isChangesExpanded()
-                  ? "flex-1 min-h-[120px]"
+                  ? "flex-1 min-h-[36px]"
                   : "flex-1"
                 : "flex-shrink-0"
             }`}
@@ -80,7 +80,7 @@ export const WorkspaceSidebar: Component<WorkspaceSidebarProps> = (props) => {
                 ? { height: `${props.changesViewHeight}px` }
                 : undefined
             }
-            class={`overflow-hidden transition-all ${
+            class={`overflow-hidden ${
               isChangesExpanded()
                 ? isReposExpanded()
                   ? "flex-shrink-0"
