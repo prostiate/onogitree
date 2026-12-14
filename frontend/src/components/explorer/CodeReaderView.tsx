@@ -77,6 +77,7 @@ export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
       if (
         (event.ctrlKey || event.metaKey) &&
         !event.altKey &&
+        !event.shiftKey &&
         event.key.toLowerCase() === "f"
       ) {
         event.preventDefault();

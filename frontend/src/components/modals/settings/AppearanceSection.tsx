@@ -18,7 +18,7 @@ const MODE_OPTIONS: readonly {
   icon: Component<{ class?: string }>;
 }[] = [
   { value: "dark", label: "Warm Dark", icon: Moon },
-  { value: "light", label: "Focus Light", icon: Sun },
+  { value: "light", label: "Warm Light", icon: Sun },
   { value: "system", label: "System", icon: Monitor },
 ];
 

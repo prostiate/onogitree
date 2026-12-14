@@ -98,6 +98,20 @@ describe("createPrStore", () => {
     expect(numbers()).toEqual([3]);
   });
 
+  it("clears a failed refresh after a later comment refresh succeeds", async () => {
+    const store = createRoot(createPrStore);
+    await store.openPR(repoPath, 1);
+    vi.mocked(App.GetPullRequestDetail).mockRejectedValueOnce(
+      new Error("Network unavailable"),
+    );
+
+    await store.addGeneralComment("First comment");
+    expect(store.refreshFailed()).toBe(true);
+
+    await store.addGeneralComment("Second comment");
+    expect(store.refreshFailed()).toBe(false);
+  });
+
   it("marks a file viewed optimistically and restores the original state on IPC failure", async () => {
     const store = createRoot(createPrStore);
     await store.openPR(repoPath, 1);

@@ -243,9 +243,7 @@ function createSettingsStore() {
   applyAppearance(settings());
 
   function onSystemThemeChange(e?: MediaQueryListEvent) {
-    setSystemPrefersDark(
-      e ? e.matches : systemTheme?.matches !== false,
-    );
+    setSystemPrefersDark(e ? e.matches : systemTheme?.matches !== false);
     const current = settings();
     if (current.themeMode === "system") applyAppearance(current);
   }

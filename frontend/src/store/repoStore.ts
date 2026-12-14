@@ -7,6 +7,7 @@ import {
 } from "../types/git";
 import { WailsBridge } from "../services/wailsBridge";
 import { historyStore } from "./historyStore";
+import { createRepoDiffCache } from "./repoDiffCache";
 
 export interface DiffSelection {
   filePath: string;
@@ -58,9 +59,7 @@ function createRepoStore() {
     Set<string>
   >(new Set<string>());
 
-  // Fast In-Memory Diff & Commit Cache to prevent flash/flicker
-  const workingTreeDiffCache = new Map<string, string>();
-  const commitDiffCache = new Map<string, string>();
+  const diffCache = createRepoDiffCache();
   const commitCache = new Map<string, CommitDetail>();
   let recentCommitsRequest = 0;
 
@@ -266,42 +265,7 @@ function createRepoStore() {
       });
     },
 
-    async getDiff(
-      repoPath: string,
-      filePath: string,
-      staged: boolean,
-      commitHash?: string,
-    ): Promise<string> {
-      if (commitHash) {
-        const cacheKey = `${repoPath}::${commitHash}::${filePath}`;
-        if (commitDiffCache.has(cacheKey)) {
-          return commitDiffCache.get(cacheKey)!;
-        }
-        const diff = await WailsBridge.getCommitFileDiff(
-          repoPath,
-          commitHash,
-          filePath,
-        );
-        commitDiffCache.set(cacheKey, diff);
-        return diff;
-      }
-
-      const cacheKey = `${repoPath}::${staged ? "staged" : "unstaged"}::${filePath}`;
-      if (workingTreeDiffCache.has(cacheKey)) {
-        return workingTreeDiffCache.get(cacheKey)!;
-      }
-
-      const diff = await WailsBridge.getFileDiff(repoPath, filePath, staged);
-      workingTreeDiffCache.set(cacheKey, diff);
-      return diff;
-    },
-
-    invalidateDiffCache(all = false) {
-      workingTreeDiffCache.clear();
-      if (all) {
-        commitDiffCache.clear();
-      }
-    },
+    ...diffCache,
 
     async loadRecentCommits(repoPath: string, limit?: number) {
       if (selectedRepo()?.path !== repoPath) return;

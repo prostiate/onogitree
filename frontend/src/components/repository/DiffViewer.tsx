@@ -182,8 +182,8 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
             <Show
               when={!isLoadingDiff()}
               fallback={
-                <div class="flex items-center justify-center h-full text-gray-500 gap-2 font-sans">
-                  <RotateCcw class="w-4 h-4 animate-spin text-indigo-400" />
+                <div class="flex items-center justify-center h-full text-theme-muted gap-2 font-sans">
+                  <RotateCcw class="w-4 h-4 animate-spin text-theme-accent" />
                   <span role="status">Loading diff…</span>
                 </div>
               }
@@ -202,9 +202,9 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
                 <Show
                   when={fileSections().length > 0}
                   fallback={
-                    <div class="flex flex-col items-center justify-center h-full text-gray-500 gap-2 font-sans">
-                      <Check class="w-8 h-8 text-emerald-400 opacity-60" />
-                      <p class="font-semibold text-gray-300">
+                    <div class="flex flex-col items-center justify-center h-full text-theme-muted gap-2 font-sans">
+                      <Check class="w-8 h-8 text-theme-added" />
+                      <p class="font-semibold text-theme-text">
                         No differences detected
                       </p>
                       <p class="text-xs" hidden={!!diff().commitHash}>

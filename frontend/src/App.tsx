@@ -182,6 +182,12 @@ export const App: Component = () => {
     }, 4000);
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        isSettingsOpen() ||
+        (e.target instanceof Element && e.target.closest('[role="dialog"]'))
+      )
+        return;
       const isCmdOrCtrl = e.ctrlKey || e.metaKey;
       if (isCmdOrCtrl && e.key.toLowerCase() === "b") {
         e.preventDefault();

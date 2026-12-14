@@ -186,12 +186,12 @@ export const TopToolbar: Component<TopToolbarProps> = (props) => {
           onClick={() => settingsStore.toggleThemeMode()}
           class="p-1.5 hover:bg-carbon-hover border border-carbon-border rounded-lg text-gray-300 hover:text-white transition-colors cursor-pointer shadow-xs"
           aria-label={
-            isDarkMode() ? "Switch to Focus Light" : "Switch to Warm Dark"
+            isDarkMode() ? "Switch to Warm Light" : "Switch to Warm Dark"
           }
           title={
             isDarkMode()
-              ? "Switch to Focus Light — Ctrl+Shift+L"
-              : "Switch to Warm Dark — Ctrl+Shift+L"
+              ? "Switch to Warm Light (Ctrl+Shift+L)"
+              : "Switch to Warm Dark (Ctrl+Shift+L)"
           }
         >
           <Show

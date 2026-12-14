@@ -146,7 +146,8 @@ export const TypographyControls: Component<TypographyControlsProps> = (
               Word wrap
             </span>
             <span class="text-meta text-theme-muted block">
-              Wrap long lines in the diff preview (saved for diff and code views)
+              Wrap long lines in the diff preview (saved for diff and code
+              views)
             </span>
           </div>
         </div>

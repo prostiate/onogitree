@@ -1,4 +1,4 @@
-import { For, Show, type Component } from "solid-js";
+import { For, onMount, Show, type Component } from "solid-js";
 import { createVirtualizer } from "@tanstack/solid-virtual";
 import type { MultiRepoCommit } from "../../types/git";
 import { HistoryCommitRow } from "./HistoryCommitRow";
@@ -40,25 +40,31 @@ export const UnifiedTimelineView: Component<UnifiedTimelineViewProps> = (
         style={{ height: `${virtualizer.getTotalSize()}px` }}
       >
         <For each={virtualizer.getVirtualItems()}>
-          {(item) => (
-            <div
-              data-index={item.index}
-              ref={(element) => virtualizer.measureElement(element)}
-              class="absolute left-0 top-0 w-full"
-              style={{ transform: `translateY(${item.start}px)` }}
-            >
-              <Show when={props.commits[item.index]}>
-                {(commit) => (
-                  <HistoryCommitRow
-                    commit={commit()}
-                    showRepo
-                    selected={props.isSelected(commit())}
-                    onSelect={(trigger) => props.onSelect(commit(), trigger)}
-                  />
-                )}
-              </Show>
-            </div>
-          )}
+          {(item) => {
+            let row!: HTMLDivElement;
+            // The virtualizer reads data-index and the mounted row's height.
+            onMount(() => virtualizer.measureElement(row));
+
+            return (
+              <div
+                data-index={item.index}
+                ref={row}
+                class="absolute left-0 top-0 w-full"
+                style={{ transform: `translateY(${item.start}px)` }}
+              >
+                <Show when={props.commits[item.index]}>
+                  {(commit) => (
+                    <HistoryCommitRow
+                      commit={commit()}
+                      showRepo
+                      selected={props.isSelected(commit())}
+                      onSelect={(trigger) => props.onSelect(commit(), trigger)}
+                    />
+                  )}
+                </Show>
+              </div>
+            );
+          }}
         </For>
       </div>
     </div>

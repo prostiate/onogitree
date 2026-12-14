@@ -72,8 +72,11 @@ export function createPrStore() {
         pr.repoPath,
         pr.number,
       );
-      if (fresh.nodeId === pr.nodeId) {
-        updateActivePR(pr.nodeId, (current) => apply(current, fresh));
+      if (fresh.nodeId === pr.nodeId && activePR()?.nodeId === pr.nodeId) {
+        batch(() => {
+          updateActivePR(pr.nodeId, (current) => apply(current, fresh));
+          setRefreshFailure(null);
+        });
       }
     } catch {
       if (activePR()?.nodeId === pr.nodeId) setRefreshFailure(pr.nodeId);

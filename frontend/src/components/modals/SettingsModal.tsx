@@ -1,4 +1,5 @@
 import { Component, createSignal, onMount, onCleanup, Show } from "solid-js";
+import { Dialog } from "@kobalte/core/dialog";
 import {
   X,
   Settings,
@@ -44,6 +45,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
   const [modalHeight, setModalHeight] = createSignal<number>(580);
   const [isResizing, setIsResizing] = createSignal<boolean>(false);
   let resizeStartPos = { x: 0, y: 0, width: 0, height: 0 };
+  let previousFocus: HTMLElement | undefined;
 
   const settings = () => settingsStore.settings();
 
@@ -124,90 +126,110 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
   };
 
   return (
-    <Show when={props.isOpen}>
-      <div class="fixed inset-0 bg-black/65 backdrop-blur-sm z-50 flex items-center justify-center p-4 select-none animate-in fade-in duration-150">
-        <div
-          style={{
-            width: `${modalWidth()}px`,
-            height: `${modalHeight()}px`,
-          }}
-          class="bg-carbon-surface border border-carbon-border rounded-xl shadow-2xl overflow-hidden flex flex-col relative text-xs transition-shadow"
-        >
-          {/* Header */}
-          <div class="px-4 py-3 bg-carbon-elevated border-b border-carbon-border flex items-center justify-between flex-shrink-0">
-            <div class="flex items-center gap-2">
-              <Settings class="w-4 h-4 text-git-indigo" />
-              <span class="font-semibold text-gray-200 text-sm">
-                Settings & Preferences
-              </span>
-              <span class="text-[11px] px-2 py-0.5 bg-carbon-base border border-carbon-border rounded text-gray-400 font-mono">
-                {THEME_PRESETS[settings().themePreset].label}
-              </span>
-            </div>
-            <button
-              onClick={props.onClose}
-              class="p-1 hover:bg-carbon-hover rounded text-gray-400 hover:text-gray-200 cursor-pointer"
-            >
-              <X class="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Split Layout: Left Navigation + Right Content */}
-          <div class="flex flex-1 overflow-hidden">
-            {/* Left Sidebar */}
-            <SettingsSidebar
-              sections={filteredSections()}
-              activeSection={activeSection()}
-              onSelectSection={setActiveSection}
-              searchQuery={searchQuery()}
-              onSearchChange={setSearchQuery}
-            />
-
-            {/* Right Content Area */}
-            <div class="flex-1 p-6 overflow-y-auto bg-carbon-surface space-y-6">
-              <Show when={activeSection() === "general"}>
-                <GeneralSection />
-              </Show>
-
-              <Show when={activeSection() === "appearance"}>
-                <AppearanceSection onSavedToast={triggerToast} />
-              </Show>
-
-              <Show when={activeSection() === "concurrency"}>
-                <ConcurrencySection />
-              </Show>
-
-              <Show when={activeSection() === "integrations"}>
-                <IntegrationsSection cliAuth={cliAuth()} />
-              </Show>
-
-              <Show when={activeSection() === "diagnostics"}>
-                <DiagnosticsSection
-                  stats={stats()}
-                  onSavedToast={triggerToast}
-                />
-              </Show>
-            </div>
-          </div>
-
-          {/* Bottom Resize Drag Grip Handle */}
-          <div
-            onMouseDown={handleResizeStart}
-            class="absolute bottom-0 right-0 w-4 h-4 cursor-nwse-resize z-50 flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
-            title="Drag to resize settings window"
+    <Dialog
+      open={props.isOpen}
+      onOpenChange={(open) => {
+        if (!open) props.onClose();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay class="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm" />
+        <div class="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
+          <Dialog.Content
+            onPointerDownOutside={(event) => event.preventDefault()}
+            onOpenAutoFocus={() => {
+              const focused = document.activeElement;
+              previousFocus =
+                focused instanceof HTMLElement ? focused : undefined;
+            }}
+            onCloseAutoFocus={() => {
+              if (previousFocus?.isConnected) {
+                previousFocus.focus({ preventScroll: true });
+              }
+              previousFocus = undefined;
+            }}
+            style={{
+              width: `${modalWidth()}px`,
+              height: `${modalHeight()}px`,
+            }}
+            class="pointer-events-auto max-h-full max-w-full bg-carbon-surface border border-carbon-border rounded-xl shadow-2xl overflow-hidden flex flex-col relative text-xs transition-shadow"
           >
-            <div class="w-1.5 h-1.5 border-r-2 border-b-2 border-gray-400" />
-          </div>
-
-          {/* Saved Notification Toast */}
-          <Show when={savedToast()}>
-            <div class="absolute bottom-4 right-4 bg-git-emerald/20 border border-git-emerald/40 text-git-emerald font-semibold px-3 py-1.5 rounded-lg shadow-xl flex items-center gap-1.5 text-xs animate-in fade-in slide-in-from-bottom-2 duration-150 backdrop-blur-md">
-              <Check class="w-3.5 h-3.5" />
-              <span>Settings applied & saved</span>
+            {/* Header */}
+            <div class="px-4 py-3 bg-carbon-elevated border-b border-carbon-border flex items-center justify-between flex-shrink-0">
+              <div class="flex items-center gap-2">
+                <Settings class="w-4 h-4 text-git-indigo" />
+                <Dialog.Title class="font-semibold text-theme-text text-sm">
+                  Settings & Preferences
+                </Dialog.Title>
+                <span class="text-[11px] px-2 py-0.5 bg-carbon-base border border-carbon-border rounded text-gray-400 font-mono">
+                  {THEME_PRESETS[settings().themePreset].label}
+                </span>
+              </div>
+              <Dialog.CloseButton
+                aria-label="Close settings"
+                class="p-1 hover:bg-carbon-hover rounded text-gray-400 hover:text-gray-200 cursor-pointer"
+              >
+                <X class="w-4 h-4" />
+              </Dialog.CloseButton>
             </div>
-          </Show>
+
+            {/* Split Layout: Left Navigation + Right Content */}
+            <div class="flex flex-1 overflow-hidden">
+              {/* Left Sidebar */}
+              <SettingsSidebar
+                sections={filteredSections()}
+                activeSection={activeSection()}
+                onSelectSection={setActiveSection}
+                searchQuery={searchQuery()}
+                onSearchChange={setSearchQuery}
+              />
+
+              {/* Right Content Area */}
+              <div class="flex-1 p-6 overflow-y-auto bg-carbon-surface space-y-6">
+                <Show when={activeSection() === "general"}>
+                  <GeneralSection />
+                </Show>
+
+                <Show when={activeSection() === "appearance"}>
+                  <AppearanceSection onSavedToast={triggerToast} />
+                </Show>
+
+                <Show when={activeSection() === "concurrency"}>
+                  <ConcurrencySection />
+                </Show>
+
+                <Show when={activeSection() === "integrations"}>
+                  <IntegrationsSection cliAuth={cliAuth()} />
+                </Show>
+
+                <Show when={activeSection() === "diagnostics"}>
+                  <DiagnosticsSection
+                    stats={stats()}
+                    onSavedToast={triggerToast}
+                  />
+                </Show>
+              </div>
+            </div>
+
+            {/* Bottom Resize Drag Grip Handle */}
+            <div
+              onMouseDown={handleResizeStart}
+              class="absolute bottom-0 right-0 w-4 h-4 cursor-nwse-resize z-50 flex items-center justify-center opacity-40 hover:opacity-100 transition-opacity"
+              title="Drag to resize settings window"
+            >
+              <div class="w-1.5 h-1.5 border-r-2 border-b-2 border-gray-400" />
+            </div>
+
+            {/* Saved Notification Toast */}
+            <Show when={savedToast()}>
+              <div class="absolute bottom-4 right-4 bg-git-emerald/20 border border-git-emerald/40 text-git-emerald font-semibold px-3 py-1.5 rounded-lg shadow-xl flex items-center gap-1.5 text-xs animate-in fade-in slide-in-from-bottom-2 duration-150 backdrop-blur-md">
+                <Check class="w-3.5 h-3.5" />
+                <span>Settings applied & saved</span>
+              </div>
+            </Show>
+          </Dialog.Content>
         </div>
-      </div>
-    </Show>
+      </Dialog.Portal>
+    </Dialog>
   );
 };
