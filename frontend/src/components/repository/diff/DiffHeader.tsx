@@ -206,11 +206,13 @@ export const DiffHeader: Component<DiffHeaderProps> = (props) => {
             when={props.diff.staged}
             fallback={
               <button
-                onClick={() => {
-                  if (props.activeRepo)
-                    void repoStore.stageFiles(props.activeRepo.path, [
+                onClick={async () => {
+                  if (props.activeRepo) {
+                    await repoStore.stageFiles(props.activeRepo.path, [
                       props.diff.filePath,
                     ]);
+                    props.onClose();
+                  }
                 }}
                 class="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-bold rounded-lg text-xs flex items-center gap-1 transition-colors cursor-pointer shadow-sm"
               >
@@ -220,11 +222,13 @@ export const DiffHeader: Component<DiffHeaderProps> = (props) => {
             }
           >
             <button
-              onClick={() => {
-                if (props.activeRepo)
-                  void repoStore.unstageFiles(props.activeRepo.path, [
+              onClick={async () => {
+                if (props.activeRepo) {
+                  await repoStore.unstageFiles(props.activeRepo.path, [
                     props.diff.filePath,
                   ]);
+                  props.onClose();
+                }
               }}
               class="px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-bold rounded-lg text-xs flex items-center gap-1 transition-colors cursor-pointer"
             >
@@ -352,9 +356,11 @@ export const DiffHeader: Component<DiffHeaderProps> = (props) => {
                         `Discard changes to "${props.diff.filePath}"? This cannot be undone.`,
                       )
                     ) {
-                      void repoStore.discardFiles(props.activeRepo.path, [
-                        props.diff.filePath,
-                      ]);
+                      void repoStore
+                        .discardFiles(props.activeRepo.path, [
+                          props.diff.filePath,
+                        ])
+                        .then(() => props.onClose());
                     }
                     setShowMoreMenu(false);
                   }}

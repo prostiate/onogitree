@@ -327,6 +327,7 @@ export const WorkspacePaneGroup: Component<WorkspacePaneGroupProps> = (
                             staged: tab.staged,
                             commitHash: tab.commitHash,
                           }}
+                          onClose={() => handleCloseTab(paneId, tab.id)}
                         />
                       )}
                     </Match>

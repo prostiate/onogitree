@@ -19,6 +19,7 @@ interface DiffViewerProps {
   embedded?: boolean;
   searchQuery?: string;
   collapseSignal?: { collapsed: boolean; seq: number } | null;
+  onClose?: () => void;
 }
 
 export const DiffViewer: Component<DiffViewerProps> = (props) => {
@@ -41,6 +42,8 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
       .repositories()
       .find((repo) => repo.path === selectedDiff()?.repoPath) ?? null;
   const viewLayout = () => settingsStore.settings().diffViewLayout || "inline";
+  const collapseUnchanged = () =>
+    settingsStore.settings().diffCollapseUnchanged ?? true;
 
   // Stable memoized diff target key to prevent background poll cascades
   const diffTarget = createMemo(
@@ -173,20 +176,40 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
     }
   };
 
+  const getNavTargets = (): HTMLElement[] => {
+    if (!body) return [];
+    const hunks = Array.from(body.querySelectorAll<HTMLElement>("[data-hunk]"));
+    if (hunks.length > 1) return hunks;
+    const files = Array.from(
+      body.querySelectorAll<HTMLElement>("[data-diff-file]"),
+    );
+    if (files.length > 1) return files;
+    return hunks;
+  };
+
+  const scrollBodyToElement = (el: HTMLElement | undefined) => {
+    if (!el || !body) return;
+    const bodyRect = body.getBoundingClientRect();
+    const elRect = el.getBoundingClientRect();
+    const stickyOffset = 44;
+    const top = Math.max(0, body.scrollTop + (elRect.top - bodyRect.top) - stickyOffset);
+    body.scrollTo({ top, behavior: "smooth" });
+  };
+
   const scrollToNextHunk = () => {
-    const list = body?.querySelectorAll("[data-hunk]");
-    if (!list?.length) return;
+    const list = getNavTargets();
+    if (!list.length) return;
     const nextIdx = (currentHunkIndex() + 1) % list.length;
     setCurrentHunkIndex(nextIdx);
-    list[nextIdx]?.scrollIntoView({ behavior: "smooth", block: "start" });
+    scrollBodyToElement(list[nextIdx]);
   };
 
   const scrollToPrevHunk = () => {
-    const list = body?.querySelectorAll("[data-hunk]");
-    if (!list?.length) return;
+    const list = getNavTargets();
+    if (!list.length) return;
     const prevIdx = (currentHunkIndex() - 1 + list.length) % list.length;
     setCurrentHunkIndex(prevIdx);
-    list[prevIdx]?.scrollIntoView({ behavior: "smooth", block: "start" });
+    scrollBodyToElement(list[prevIdx]);
   };
 
   const copyDiff = () => {
@@ -213,7 +236,13 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
               onScrollToNextHunk={scrollToNextHunk}
               onCopyDiff={copyDiff}
               isCopied={copied()}
-              onClose={() => repoStore.clearFileDiff()}
+              onClose={() => {
+                if (props.onClose) {
+                  props.onClose();
+                } else {
+                  repoStore.clearFileDiff();
+                }
+              }}
             />
           </Show>
 
@@ -263,6 +292,7 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
                         section={section}
                         isCollapsed={collapsedFileIds().has(section.id)}
                         viewLayout={viewLayout()}
+                        collapseUnchanged={collapseUnchanged()}
                         onToggleCollapse={() => toggleFileCollapse(section.id)}
                       />
                     )}

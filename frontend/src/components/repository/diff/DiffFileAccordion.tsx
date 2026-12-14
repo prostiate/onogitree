@@ -12,6 +12,7 @@ interface DiffFileAccordionProps {
   section: FileDiffSection;
   isCollapsed: boolean;
   viewLayout: "inline" | "split";
+  collapseUnchanged?: boolean;
   onToggleCollapse: () => void;
 }
 
@@ -38,9 +39,36 @@ function isNoiseHeader(line: string, type: string): boolean {
 }
 
 export const DiffFileAccordion: Component<DiffFileAccordionProps> = (props) => {
-  const visibleLines = createMemo(() =>
-    props.section.lines.filter((l) => !isNoiseHeader(l.line, l.type)),
-  );
+  const visibleLines = createMemo(() => {
+    const cleaned = props.section.lines.filter(
+      (l) => !isNoiseHeader(l.line, l.type),
+    );
+    if (!props.collapseUnchanged) return cleaned;
+    // When Collapse Unchanged is active, trim long context runs (> 6 lines) down to 2 lines of context on each side.
+    const out: typeof cleaned = [];
+    let i = 0;
+    while (i < cleaned.length) {
+      if (cleaned[i].type !== "context") {
+        out.push(cleaned[i++]);
+        continue;
+      }
+      const start = i;
+      while (i < cleaned.length && cleaned[i].type === "context") i++;
+      const runLen = i - start;
+      if (runLen <= 6) {
+        for (let k = start; k < i; k++) out.push(cleaned[k]);
+      } else {
+        out.push(cleaned[start], cleaned[start + 1]);
+        out.push({
+          id: -(start + 1),
+          type: "header",
+          line: `⋯ ${runLen - 4} unchanged lines collapsed`,
+        });
+        out.push(cleaned[i - 2], cleaned[i - 1]);
+      }
+    }
+    return out;
+  });
   const hunkMeta = createMemo(() => {
     const indexById = new Map<number, number>();
     let total = 0;
@@ -56,7 +84,10 @@ export const DiffFileAccordion: Component<DiffFileAccordionProps> = (props) => {
   );
 
   return (
-    <div class="rounded border border-theme-border overflow-clip bg-theme-canvas">
+    <div
+      data-diff-file={props.section.filePath}
+      class="rounded border border-theme-border overflow-clip bg-theme-canvas"
+    >
       {/* Sticky File Accordion Header */}
       <button
         type="button"
