@@ -1,0 +1,95 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+
+	"onogitree/backend/workspace"
+)
+
+// ListRepoDirectory lists the immediate children of a repository directory.
+func (a *App) ListRepoDirectory(repoPath string, relDir string, showHidden bool) ([]workspace.FileEntry, error) {
+	return workspace.ListDirectory(a.ctx, repoPath, relDir, showHidden)
+}
+
+// ReadRepoFile reads a regular repository file up to maxBytes.
+func (a *App) ReadRepoFile(repoPath string, relPath string, maxBytes int64) (*workspace.FileContentResult, error) {
+	return workspace.ReadFileSafe(repoPath, relPath, maxBytes)
+}
+
+// IndexWorkspaceFiles builds the quick-open file index for the selected repositories.
+func (a *App) IndexWorkspaceFiles(repoPaths []string, maxFilesPerRepo int) ([]workspace.IndexedFile, error) {
+	return workspace.IndexWorkspaceFiles(a.ctx, repoPaths, maxFilesPerRepo)
+}
+
+// OpenFileInExternalEditor opens a repository file in a supported editor.
+func (a *App) OpenFileInExternalEditor(repoPath, relPath, editorCmd string) error {
+	editor := strings.TrimSpace(editorCmd)
+	switch editor {
+	case "code", "code-insiders", "cursor", "zed", "nvim":
+	default:
+		return fmt.Errorf("unsupported external editor %q", editor)
+	}
+
+	path, err := externalEditorFile(repoPath, relPath)
+	if err != nil {
+		return err
+	}
+	args := []string{path}
+	if editor == "nvim" && runtime.GOOS == "linux" {
+		nvim, err := exec.LookPath(editor)
+		if err != nil {
+			return fmt.Errorf("find Neovim: %w", err)
+		}
+		editor, args = "x-terminal-emulator", []string{"-e", nvim, path}
+	}
+
+	executable := editor
+	if runtime.GOOS == "windows" {
+		executable += ".exe"
+	}
+	cmd := exec.CommandContext(a.ctx, executable, args...)
+	if editor == "nvim" {
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	}
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("start external editor %q: %w", editor, err)
+	}
+	go func() { _ = cmd.Wait() }()
+	return nil
+}
+
+func externalEditorFile(repoPath, relPath string) (string, error) {
+	rel := filepath.Clean(relPath)
+	if !filepath.IsLocal(rel) {
+		return "", fmt.Errorf("path %q is outside repository", relPath)
+	}
+	root, err := filepath.Abs(repoPath)
+	if err != nil {
+		return "", err
+	}
+	root, err = filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", err
+	}
+	target, err := filepath.EvalSymlinks(filepath.Join(root, rel))
+	if err != nil {
+		return "", err
+	}
+	resolvedRel, err := filepath.Rel(root, target)
+	if err != nil || !filepath.IsLocal(resolvedRel) {
+		return "", fmt.Errorf("path %q is outside repository", relPath)
+	}
+	info, err := os.Stat(target)
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() {
+		return "", fmt.Errorf("repository path %q is not a regular file", relPath)
+	}
+	return target, nil
+}
