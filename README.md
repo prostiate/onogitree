@@ -20,7 +20,7 @@
 
 | Area | What You Get |
 | :--- | :--- |
-| **Multi-Repo Workspace** | Manage 10–30+ repositories in one window with checkboxes, single-repo focus, live dirty/ahead/behind telemetry, and persisted UI layout across restarts. |
+| **Multi-Repo Workspaces** | VS Code-style **Workspace Switcher** with **Save Workspace As**, **New / Rename / Delete / Close Workspace**, Welcome screen, portable **`.onogitree-workspace`** export/import, checkboxes, live dirty/ahead/behind telemetry, and persisted UI layout across restarts. |
 | **Parallel Batch Git** | Non-blocking **Pull All**, **Fetch All**, and **Push All** using Go goroutine worker pools, plus a **Batch Push Review Modal** so nothing is pushed blind. |
 | **Unified & Grouped History** | Consistent **Timeline** and **Grouped** commit views for single or multiple repos with `25 / 50 / 100` commit limit toggle, **Current / All branches** scope (excluding hidden tool refs, showing branch pills), searchable repo filter, double-click commit to open diff tab, and an inline **Commit Diff Inspector** with **Scroll to commit**, **Maximize**, and **Move to New Tab**. |
 | **VS Code-Style Tabs & Splits** | Unlimited 4-way recursive splits (**Left / Right / Up / Down** via drag-and-drop overlays or right-click on the split button), preview tabs (*italic* on single-click, double-click to pin), right-click tab menus, and `Ctrl+Tab` / `Ctrl+Shift+Tab` / `Ctrl+1..9` navigation. |
