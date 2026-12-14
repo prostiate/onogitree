@@ -27,7 +27,15 @@ export function createWorkspaceStore(
   const [openTabs, setOpenTabs] = createSignal<WorkspaceTab[]>([]);
   const [activeTabId, setActiveTabId] = createSignal<string | null>(null);
 
-  const repoPaths = createMemo(() => repositories().map((repo) => repo.path));
+  const repoPaths = createMemo(
+    () => repositories().map((repo) => repo.path),
+    [],
+    {
+      equals: (previous, next) =>
+        previous.length === next.length &&
+        previous.every((path, index) => path === next[index]),
+    },
+  );
   const knownPaths = createMemo(() => new Set(repoPaths()));
   const checkedRepoPaths = createMemo(() =>
     checked().filter((path) => knownPaths().has(path)),
@@ -106,6 +114,11 @@ export function createWorkspaceStore(
     checkedRepoPaths,
     focusedRepoPath,
     previousCheckedRepoPaths,
+    previousEffectiveRepoPaths() {
+      if (focusedRepoPath() === null) return [];
+      const paths = previousCheckedRepoPaths();
+      return paths.length ? paths : repoPaths();
+    },
     effectiveRepoPaths,
     toggleRepoChecked,
     focusSingleRepo,

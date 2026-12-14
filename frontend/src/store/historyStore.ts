@@ -24,9 +24,13 @@ export function createHistoryStore() {
   const [repoFilter, setRepoFilter] = createSignal<string | null>(null);
   const [commits, setCommits] = createSignal<MultiRepoCommit[]>([]);
   const [repoErrors, setRepoErrors] = createSignal<RepoHistoryError[]>([]);
+  const [isLoadingHistory, setIsLoadingHistory] = createSignal(false);
   const [selectedCommit, setSelectedCommit] =
     createSignal<SelectedCommit | null>(null);
   const [commitDetail, setCommitDetail] = createSignal<CommitDetail | null>(
+    null,
+  );
+  const [commitDetailError, setCommitDetailError] = createSignal<string | null>(
     null,
   );
   const commitCache = new Map<
@@ -122,7 +126,18 @@ export function createHistoryStore() {
     return request;
   }
 
-  async function loadHistoryForSelection(repoPaths: readonly string[]) {
+  function clearSelectedCommit() {
+    batch(() => {
+      setSelectedCommit(null);
+      setCommitDetail(null);
+      setCommitDetailError(null);
+    });
+  }
+
+  async function loadHistoryForSelection(
+    repoPaths: readonly string[],
+    keepVisibleCommits = false,
+  ) {
     const paths = [...new Set(repoPaths)];
     activePaths = paths;
     const request = ++historyRequest;
@@ -134,11 +149,11 @@ export function createHistoryStore() {
     batch(() => {
       if (!paths.includes(repoFilter() ?? "")) setRepoFilter(null);
       if (!paths.includes(selectedCommit()?.repoPath ?? "")) {
-        setSelectedCommit(null);
-        setCommitDetail(null);
+        clearSelectedCommit();
       }
-      setCommits(cached ?? []);
+      if (!keepVisibleCommits || cached) setCommits(cached ?? []);
       setRepoErrors([]);
+      setIsLoadingHistory(paths.length > 0 && !cached);
     });
 
     if (!paths.length || cached) return;
@@ -153,18 +168,19 @@ export function createHistoryStore() {
       });
     } catch (err: unknown) {
       if (request !== historyRequest) return;
-      const message =
-        err instanceof Error ? err.message : "Failed to load commit history";
+      const message = errorMessage(err, "Failed to load commit history");
       batch(() => {
-        setCommits([]);
+        if (!keepVisibleCommits) setCommits([]);
         setRepoErrors(
           paths.map((p) => ({
             repoPath: p,
-            repoName: p.split("/").pop() || p,
+            repoName: p.split(/[\\/]/).filter(Boolean).at(-1) ?? p,
             error: message,
           })),
         );
       });
+    } finally {
+      if (request === historyRequest) setIsLoadingHistory(false);
     }
   }
 
@@ -173,9 +189,29 @@ export function createHistoryStore() {
     batch(() => {
       setSelectedCommit(selection);
       setCommitDetail(null);
+      setCommitDetailError(null);
     });
-    const detail = await WailsBridge.getCommitDetails(repoPath, hash);
-    if (selectedCommit() === selection) setCommitDetail(detail);
+    try {
+      const detail = await WailsBridge.getCommitDetails(repoPath, hash);
+      if (selectedCommit() !== selection) return;
+      if (detail) setCommitDetail(detail);
+      else setCommitDetailError("Commit details are unavailable.");
+    } catch (err: unknown) {
+      if (selectedCommit() === selection) {
+        setCommitDetailError(
+          errorMessage(err, "Failed to load commit details"),
+        );
+      }
+    }
+  }
+
+  function invalidateRepoCache(repoPath: string) {
+    commitCache.delete(repoPath);
+    pending.delete(repoPath);
+    if (activePaths.includes(repoPath)) {
+      historyRequest++;
+      setIsLoadingHistory(false);
+    }
   }
 
   return {
@@ -190,6 +226,9 @@ export function createHistoryStore() {
     groupedCommits,
     selectedCommit,
     commitDetail,
+    commitDetailError,
+    clearSelectedCommit,
+    isLoadingHistory,
     repoErrors,
     commitCache: commitCache as ReadonlyMap<
       string,
@@ -207,12 +246,19 @@ export function createHistoryStore() {
     getCommitFileDiff(repoPath: string, hash: string, filePath: string) {
       return WailsBridge.getCommitFileDiff(repoPath, hash, filePath);
     },
-    invalidateRepoCache(repoPath: string) {
-      commitCache.delete(repoPath);
-      pending.delete(repoPath);
-      if (activePaths.includes(repoPath)) historyRequest++;
+    invalidateRepoCache,
+    async refreshHistoryForRepo(repoPath: string) {
+      invalidateRepoCache(repoPath);
+      if (activePaths.includes(repoPath)) {
+        await loadHistoryForSelection(activePaths, true);
+      }
     },
   };
+}
+
+function errorMessage(err: unknown, fallback: string) {
+  if (err instanceof Error) return err.message;
+  return typeof err === "string" ? err : fallback;
 }
 
 export const historyStore = createRoot(createHistoryStore);

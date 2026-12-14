@@ -331,7 +331,7 @@ export const WailsBridge = {
       return await App.GetCommitFileDiff(repoPath, commitHash, filePath);
     } catch (err) {
       console.error("GetCommitFileDiff error:", err);
-      return "";
+      throw err;
     }
   },
 

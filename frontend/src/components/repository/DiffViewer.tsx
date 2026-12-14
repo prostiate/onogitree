@@ -3,19 +3,26 @@ import {
   createSignal,
   createEffect,
   createMemo,
+  on,
   Show,
   For,
 } from "solid-js";
 import { Check, RotateCcw } from "lucide-solid";
-import { repoStore } from "../../store/repoStore";
+import { repoStore, type DiffSelection } from "../../store/repoStore";
 import { settingsStore } from "../../store/settingsStore";
 import { ParsedLine } from "./diff/DiffInlineRow";
 import { FileDiffSection, DiffFileAccordion } from "./diff/DiffFileAccordion";
 import { DiffHeader } from "./diff/DiffHeader";
 
-export const DiffViewer: Component = () => {
+interface DiffViewerProps {
+  target?: DiffSelection & { repoPath: string };
+  embedded?: boolean;
+}
+
+export const DiffViewer: Component<DiffViewerProps> = (props) => {
   const [diffContent, setDiffContent] = createSignal<string>("");
   const [isLoadingDiff, setIsLoadingDiff] = createSignal<boolean>(false);
+  const [diffError, setDiffError] = createSignal<string | null>(null);
   const [copied, setCopied] = createSignal<boolean>(false);
   const [currentHunkIndex, setCurrentHunkIndex] = createSignal<number>(0);
   const [collapsedFileIds, setCollapsedFileIds] = createSignal<Set<string>>(
@@ -23,70 +30,66 @@ export const DiffViewer: Component = () => {
   );
 
   let requestId = 0;
-  let lastLoadedKey = "";
+  let body: HTMLDivElement | undefined;
 
-  const selectedDiff = () => repoStore.selectedFileDiff();
-  const activeRepo = () => repoStore.selectedRepo();
+  const selectedDiff = () => props.target ?? repoStore.selectedFileDiff();
+  const activeRepo = () =>
+    repoStore
+      .repositories()
+      .find((repo) => repo.path === selectedDiff()?.repoPath) ?? null;
   const viewLayout = () => settingsStore.settings().diffViewLayout || "inline";
 
   // Stable memoized diff target key to prevent background poll cascades
-  const diffTarget = createMemo(() => {
-    const diff = selectedDiff();
-    const repo = activeRepo();
-    if (!diff || !repo) return null;
-    return {
-      repoPath: repo.path,
-      filePath: diff.filePath,
-      staged: diff.staged,
-      commitHash: diff.commitHash,
-      key: `${repo.path}::${diff.commitHash || (diff.staged ? "staged" : "unstaged")}::${diff.filePath}`,
-    };
-  });
+  const diffTarget = createMemo(
+    () => {
+      const diff = selectedDiff();
+      return diff;
+    },
+    null,
+    {
+      equals: (previous, next) =>
+        previous?.repoPath === next?.repoPath &&
+        previous?.filePath === next?.filePath &&
+        previous?.staged === next?.staged &&
+        previous?.commitHash === next?.commitHash,
+    },
+  );
 
-  // Non-destructive, glitch-free diff loader
-  createEffect(async () => {
-    const target = diffTarget();
-    if (!target) {
+  createEffect(
+    on(diffTarget, async (target) => {
+      const currentReq = ++requestId;
+      setDiffError(null);
       setDiffContent("");
-      lastLoadedKey = "";
-      return;
-    }
-
-    // Stable identity check: If same diff key is already loaded, avoid resetting DOM / scroll
-    if (target.key === lastLoadedKey && diffContent().length > 0) {
-      return;
-    }
-
-    const currentReq = ++requestId;
-
-    // Only set full loader if switching to a completely new diff key with no content yet
-    if (target.key !== lastLoadedKey) {
-      setIsLoadingDiff(true);
-    }
-
-    try {
-      const content = await repoStore.getDiff(
-        target.repoPath,
-        target.filePath,
-        target.staged,
-        target.commitHash,
-      );
-      if (currentReq === requestId) {
-        setDiffContent(content);
-        lastLoadedKey = target.key;
-        setCollapsedFileIds(new Set<string>());
-      }
-    } catch (err) {
-      if (currentReq === requestId) {
-        console.error("Failed to load diff:", err);
-        setDiffContent("Error loading diff.");
-      }
-    } finally {
-      if (currentReq === requestId) {
+      setCurrentHunkIndex(0);
+      if (!target) {
         setIsLoadingDiff(false);
+        return;
       }
-    }
-  });
+
+      setIsLoadingDiff(true);
+      try {
+        const content = await repoStore.getDiff(
+          target.repoPath,
+          target.filePath,
+          target.staged,
+          target.commitHash,
+        );
+        if (currentReq === requestId) {
+          setDiffContent(content);
+          setCollapsedFileIds(new Set<string>());
+        }
+      } catch (err) {
+        if (currentReq === requestId) {
+          console.error("Failed to load diff:", err);
+          setDiffError(err instanceof Error ? err.message : String(err));
+        }
+      } finally {
+        if (currentReq === requestId) {
+          setIsLoadingDiff(false);
+        }
+      }
+    }),
+  );
 
   // Parse raw git diff stream into distinct FileDiffSection[]
   const fileSections = createMemo<FileDiffSection[]>(() => {
@@ -229,16 +232,16 @@ export const DiffViewer: Component = () => {
   };
 
   const scrollToNextHunk = () => {
-    const list = document.querySelectorAll("[data-hunk]");
-    if (list.length === 0) return;
+    const list = body?.querySelectorAll("[data-hunk]");
+    if (!list?.length) return;
     const nextIdx = (currentHunkIndex() + 1) % list.length;
     setCurrentHunkIndex(nextIdx);
     list[nextIdx]?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const scrollToPrevHunk = () => {
-    const list = document.querySelectorAll("[data-hunk]");
-    if (list.length === 0) return;
+    const list = body?.querySelectorAll("[data-hunk]");
+    if (!list?.length) return;
     const prevIdx = (currentHunkIndex() - 1 + list.length) % list.length;
     setCurrentHunkIndex(prevIdx);
     list[prevIdx]?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -253,65 +256,75 @@ export const DiffViewer: Component = () => {
   return (
     <Show when={selectedDiff()}>
       {(diff) => (
-        <div class="flex-1 flex flex-col h-full bg-[#0B0E14] text-gray-200 overflow-hidden select-none relative">
+        <div class="flex-1 min-h-0 flex flex-col bg-theme-canvas text-theme-text overflow-hidden select-none">
           {/* Header */}
-          <DiffHeader
-            diff={diff()}
-            activeRepo={activeRepo()}
-            filesCount={fileSections().length}
-            isAllExpanded={isAllFilesExpanded()}
-            onToggleExpandAll={toggleExpandAllFiles}
-            onExpandAll={expandAllFiles}
-            onCollapseAll={collapseAllFiles}
-            onScrollToPrevHunk={scrollToPrevHunk}
-            onScrollToNextHunk={scrollToNextHunk}
-            onCopyDiff={copyDiff}
-            isCopied={copied()}
-            onClose={() => repoStore.clearFileDiff()}
-          />
-
-          {/* Top Subtle Loading Indicator Bar (does not destroy DOM or scroll) */}
-          <Show when={isLoadingDiff() && diffContent().length > 0}>
-            <div class="absolute top-[49px] left-0 right-0 h-0.5 bg-indigo-500/20 overflow-hidden z-20">
-              <div class="h-full bg-indigo-500 animate-pulse w-full" />
-            </div>
+          <Show when={!props.embedded}>
+            <DiffHeader
+              diff={diff()}
+              activeRepo={activeRepo()}
+              filesCount={fileSections().length}
+              isAllExpanded={isAllFilesExpanded()}
+              onToggleExpandAll={toggleExpandAllFiles}
+              onExpandAll={expandAllFiles}
+              onCollapseAll={collapseAllFiles}
+              onScrollToPrevHunk={scrollToPrevHunk}
+              onScrollToNextHunk={scrollToNextHunk}
+              onCopyDiff={copyDiff}
+              isCopied={copied()}
+              onClose={() => repoStore.clearFileDiff()}
+            />
           </Show>
 
           {/* Content Body */}
-          <div class="flex-1 overflow-auto p-4 space-y-4 font-mono text-xs select-text leading-relaxed">
+          <div
+            ref={body}
+            class="flex-1 overflow-auto p-3 space-y-3 font-mono text-xs select-text leading-relaxed"
+          >
             <Show
-              when={diffContent().length > 0 || !isLoadingDiff()}
+              when={!isLoadingDiff()}
               fallback={
                 <div class="flex items-center justify-center h-full text-gray-500 gap-2 font-sans">
                   <RotateCcw class="w-4 h-4 animate-spin text-indigo-400" />
-                  <span>Loading diff stream...</span>
+                  <span role="status">Loading diff…</span>
                 </div>
               }
             >
               <Show
-                when={fileSections().length > 0}
+                when={!diffError()}
                 fallback={
-                  <div class="flex flex-col items-center justify-center h-full text-gray-500 gap-2 font-sans">
-                    <Check class="w-8 h-8 text-emerald-400 opacity-60" />
-                    <p class="font-semibold text-gray-300">
-                      No differences detected
-                    </p>
-                    <p class="text-xs">
-                      File content matches the Git index or HEAD.
-                    </p>
-                  </div>
+                  <p
+                    role="alert"
+                    class="font-sans text-meta text-theme-deleted break-words"
+                  >
+                    Could not load the diff. {diffError()}
+                  </p>
                 }
               >
-                <For each={fileSections()}>
-                  {(section) => (
-                    <DiffFileAccordion
-                      section={section}
-                      isCollapsed={collapsedFileIds().has(section.id)}
-                      viewLayout={viewLayout()}
-                      onToggleCollapse={() => toggleFileCollapse(section.id)}
-                    />
-                  )}
-                </For>
+                <Show
+                  when={fileSections().length > 0}
+                  fallback={
+                    <div class="flex flex-col items-center justify-center h-full text-gray-500 gap-2 font-sans">
+                      <Check class="w-8 h-8 text-emerald-400 opacity-60" />
+                      <p class="font-semibold text-gray-300">
+                        No differences detected
+                      </p>
+                      <p class="text-xs" hidden={!!diff().commitHash}>
+                        File content matches the Git index or HEAD.
+                      </p>
+                    </div>
+                  }
+                >
+                  <For each={fileSections()}>
+                    {(section) => (
+                      <DiffFileAccordion
+                        section={section}
+                        isCollapsed={collapsedFileIds().has(section.id)}
+                        viewLayout={viewLayout()}
+                        onToggleCollapse={() => toggleFileCollapse(section.id)}
+                      />
+                    )}
+                  </For>
+                </Show>
               </Show>
             </Show>
           </div>

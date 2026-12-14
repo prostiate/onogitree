@@ -11,264 +11,245 @@ import {
   Trash2,
   Copy,
 } from "lucide-solid";
-import { RepoStatus } from "../../types/git";
+import type { RepoStatus } from "../../types/git";
 import { repoStore } from "../../store/repoStore";
 import { batchStore } from "../../store/batchStore";
-import { ContextMenu, MenuItem } from "../common/ContextMenu";
+import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 
 interface RepoRowProps {
   repo: RepoStatus;
   isSelected: boolean;
+  isChecked: boolean;
+  onToggleChecked: () => void;
   onSelect: () => void;
   onBranchClick: () => void;
 }
+
+const iconButton =
+  "shrink-0 cursor-pointer rounded p-0.5 text-theme-muted hover:bg-theme-hover hover:text-theme-text";
 
 export const RepoRow: Component<RepoRowProps> = (props) => {
   const [contextMenuPos, setContextMenuPos] = createSignal<{
     x: number;
     y: number;
   } | null>(null);
-
   const batchEvent = () => batchStore.progressEvents()[props.repo.id];
-
-  const handleContextMenu = (e: MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setContextMenuPos({ x: e.clientX, y: e.clientY });
-  };
+  const pinLabel = () =>
+    props.repo.isPinned ? "Unpin repository" : "Pin repository to top";
+  const autoFetchLabel = () =>
+    props.repo.autoFetchEnabled ? "Disable auto-fetch" : "Enable auto-fetch";
 
   const menuItems = (): MenuItem[] => [
     {
       id: "open-folder",
       label: "Open in File Manager",
-      icon: <FolderOpen class="w-3.5 h-3.5 text-amber-400" />,
+      icon: <FolderOpen size={14} class="text-theme-accent" />,
       onClick: () => repoStore.openPath(props.repo.path),
     },
     {
       id: "copy-path",
       label: "Copy Path",
-      icon: <Copy class="w-3.5 h-3.5 text-gray-400" />,
+      icon: <Copy size={14} />,
       onClick: () => navigator.clipboard.writeText(props.repo.path),
     },
     { id: "div-1", label: "", divider: true },
     {
       id: "refresh",
       label: "Refresh Status",
-      icon: <RefreshCw class="w-3.5 h-3.5 text-indigo-400" />,
+      icon: <RefreshCw size={14} class="text-theme-accent" />,
       onClick: () => repoStore.refreshRepo(props.repo.path),
     },
     {
       id: "pin",
-      label: props.repo.isPinned ? "Unpin Repository" : "Pin Repository to Top",
-      icon: <Pin class="w-3.5 h-3.5 text-indigo-400" />,
+      label: pinLabel(),
+      icon: <Pin size={14} class="text-theme-accent" />,
       onClick: () => repoStore.togglePin(props.repo.id),
     },
     {
       id: "autofetch",
-      label: props.repo.autoFetchEnabled
-        ? "Disable Auto-Fetch"
-        : "Enable Auto-Fetch",
-      icon: <Radio class="w-3.5 h-3.5 text-cyan-400" />,
+      label: autoFetchLabel(),
+      icon: <Radio size={14} class="text-theme-accent" />,
       onClick: () => repoStore.toggleAutoFetch(props.repo.id),
     },
     { id: "div-3", label: "", divider: true },
     {
       id: "remove",
       label: "Remove from Workspace",
-      icon: <Trash2 class="w-3.5 h-3.5 text-rose-400" />,
+      icon: <Trash2 size={14} class="text-theme-deleted" />,
       danger: true,
       onClick: () => repoStore.removeRepository(props.repo.id),
     },
   ];
 
   return (
-    <>
-      <div
-        onClick={props.onSelect}
-        onContextMenu={handleContextMenu}
-        class={`group px-3 py-2.5 border-b border-carbon-border/70 cursor-pointer select-none transition-all flex flex-col gap-1.5 text-xs ${
-          props.isSelected
-            ? "bg-[#161B2B] border-l-2 border-l-indigo-400 shadow-sm"
-            : "hover:bg-[#151924] bg-carbon-base"
-        }`}
-      >
-        {/* Line 1: Main Header (Pin, Repo Name, Status Indicators, Actions) */}
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                void repoStore.togglePin(props.repo.id);
-              }}
-              class={`p-0.5 rounded transition-opacity ${
-                props.repo.isPinned
-                  ? "text-indigo-400 opacity-100"
-                  : "text-gray-500 opacity-0 group-hover:opacity-100 hover:text-gray-300"
-              }`}
-              title={
-                props.repo.isPinned
-                  ? "Unpin repository"
-                  : "Pin repository to top"
-              }
-            >
-              <Pin class="w-3.5 h-3.5 rotate-45" />
-            </button>
-
-            <span
-              class="font-bold text-gray-100 truncate text-[13px] tracking-tight"
-              title={props.repo.path}
-            >
-              {props.repo.name}
-            </span>
-
-            {/* Dirty indicator */}
-            <Show when={props.repo.isDirty}>
-              <span
-                class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse flex-shrink-0"
-                title="Uncommitted changes"
-              />
-            </Show>
-          </div>
-
-          {/* Right side of Line 1: Conflict / Auth Badges / Hover Action Buttons */}
-          <div class="flex items-center gap-1.5 flex-shrink-0">
-            {/* Real-time batch progress state */}
-            <Show when={batchEvent()}>
-              {(event) => (
-                <Show when={event().status === "running"}>
-                  <span title={event().message}>
-                    <RefreshCw class="w-3 h-3 text-cyan-400 animate-spin" />
-                  </span>
-                </Show>
-              )}
-            </Show>
-
-            {/* Conflict Badge */}
-            <Show
-              when={
-                props.repo.hasConflicts || batchEvent()?.status === "conflict"
-              }
-            >
-              <span class="flex items-center gap-0.5 px-1.5 py-0.2 bg-rose-500/20 border border-rose-500/40 text-rose-400 rounded text-[9.5px] font-bold animate-pulse">
-                <AlertTriangle class="w-2.5 h-2.5" />
-                <span>Conflict</span>
-              </span>
-            </Show>
-
-            {/* Auth Required Badge */}
-            <Show when={batchEvent()?.status === "auth_required"}>
-              <span class="flex items-center gap-0.5 px-1.5 py-0.2 bg-amber-500/20 border border-amber-500/40 text-amber-400 rounded text-[9.5px] font-bold">
-                <Key class="w-2.5 h-2.5" />
-                <span>Auth</span>
-              </span>
-            </Show>
-
-            {/* Quick action buttons on hover */}
-            <div class="opacity-0 group-hover:opacity-100 flex items-center gap-0.5 transition-opacity">
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void repoStore.refreshRepo(props.repo.path);
-                }}
-                class="p-1 hover:bg-carbon-border rounded text-gray-400 hover:text-gray-200"
-                title="Refresh repository status"
-              >
-                <RefreshCw
-                  class={`w-3 h-3 ${
-                    repoStore.isRefreshingRepo(props.repo.path)
-                      ? "animate-spin text-cyan-400"
-                      : ""
-                  }`}
-                />
-              </button>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void repoStore.removeRepository(props.repo.id);
-                }}
-                class="p-1 hover:bg-carbon-border rounded text-gray-500 hover:text-rose-400"
-                title="Remove repository"
-              >
-                <X class="w-3 h-3" />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Line 2: Branch Badge + Ahead/Behind Counters (Left) + Last Fetch & AutoFetch (Right) */}
-        <div class="flex items-center justify-between gap-2 pl-5">
-          {/* Branch Pill & Repositioned Sync Indicators */}
-          <div class="flex items-center gap-1.5 min-w-0">
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                props.onBranchClick();
-              }}
-              class="flex items-center gap-1.5 px-2 py-0.5 bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/35 rounded text-[11px] font-mono text-indigo-300 font-bold transition-all cursor-pointer shadow-xs truncate max-w-[155px]"
-              title="Click to switch branch"
-            >
-              <GitBranch class="w-3 h-3 text-indigo-400 flex-shrink-0 stroke-[2.5]" />
-              <span class="truncate">{props.repo.currentBranch}</span>
-            </button>
-
-            {/* Repositioned Ahead Counter (+3↑) */}
-            <Show when={props.repo.aheadCount > 0}>
-              <span
-                class="px-1.5 py-0.5 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 rounded font-mono text-[10px] font-bold tabular-nums flex-shrink-0 shadow-xs"
-                title={`${props.repo.aheadCount} unpushed commits`}
-              >
-                +{props.repo.aheadCount}↑
-              </span>
-            </Show>
-
-            {/* Repositioned Behind Counter (~1↓) */}
-            <Show when={props.repo.behindCount > 0}>
-              <span
-                class="px-1.5 py-0.5 bg-amber-500/15 border border-amber-500/30 text-amber-400 rounded font-mono text-[10px] font-bold tabular-nums flex-shrink-0 shadow-xs"
-                title={`${props.repo.behindCount} commits behind`}
-              >
-                ~{props.repo.behindCount}↓
-              </span>
-            </Show>
-          </div>
-
-          {/* Metadata: Last Fetched & Auto-Fetch */}
-          <div class="flex items-center gap-1.5 text-[10px] font-mono text-gray-400 flex-shrink-0">
-            <span class="truncate opacity-75">{props.repo.lastFetchedAt}</span>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                void repoStore.toggleAutoFetch(props.repo.id);
-              }}
-              class={`p-0.5 rounded transition-colors cursor-pointer ${
-                props.repo.autoFetchEnabled
-                  ? "text-cyan-400 opacity-90 hover:opacity-100"
-                  : "text-gray-600 opacity-40 hover:opacity-80"
-              }`}
-              title={
-                props.repo.autoFetchEnabled
-                  ? "Auto-fetch enabled"
-                  : "Auto-fetch disabled"
-              }
-            >
-              <Radio class="w-3 h-3" />
-            </button>
-          </div>
-        </div>
+    <div
+      onContextMenu={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setContextMenuPos({ x: event.clientX, y: event.clientY });
+      }}
+      class="group grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 gap-y-1 border-b border-l border-theme-border px-2 py-1.5"
+      classList={{
+        "bg-theme-accent-soft border-l-theme-accent": props.isSelected,
+        "border-l-transparent": !props.isSelected,
+      }}
+    >
+      <input
+        type="checkbox"
+        aria-label={`Select ${props.repo.name}`}
+        title={props.repo.path}
+        checked={props.isChecked}
+        onChange={props.onToggleChecked}
+        class="size-3.5 self-center cursor-pointer accent-theme-accent"
+      />
+      <div class="flex min-w-0 items-center gap-1.5">
+        <button
+          type="button"
+          aria-current={props.isSelected ? "true" : undefined}
+          title={props.repo.path}
+          onClick={props.onSelect}
+          class="min-w-0 flex-1 cursor-pointer truncate rounded px-0.5 text-left text-row font-semibold hover:bg-theme-hover"
+        >
+          {props.repo.name}
+        </button>
+        <Show when={props.repo.isDirty}>
+          <span
+            class="size-1.5 shrink-0 rounded-full bg-theme-modified"
+            role="img"
+            aria-label="Uncommitted changes"
+            title="Uncommitted changes"
+          />
+        </Show>
+        <Show when={batchEvent()?.status === "running"}>
+          <span
+            title={batchEvent()?.message}
+            aria-label="Git operation running"
+            role="status"
+          >
+            <RefreshCw
+              size={13}
+              class="motion-safe:animate-spin text-theme-accent"
+            />
+          </span>
+        </Show>
+        <Show
+          when={props.repo.hasConflicts || batchEvent()?.status === "conflict"}
+        >
+          <span class="flex items-center gap-1 rounded bg-theme-deleted-bg px-1 text-meta text-theme-deleted">
+            <AlertTriangle size={12} aria-hidden="true" />
+            Conflict
+          </span>
+        </Show>
+        <Show when={batchEvent()?.status === "auth_required"}>
+          <span
+            title="Authentication required"
+            class="flex items-center gap-1 rounded bg-theme-modified-bg px-1 text-meta text-theme-modified"
+          >
+            <Key size={12} aria-hidden="true" />
+            Auth
+          </span>
+        </Show>
+        <button
+          type="button"
+          class={iconButton}
+          onClick={() => void repoStore.togglePin(props.repo.id)}
+          aria-pressed={props.repo.isPinned}
+          aria-label={pinLabel()}
+          title={pinLabel()}
+        >
+          <Pin
+            size={13}
+            classList={{ "text-theme-accent": props.repo.isPinned }}
+          />
+        </button>
+        <button
+          type="button"
+          class={iconButton}
+          onClick={() => void repoStore.refreshRepo(props.repo.path)}
+          aria-label="Refresh repository status"
+          title="Refresh repository status"
+        >
+          <RefreshCw
+            size={13}
+            classList={{
+              "motion-safe:animate-spin text-theme-accent":
+                repoStore.isRefreshingRepo(props.repo.path),
+            }}
+          />
+        </button>
+        <button
+          type="button"
+          class={iconButton}
+          onClick={() => void repoStore.removeRepository(props.repo.id)}
+          aria-label="Remove repository"
+          title="Remove repository"
+        >
+          <X size={13} />
+        </button>
       </div>
 
-      {/* Context Menu */}
+      <div class="col-start-2 flex min-w-0 items-center gap-1.5 text-meta">
+        <button
+          type="button"
+          onClick={props.onBranchClick}
+          class="flex min-w-0 max-w-40 cursor-pointer items-center gap-1 rounded bg-theme-elevated px-1.5 py-0.5 font-mono text-theme-text hover:bg-theme-hover"
+          title={`Switch branch from ${props.repo.currentBranch}`}
+        >
+          <GitBranch
+            size={13}
+            class="shrink-0 text-theme-accent"
+            aria-hidden="true"
+          />
+          <span class="truncate">{props.repo.currentBranch}</span>
+        </button>
+        <Show when={props.repo.aheadCount > 0}>
+          <span
+            class="shrink-0 tabular-nums text-theme-added"
+            title={`${props.repo.aheadCount} unpushed commits`}
+          >
+            +{props.repo.aheadCount}↑
+          </span>
+        </Show>
+        <Show when={props.repo.behindCount > 0}>
+          <span
+            class="shrink-0 tabular-nums text-theme-modified"
+            title={`${props.repo.behindCount} commits behind`}
+          >
+            ~{props.repo.behindCount}↓
+          </span>
+        </Show>
+        <span
+          class="ml-auto min-w-0 truncate text-theme-muted"
+          title={props.repo.lastFetchedAt}
+        >
+          {props.repo.lastFetchedAt}
+        </span>
+        <button
+          type="button"
+          class={iconButton}
+          aria-pressed={props.repo.autoFetchEnabled}
+          aria-label={autoFetchLabel()}
+          title={autoFetchLabel()}
+          onClick={() => void repoStore.toggleAutoFetch(props.repo.id)}
+        >
+          <Radio
+            size={13}
+            classList={{ "text-theme-accent": props.repo.autoFetchEnabled }}
+          />
+        </button>
+      </div>
+
       <Show when={contextMenuPos()}>
-        {(pos) => (
+        {(position) => (
           <ContextMenu
-            x={pos().x}
-            y={pos().y}
-            isOpen={true}
+            x={position().x}
+            y={position().y}
+            isOpen
             items={menuItems()}
             onClose={() => setContextMenuPos(null)}
           />
         )}
       </Show>
-    </>
+    </div>
   );
 };

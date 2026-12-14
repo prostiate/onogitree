@@ -10,6 +10,34 @@ const repos = [
 ];
 
 describe("workspaceStore", () => {
+  it("offers a return to the implicit all-repository view after focusing", () =>
+    createRoot((dispose) => {
+      const store = createWorkspaceStore(() => repos);
+      store.focusSingleRepo("/repo2");
+      expect(store.previousEffectiveRepoPaths?.()).toEqual([
+        "/repo1",
+        "/repo2",
+        "/repo3",
+        "/repo4",
+      ]);
+      store.restoreMultiSelect();
+      expect(store.effectiveRepoPaths()).toHaveLength(4);
+      expect(store.checkedRepoPaths()).toEqual([]);
+      dispose();
+    }));
+
+  it("keeps the effective path list stable across status-only refreshes", () =>
+    createRoot((dispose) => {
+      const [repositories, setRepositories] = createSignal(repos);
+      const store = createWorkspaceStore(repositories);
+      const paths = store.effectiveRepoPaths();
+      setRepositories(
+        repos.map((repo) => ({ ...repo, isDirty: !repo.isDirty })),
+      );
+      expect(store.effectiveRepoPaths()).toBe(paths);
+      dispose();
+    }));
+
   it("uses the three checked repositories", () =>
     createRoot((dispose) => {
       const store = createWorkspaceStore(() => repos);

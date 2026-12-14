@@ -13,12 +13,17 @@ export const CommitComposer: Component<CommitComposerProps> = (props) => {
   const [commitMessage, setCommitMessage] = createSignal<string>("");
   const [isAmending, setIsAmending] = createSignal<boolean>(false);
   const [showCommitMenu, setShowCommitMenu] = createSignal<boolean>(false);
-  let commitMenuRef: HTMLDivElement | undefined;
+  const [isCommitting, setIsCommitting] = createSignal(false);
+  const canCommit = () =>
+    !isCommitting() &&
+    !props.repo.hasConflicts &&
+    (isAmending() || (props.stagedCount > 0 && !!commitMessage().trim()));
 
-  const handleCommit = async (amend: boolean = false) => {
+  const handleCommit = async () => {
+    if (!canCommit()) return;
+    const amend = isAmending();
     const msg = commitMessage().trim();
-    if (!msg && !amend) return;
-
+    setIsCommitting(true);
     try {
       await repoStore.commit(props.repo.path, msg, amend);
       setCommitMessage("");
@@ -26,6 +31,8 @@ export const CommitComposer: Component<CommitComposerProps> = (props) => {
       setShowCommitMenu(false);
     } catch (err) {
       console.error("Commit failed:", err);
+    } finally {
+      setIsCommitting(false);
     }
   };
 
@@ -35,7 +42,7 @@ export const CommitComposer: Component<CommitComposerProps> = (props) => {
       <Show when={props.repo.aheadCount > 0 || props.repo.behindCount > 0}>
         <button
           onClick={() => batchStore.setIsPushModalOpen(true)}
-          class="w-full flex items-center justify-center gap-2 py-1.5 px-3 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-semibold rounded text-xs transition-colors cursor-pointer shadow-sm"
+          class="w-full flex items-center justify-center gap-2 py-1.5 px-3 bg-theme-elevated hover:bg-theme-hover border border-theme-control-border text-theme-text font-semibold rounded text-meta cursor-pointer"
           title="Synchronize and push outgoing commits"
         >
           <RefreshCw class="w-3.5 h-3.5" />
@@ -51,37 +58,49 @@ export const CommitComposer: Component<CommitComposerProps> = (props) => {
       <div class="flex flex-col gap-1.5">
         <div class="relative">
           <textarea
+            aria-label={`Commit message for ${props.repo.name}`}
             placeholder={`Message (Ctrl+Enter to commit on "${props.repo.currentBranch}")`}
             value={commitMessage()}
+            readOnly={isCommitting()}
             onInput={(e) => setCommitMessage(e.currentTarget.value)}
             onKeyDown={(e) => {
               if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-                void handleCommit(isAmending());
+                e.preventDefault();
+                void handleCommit();
               }
             }}
             rows={2}
-            class="w-full px-2.5 py-1.5 bg-carbon-base border border-carbon-border rounded text-gray-200 placeholder-gray-500 font-mono text-xs focus:outline-none focus:border-indigo-400 resize-none"
+            class="w-full px-2.5 py-1.5 bg-theme-canvas border border-theme-control-border rounded text-theme-text placeholder:text-theme-muted text-meta resize-none"
           />
         </div>
 
         {/* Commit Button & Dropdown */}
         <div class="flex items-center gap-1">
           <button
-            onClick={() => handleCommit(isAmending())}
-            disabled={props.stagedCount === 0 && !isAmending()}
-            class="flex-1 flex items-center justify-center gap-1.5 py-1.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed text-gray-950 font-bold rounded text-xs transition-colors cursor-pointer shadow-sm"
+            onClick={() => void handleCommit()}
+            disabled={!canCommit()}
+            class="flex-1 flex items-center justify-center gap-1.5 py-1.5 bg-theme-accent hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed text-theme-on-accent font-semibold rounded text-meta cursor-pointer"
           >
             <Check class="w-4 h-4 stroke-[3]" />
-            <span>{isAmending() ? "Amend Commit" : "Commit"}</span>
+            <span>
+              {isCommitting()
+                ? "Committing…"
+                : isAmending()
+                  ? "Amend Commit"
+                  : "Commit"}
+            </span>
             <span class="text-[10px] opacity-80 font-normal">
               ({props.stagedCount} staged)
             </span>
           </button>
 
-          <div ref={commitMenuRef} class="relative">
+          <div class="relative">
             <button
               onClick={() => setShowCommitMenu(!showCommitMenu())}
-              class="p-1.5 bg-emerald-500 hover:bg-emerald-400 text-gray-950 rounded cursor-pointer"
+              aria-label="Commit options"
+              aria-expanded={showCommitMenu()}
+              disabled={isCommitting()}
+              class="p-1.5 bg-theme-elevated hover:bg-theme-hover border border-theme-control-border text-theme-text rounded cursor-pointer disabled:opacity-50"
             >
               <ChevronDown class="w-4 h-4" />
             </button>
@@ -95,9 +114,7 @@ export const CommitComposer: Component<CommitComposerProps> = (props) => {
                   }}
                   class="w-full text-left px-3 py-1.5 hover:bg-carbon-hover text-gray-200"
                 >
-                  {isAmending()
-                    ? "✓ Amend Mode Active"
-                    : "Toggle Amend Mode"}
+                  {isAmending() ? "✓ Amend Mode Active" : "Toggle Amend Mode"}
                 </button>
               </div>
             </Show>

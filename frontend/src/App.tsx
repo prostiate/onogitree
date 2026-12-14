@@ -3,6 +3,7 @@ import {
   Show,
   createEffect,
   createSignal,
+  on,
   onCleanup,
   onMount,
 } from "solid-js";
@@ -18,6 +19,7 @@ import {
 } from "./components/layout/WorkspaceTabBar";
 import { DiffViewer } from "./components/repository/DiffViewer";
 import { RepoDashboard } from "./components/repository/RepoDashboard";
+import { HistoryCanvas } from "./components/history/HistoryCanvas";
 import { BranchPicker } from "./components/modals/BranchPicker";
 import { DiagnosticsModal } from "./components/modals/DiagnosticsModal";
 import { ErrorDialog } from "./components/modals/ErrorDialog";
@@ -26,6 +28,7 @@ import { PullAllModal } from "./components/modals/PullAllModal";
 import { PushReviewModal } from "./components/modals/PushReviewModal";
 import { SettingsModal } from "./components/modals/SettingsModal";
 import { repoStore } from "./store/repoStore";
+import { historyStore } from "./store/historyStore";
 import { settingsStore } from "./store/settingsStore";
 import {
   workspaceStore,
@@ -103,6 +106,19 @@ export const App: Component = () => {
       repoStore.clearFileDiff();
     }
   };
+
+  createEffect(
+    on(workspaceStore.effectiveRepoPaths, (paths) => {
+      void historyStore.loadHistoryForSelection(paths.length > 1 ? paths : []);
+    }),
+  );
+
+  createEffect(() => {
+    const paths = workspaceStore.effectiveRepoPaths();
+    if (paths.length === 1 && selectedRepo()?.path !== paths[0]) {
+      repoStore.selectRepo(paths[0]);
+    }
+  });
 
   createEffect(() => {
     const diff = repoStore.selectedFileDiff();
@@ -236,6 +252,7 @@ export const App: Component = () => {
               setChangesViewHeight(DEFAULT_CHANGES_VIEW_HEIGHT)
             }
             onOpenRepoModal={() => setIsOpenRepoOpen(true)}
+            onFocusRepo={handleSelectHistory}
             onBranchPickerOpen={(repo) => setBranchPickerRepo(repo)}
           />
 
@@ -298,38 +315,40 @@ export const App: Component = () => {
                 </Show>
               }
             >
-              <Show
-                when={selectedRepo()}
-                fallback={
-                  <div class="flex-1 flex flex-col items-center justify-center p-8 text-center text-theme-muted">
-                    <FolderGit2 class="w-12 h-12 text-theme-muted mb-3 opacity-40" />
-                    <h2 class="text-section text-theme-text mb-1">
-                      No Repository Selected
-                    </h2>
-                    <p class="text-meta max-w-sm mb-4">
-                      Open a repository from the sidebar or click Open Repo to
-                      scan a folder containing multiple Git projects.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setIsOpenRepoOpen(true)}
-                      class="px-4 py-2 bg-theme-accent text-theme-on-accent hover:opacity-90 font-medium rounded text-meta flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Plus class="w-4 h-4" />
-                      <span>Open or Scan Repositories</span>
-                    </button>
-                  </div>
-                }
-              >
-                {(repo) => (
-                  <div class="flex-1 flex flex-col overflow-hidden">
-                    <RepoDashboard
-                      repo={repo()}
-                      onBranchPickerOpen={() => setBranchPickerRepo(repo())}
-                    />
-                  </div>
-                )}
-              </Show>
+              <HistoryCanvas>
+                <Show
+                  when={selectedRepo()}
+                  fallback={
+                    <div class="flex-1 flex flex-col items-center justify-center p-8 text-center text-theme-muted">
+                      <FolderGit2 class="w-12 h-12 text-theme-muted mb-3 opacity-40" />
+                      <h2 class="text-section text-theme-text mb-1">
+                        No Repository Selected
+                      </h2>
+                      <p class="text-meta max-w-sm mb-4">
+                        Open a repository from the sidebar or click Open Repo to
+                        scan a folder containing multiple Git projects.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setIsOpenRepoOpen(true)}
+                        class="px-4 py-2 bg-theme-accent text-theme-on-accent hover:opacity-90 font-medium rounded text-meta flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Plus class="w-4 h-4" />
+                        <span>Open or Scan Repositories</span>
+                      </button>
+                    </div>
+                  }
+                >
+                  {(repo) => (
+                    <div class="flex-1 flex flex-col overflow-hidden">
+                      <RepoDashboard
+                        repo={repo()}
+                        onBranchPickerOpen={() => setBranchPickerRepo(repo())}
+                      />
+                    </div>
+                  )}
+                </Show>
+              </HistoryCanvas>
             </Show>
           </div>
         </main>

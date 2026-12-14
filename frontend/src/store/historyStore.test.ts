@@ -157,4 +157,30 @@ describe("historyStore", () => {
       "README",
     );
   });
+
+  it("opens selection immediately and exposes detail failures in the inspector", async () => {
+    const store = createRoot(createHistoryStore);
+    vi.mocked(WailsBridge.getCommitDetails).mockRejectedValue(
+      new Error("Commit unavailable"),
+    );
+    const request = store.selectCommit("/alpha", alpha.hash);
+    expect(store.selectedCommit()?.repoPath).toBe("/alpha");
+    await request;
+    expect(store.commitDetailError?.()).toBe("Commit unavailable");
+    store.clearSelectedCommit?.();
+    expect(store.selectedCommit()).toBeNull();
+  });
+
+  it("reloads a visible timeline after a selected repository changes", async () => {
+    const store = createRoot(createHistoryStore);
+    const updated = { ...beta, subject: "New commit from beta" };
+    vi.mocked(WailsBridge.getMultiRepoHistory)
+      .mockResolvedValueOnce({ commits: [alpha, beta], errors: [] })
+      .mockResolvedValueOnce({ commits: [updated, alpha], errors: [] });
+    await store.loadHistoryForSelection(["/alpha", "/beta"]);
+    const refresh = store.refreshHistoryForRepo?.("/beta");
+    expect(store.timelineCommits()).toEqual([alpha, beta]);
+    await refresh;
+    expect(store.timelineCommits()).toEqual([updated, alpha]);
+  });
 });

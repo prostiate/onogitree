@@ -2,7 +2,11 @@ import { Component, Match, Show, Switch, createSignal } from "solid-js";
 import { FolderTree, GitPullRequest } from "lucide-solid";
 import { ChangesView } from "../repository/ChangesView";
 import { RepoTree } from "../repository/RepoTree";
-import type { WorkspaceActivity } from "../../store/workspaceStore";
+import { MultiRepoChangesPanel } from "../repository/changes/MultiRepoChangesPanel";
+import {
+  workspaceStore,
+  type WorkspaceActivity,
+} from "../../store/workspaceStore";
 import type { RepoStatus } from "../../types/git";
 
 interface WorkspaceSidebarProps {
@@ -13,6 +17,7 @@ interface WorkspaceSidebarProps {
   onStartVerticalResize: () => void;
   onResetVerticalResize: () => void;
   onOpenRepoModal: () => void;
+  onFocusRepo: () => void;
   onBranchPickerOpen: (repo: RepoStatus) => void;
 }
 
@@ -62,6 +67,7 @@ export const WorkspaceSidebar: Component<WorkspaceSidebarProps> = (props) => {
           >
             <RepoTree
               onOpenRepoModal={props.onOpenRepoModal}
+              onFocusRepo={props.onFocusRepo}
               onBranchPickerOpen={props.onBranchPickerOpen}
               isExpanded={isReposExpanded()}
               onToggleExpand={toggleReposAccordion}
@@ -93,10 +99,20 @@ export const WorkspaceSidebar: Component<WorkspaceSidebarProps> = (props) => {
                 : "flex-shrink-0"
             }`}
           >
-            <ChangesView
-              isExpanded={isChangesExpanded()}
-              onToggleAccordion={toggleChangesAccordion}
-            />
+            <Show
+              when={workspaceStore.effectiveRepoPaths().length > 1}
+              fallback={
+                <ChangesView
+                  isExpanded={isChangesExpanded()}
+                  onToggleAccordion={toggleChangesAccordion}
+                />
+              }
+            >
+              <MultiRepoChangesPanel
+                isExpanded={isChangesExpanded()}
+                onToggleAccordion={toggleChangesAccordion}
+              />
+            </Show>
           </div>
         </Match>
 

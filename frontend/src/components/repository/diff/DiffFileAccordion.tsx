@@ -25,16 +25,18 @@ export const DiffFileAccordion: Component<DiffFileAccordionProps> = (props) => {
 
   return (
     <div
-      class="rounded-xl border border-gray-800/80 overflow-hidden bg-[#0A0D14] shadow-xl"
+      class="rounded border border-theme-border overflow-hidden bg-theme-canvas"
       style={{
         "content-visibility": "auto",
         "contain-intrinsic-size": "0 38px",
       }}
     >
       {/* File Accordion Header */}
-      <div
+      <button
+        type="button"
+        aria-expanded={!props.isCollapsed}
         onClick={props.onToggleCollapse}
-        class="px-4 py-2.5 bg-[#121622] hover:bg-[#161B2B] border-b border-gray-800/80 flex items-center justify-between gap-3 cursor-pointer select-none transition-colors"
+        class="w-full px-3 py-1.5 bg-theme-surface hover:bg-theme-hover border-b border-theme-border flex items-center justify-between gap-2 cursor-pointer select-none text-left focus-visible:outline-offset-[-2px]"
       >
         <div class="flex items-center gap-2.5 min-w-0">
           <Show
@@ -43,44 +45,45 @@ export const DiffFileAccordion: Component<DiffFileAccordionProps> = (props) => {
           >
             <ChevronDown class="w-4 h-4 text-indigo-400" />
           </Show>
-          <FileIcon filePath={props.section.filePath} size={15} class="flex-shrink-0" />
-          <span class="font-bold text-white text-xs font-mono truncate">
+          <FileIcon
+            filePath={props.section.filePath}
+            size={15}
+            class="flex-shrink-0"
+          />
+          <span class="font-semibold text-theme-text text-meta font-mono truncate">
             {props.section.filePath}
           </span>
         </div>
 
         <div class="flex items-center gap-2 font-mono text-[11px] tabular-nums flex-shrink-0">
           <Show when={props.section.additions > 0}>
-            <span class="px-1.5 py-0.5 bg-emerald-500/15 text-emerald-400 font-bold rounded border border-emerald-500/30">
+            <span class="px-1.5 py-0.5 bg-theme-added-bg text-theme-added font-semibold rounded">
               +{props.section.additions}
             </span>
           </Show>
           <Show when={props.section.deletions > 0}>
-            <span class="px-1.5 py-0.5 bg-rose-500/15 text-rose-400 font-bold rounded border border-rose-500/30">
+            <span class="px-1.5 py-0.5 bg-theme-deleted-bg text-theme-deleted font-semibold rounded">
               -{props.section.deletions}
             </span>
           </Show>
         </div>
-      </div>
+      </button>
 
       {/* File Diff Content */}
       <Show when={!props.isCollapsed}>
         <Show
           when={props.viewLayout === "inline"}
           fallback={
-            <div class="divide-y divide-gray-800/40">
+            <div class="divide-y divide-theme-border">
               <For each={props.section.lines}>
                 {(item) => (
-                  <DiffSplitRow
-                    item={item}
-                    filePath={props.section.filePath}
-                  />
+                  <DiffSplitRow item={item} filePath={props.section.filePath} />
                 )}
               </For>
             </div>
           }
         >
-          <div class="divide-y divide-gray-800/40">
+          <div class="divide-y divide-theme-border">
             <For each={props.section.lines}>
               {(item) => (
                 <DiffInlineRow
