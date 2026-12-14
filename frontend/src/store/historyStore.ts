@@ -142,14 +142,30 @@ export function createHistoryStore() {
     });
 
     if (!paths.length || cached) return;
-    const result = await (paths.length === 1
-      ? loadSingleRepo(repoPath, scope)
-      : fetchHistory(paths, scope));
-    if (request !== historyRequest) return;
-    batch(() => {
-      setCommits(result.commits);
-      setRepoErrors(result.errors);
-    });
+    try {
+      const result = await (paths.length === 1
+        ? loadSingleRepo(repoPath, scope)
+        : fetchHistory(paths, scope));
+      if (request !== historyRequest) return;
+      batch(() => {
+        setCommits(result.commits);
+        setRepoErrors(result.errors);
+      });
+    } catch (err: unknown) {
+      if (request !== historyRequest) return;
+      const message =
+        err instanceof Error ? err.message : "Failed to load commit history";
+      batch(() => {
+        setCommits([]);
+        setRepoErrors(
+          paths.map((p) => ({
+            repoPath: p,
+            repoName: p.split("/").pop() || p,
+            error: message,
+          })),
+        );
+      });
+    }
   }
 
   async function selectCommit(repoPath: string, hash: string) {
