@@ -28,7 +28,7 @@ interface WorkspaceTabBarProps {
   onCloseOtherTabs?: (id: string) => void;
   onCloseTabsToRight?: (id: string) => void;
   onCloseAllTabs?: () => void;
-  onSplitPane?: () => void;
+  onSplitPane?: (zone?: "left" | "right" | "top" | "bottom") => void;
   onSplitTabRight?: (tab: WorkspaceTab) => void;
   onSplitTabDown?: (tab: WorkspaceTab) => void;
   onClosePane?: () => void;
@@ -57,6 +57,7 @@ export const WorkspaceTabBar: Component<WorkspaceTabBarProps> = (props) => {
     y: number;
     tabId: string;
     tab?: WorkspaceTab;
+    mode?: "tab" | "split-button";
   } | null>(null);
   const [isDragOver, setIsDragOver] = createSignal(false);
 
@@ -74,6 +75,34 @@ export const WorkspaceTabBar: Component<WorkspaceTabBarProps> = (props) => {
   const menuItems = createMemo<MenuItem[]>(() => {
     const target = contextMenu();
     if (!target) return [];
+    if (target.mode === "split-button") {
+      return [
+        {
+          id: "split-btn-right",
+          label: "Split Right",
+          icon: <Columns2 class="w-3.5 h-3.5" />,
+          onClick: () => props.onSplitPane?.("right"),
+        },
+        {
+          id: "split-btn-left",
+          label: "Split Left",
+          icon: <Columns2 class="w-3.5 h-3.5" />,
+          onClick: () => props.onSplitPane?.("left"),
+        },
+        {
+          id: "split-btn-down",
+          label: "Split Down",
+          icon: <Rows2 class="w-3.5 h-3.5" />,
+          onClick: () => props.onSplitPane?.("bottom"),
+        },
+        {
+          id: "split-btn-up",
+          label: "Split Up",
+          icon: <Rows2 class="w-3.5 h-3.5" />,
+          onClick: () => props.onSplitPane?.("top"),
+        },
+      ];
+    }
     const dynamics = dynamicTabs();
     const isDynamic = target.tabId !== HISTORY_TAB_ID;
     const idx = dynamics.findIndex((t) => t.id === target.tabId);
@@ -358,9 +387,18 @@ export const WorkspaceTabBar: Component<WorkspaceTabBarProps> = (props) => {
           <Show when={props.canSplit && props.onSplitPane}>
             <button
               type="button"
-              onClick={() => props.onSplitPane?.()}
-              aria-label="Split pane right"
-              title="Split pane right"
+              onClick={() => props.onSplitPane?.("right")}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                setContextMenu({
+                  x: e.clientX,
+                  y: e.clientY,
+                  tabId: "",
+                  mode: "split-button",
+                });
+              }}
+              aria-label="Split pane right (Right-click for directions)"
+              title="Split pane right (Right-click for Left / Right / Up / Down)"
               class="p-1 rounded text-theme-muted hover:bg-theme-hover hover:text-theme-text transition-colors cursor-pointer"
             >
               <Columns2 class="w-3.5 h-3.5" />

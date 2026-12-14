@@ -324,6 +324,7 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
               <button
                 type="button"
                 onClick={() => setFilePath("__ALL__")}
+                title="Show all changed files"
                 class={`truncate font-semibold cursor-pointer hover:text-theme-accent ${
                   filePath() === "__ALL__"
                     ? "text-theme-accent"
@@ -332,6 +333,16 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
               >
                 All files ({files().length})
               </button>
+              <Show when={filePath() !== "__ALL__"}>
+                <button
+                  type="button"
+                  onClick={() => setFilePath("__ALL__")}
+                  title="Clear file filter and show all diffs"
+                  class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium bg-theme-accent-soft text-theme-accent hover:opacity-90 cursor-pointer"
+                >
+                  Show all
+                </button>
+              </Show>
               <div class="flex items-center gap-0.5 shrink-0">
                 <Show when={treeViewMode() === "tree" && allTreeFolderIds().length > 0}>
                   <button
@@ -388,8 +399,16 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
                     {(file) => (
                       <button
                         type="button"
-                        onClick={() => setFilePath(file.path)}
-                        title={file.path}
+                        onClick={() =>
+                          setFilePath(
+                            filePath() === file.path ? "__ALL__" : file.path,
+                          )
+                        }
+                        title={
+                          filePath() === file.path
+                            ? `${file.path} (Click again to show all diffs)`
+                            : file.path
+                        }
                         class={`flex w-full items-center gap-1.5 rounded px-2 py-1 text-left font-mono text-[11px] hover:bg-theme-hover cursor-pointer ${
                           filePath() === file.path
                             ? "bg-theme-accent-soft text-theme-text font-semibold"
@@ -416,8 +435,16 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
                   renderItem={(file, node, depth) => (
                     <button
                       type="button"
-                      onClick={() => setFilePath(file.path)}
-                      title={file.path}
+                      onClick={() =>
+                        setFilePath(
+                          filePath() === file.path ? "__ALL__" : file.path,
+                        )
+                      }
+                      title={
+                        filePath() === file.path
+                          ? `${file.path} (Click again to show all diffs)`
+                          : file.path
+                      }
                       style={{ "padding-left": `${8 + depth * 12}px` }}
                       class={`flex w-full items-center gap-1.5 rounded py-1 pr-2 text-left font-mono text-[11px] hover:bg-theme-hover cursor-pointer ${
                         filePath() === file.path

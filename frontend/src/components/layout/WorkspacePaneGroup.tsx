@@ -213,7 +213,9 @@ export const WorkspacePaneGroup: Component<WorkspacePaneGroupProps> = (
                 workspaceStore.closeTabsToRightInPane(paneId, id)
               }
               onCloseAllTabs={() => workspaceStore.closeAllTabsInPane(paneId)}
-              onSplitPane={() => workspaceStore.splitPane(paneId)}
+              onSplitPane={(zone) =>
+                workspaceStore.splitPane(paneId, undefined, zone ?? "right")
+              }
               onSplitTabRight={(tab) =>
                 workspaceStore.splitPane(paneId, tab, "right")
               }
