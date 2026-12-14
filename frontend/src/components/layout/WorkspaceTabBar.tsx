@@ -26,15 +26,52 @@ function renderTabIcon(kind: WorkspaceTab["kind"]) {
 }
 
 export const WorkspaceTabBar: Component<WorkspaceTabBarProps> = (props) => {
+  const tabRefs = new Map<string, HTMLButtonElement>();
+
   const dynamicTabs = () =>
     props.tabs.filter(
       (tab) => tab.id !== HISTORY_TAB_ID && tab.kind !== "history",
     );
 
+  const allTabIds = () => [HISTORY_TAB_ID, ...dynamicTabs().map((t) => t.id)];
+
   const isHistoryActive = () =>
     props.activeTabId === null ||
     props.activeTabId === HISTORY_TAB_ID ||
     !dynamicTabs().some((tab) => tab.id === props.activeTabId);
+
+  const focusAndSelect = (id: string) => {
+    if (id === HISTORY_TAB_ID) props.onSelectHistory();
+    else props.onSelectTab(id);
+    tabRefs.get(id)?.focus();
+  };
+
+  const handleTabKeyDown = (e: KeyboardEvent, currentId: string) => {
+    const ids = allTabIds();
+    const index = ids.indexOf(currentId);
+    if (index === -1) return;
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      focusAndSelect(ids[(index + 1) % ids.length]);
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      focusAndSelect(ids[(index - 1 + ids.length) % ids.length]);
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      focusAndSelect(ids[0]);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      focusAndSelect(ids[ids.length - 1]);
+    }
+  };
+
+  const closeWithFocus = (tabId: string) => {
+    const ids = allTabIds();
+    const idx = ids.indexOf(tabId);
+    const fallbackId = ids[idx - 1] ?? HISTORY_TAB_ID;
+    props.onCloseTab(tabId);
+    queueMicrotask(() => tabRefs.get(fallbackId)?.focus());
+  };
 
   return (
     <div
@@ -51,10 +88,14 @@ export const WorkspaceTabBar: Component<WorkspaceTabBarProps> = (props) => {
         }`}
       >
         <button
+          ref={(el) => tabRefs.set(HISTORY_TAB_ID, el)}
           type="button"
           role="tab"
           aria-selected={isHistoryActive()}
+          aria-controls="workspace-tabpanel"
+          tabIndex={isHistoryActive() ? 0 : -1}
           onClick={() => props.onSelectHistory()}
+          onKeyDown={(e) => handleTabKeyDown(e, HISTORY_TAB_ID)}
           class="h-full px-3 flex items-center gap-1.5 text-meta font-medium cursor-pointer transition-colors"
         >
           <History
@@ -92,10 +133,14 @@ export const WorkspaceTabBar: Component<WorkspaceTabBarProps> = (props) => {
               }`}
             >
               <button
+                ref={(el) => tabRefs.set(tab.id, el)}
                 type="button"
                 role="tab"
                 aria-selected={isActive()}
+                aria-controls="workspace-tabpanel"
+                tabIndex={isActive() ? 0 : -1}
                 onClick={() => props.onSelectTab(tab.id)}
+                onKeyDown={(e) => handleTabKeyDown(e, tab.id)}
                 title={tab.title}
                 class="h-full pl-3 pr-1.5 flex items-center gap-1.5 text-meta font-medium cursor-pointer min-w-0 transition-colors"
               >
@@ -111,7 +156,7 @@ export const WorkspaceTabBar: Component<WorkspaceTabBarProps> = (props) => {
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  props.onCloseTab(tab.id);
+                  closeWithFocus(tab.id);
                 }}
                 aria-label={`Close ${tab.title}`}
                 title={`Close ${tab.title}`}

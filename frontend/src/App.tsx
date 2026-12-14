@@ -1,4 +1,11 @@
-import { Component, Show, createSignal, onCleanup, onMount } from "solid-js";
+import {
+  Component,
+  Show,
+  createEffect,
+  createSignal,
+  onCleanup,
+  onMount,
+} from "solid-js";
 import { FolderGit2, Plus } from "lucide-solid";
 import { ActivityRail } from "./components/layout/ActivityRail";
 import { LoadingScreen } from "./components/layout/LoadingScreen";
@@ -27,7 +34,7 @@ import {
 } from "./store/workspaceStore";
 import type { RepoStatus } from "./types/git";
 
-const ACTIVITY_RAIL_WIDTH = 44;
+const DIFF_TAB_ID = "diff:active";
 const DEFAULT_SIDEBAR_WIDTH = 380;
 const DEFAULT_CHANGES_VIEW_HEIGHT = 280;
 const MIN_SIDEBAR_WIDTH = 260;
@@ -56,6 +63,8 @@ export const App: Component = () => {
   );
   const [isDraggingSidebar, setIsDraggingSidebar] = createSignal(false);
   const [isDraggingVertical, setIsDraggingVertical] = createSignal(false);
+  let dragStartX = 0;
+  let dragStartWidth = DEFAULT_SIDEBAR_WIDTH;
 
   const sidebarSide = () => settingsStore.settings().sidebarSide;
   const selectedRepo = () => repoStore.selectedRepo();
@@ -86,8 +95,30 @@ export const App: Component = () => {
 
   const handleSelectHistory = () => {
     workspaceStore.openTab(HISTORY_TAB);
-    repoStore.clearFileDiff();
   };
+
+  const handleCloseTab = (id: string) => {
+    workspaceStore.closeTab(id);
+    if (id === DIFF_TAB_ID) {
+      repoStore.clearFileDiff();
+    }
+  };
+
+  createEffect(() => {
+    const diff = repoStore.selectedFileDiff();
+    if (diff) {
+      const label = diff.filePath.split("/").pop() || diff.filePath;
+      workspaceStore.openTab({
+        id: DIFF_TAB_ID,
+        kind: "diff",
+        title: label,
+      });
+    } else if (
+      workspaceStore.openTabs().some((tab) => tab.id === DIFF_TAB_ID)
+    ) {
+      workspaceStore.closeTab(DIFF_TAB_ID);
+    }
+  });
 
   onMount(() => {
     workspaceStore.openTab(HISTORY_TAB);
@@ -129,12 +160,15 @@ export const App: Component = () => {
 
     const handleMouseMove = (e: MouseEvent) => {
       if (isDraggingSidebar()) {
-        const rawWidth =
+        const delta =
           sidebarSide() === "right"
-            ? window.innerWidth - ACTIVITY_RAIL_WIDTH - e.clientX
-            : e.clientX - ACTIVITY_RAIL_WIDTH;
+            ? dragStartX - e.clientX
+            : e.clientX - dragStartX;
         setSidebarWidth(
-          Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, rawWidth)),
+          Math.max(
+            MIN_SIDEBAR_WIDTH,
+            Math.min(MAX_SIDEBAR_WIDTH, dragStartWidth + delta),
+          ),
         );
       }
       if (isDraggingVertical()) {
@@ -184,7 +218,14 @@ export const App: Component = () => {
           onSettingsClick={() => setIsSettingsOpen(true)}
         />
 
-        <Show when={!isSidebarCollapsed()}>
+        <div
+          class="flex flex-shrink-0 overflow-hidden"
+          classList={{
+            hidden: isSidebarCollapsed(),
+            "flex-row-reverse": sidebarSide() === "right",
+            "flex-row": sidebarSide() !== "right",
+          }}
+        >
           <WorkspaceSidebar
             activeActivity={workspaceStore.activeActivity()}
             width={sidebarWidth()}
@@ -199,12 +240,16 @@ export const App: Component = () => {
           />
 
           <div
-            onMouseDown={() => setIsDraggingSidebar(true)}
+            onMouseDown={(e) => {
+              dragStartX = e.clientX;
+              dragStartWidth = sidebarWidth();
+              setIsDraggingSidebar(true);
+            }}
             onDblClick={() => setSidebarWidth(DEFAULT_SIDEBAR_WIDTH)}
             class="w-1 hover:w-1.5 bg-theme-border hover:bg-theme-accent cursor-col-resize transition-all z-10 flex-shrink-0"
             title="Drag to resize sidebar width (Double-click to reset)"
           />
-        </Show>
+        </div>
 
         <main class="flex-1 min-w-0 bg-theme-canvas flex flex-col overflow-hidden">
           <WorkspaceTabBar
@@ -212,29 +257,45 @@ export const App: Component = () => {
             activeTabId={workspaceStore.activeTabId()}
             onSelectHistory={handleSelectHistory}
             onSelectTab={(id) => workspaceStore.setActiveTab(id)}
-            onCloseTab={(id) => workspaceStore.closeTab(id)}
+            onCloseTab={handleCloseTab}
           />
 
-          <div class="flex-1 flex flex-col overflow-hidden relative">
+          <div
+            id="workspace-tabpanel"
+            role="tabpanel"
+            class="flex-1 flex flex-col overflow-hidden relative"
+          >
             <Show
               when={!activeDynamicTab()}
               fallback={
-                <div class="flex-1 flex flex-col items-center justify-center p-8 text-center gap-3">
-                  <h2 class="text-section text-theme-text">
-                    {activeDynamicTab()?.title}
-                  </h2>
-                  <p class="text-meta text-theme-muted max-w-sm">
-                    This workspace tab will display its dedicated view once the
-                    panel is connected.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={handleSelectHistory}
-                    class="px-3 py-1.5 rounded bg-theme-accent-soft text-theme-text hover:bg-theme-hover text-meta font-medium cursor-pointer transition-colors"
-                  >
-                    Return to History
-                  </button>
-                </div>
+                <Show
+                  when={
+                    activeDynamicTab()?.kind === "diff" &&
+                    repoStore.selectedFileDiff()
+                  }
+                  fallback={
+                    <div class="flex-1 flex flex-col items-center justify-center p-8 text-center gap-3">
+                      <h2 class="text-section text-theme-text">
+                        {activeDynamicTab()?.title}
+                      </h2>
+                      <p class="text-meta text-theme-muted max-w-sm">
+                        This workspace tab will display its dedicated view once
+                        the panel is connected.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleSelectHistory}
+                        class="px-3 py-1.5 rounded bg-theme-accent-soft text-theme-text hover:bg-theme-hover text-meta font-medium cursor-pointer transition-colors"
+                      >
+                        Return to History
+                      </button>
+                    </div>
+                  }
+                >
+                  <div class="flex-1 flex flex-col overflow-hidden bg-theme-canvas">
+                    <DiffViewer />
+                  </div>
+                </Show>
               }
             >
               <Show
@@ -261,23 +322,13 @@ export const App: Component = () => {
                 }
               >
                 {(repo) => (
-                  <div
-                    class={`flex-1 flex flex-col overflow-hidden ${
-                      repoStore.selectedFileDiff() ? "hidden" : "flex"
-                    }`}
-                  >
+                  <div class="flex-1 flex flex-col overflow-hidden">
                     <RepoDashboard
                       repo={repo()}
                       onBranchPickerOpen={() => setBranchPickerRepo(repo())}
                     />
                   </div>
                 )}
-              </Show>
-
-              <Show when={repoStore.selectedFileDiff()}>
-                <div class="flex-1 flex flex-col overflow-hidden absolute inset-0 z-20 bg-theme-canvas">
-                  <DiffViewer />
-                </div>
               </Show>
             </Show>
           </div>
