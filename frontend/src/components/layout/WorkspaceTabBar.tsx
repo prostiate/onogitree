@@ -22,6 +22,7 @@ interface WorkspaceTabBarProps {
   canClosePane?: boolean;
   onSelectHistory: () => void;
   onSelectTab: (id: string) => void;
+  onPinTab?: (id: string) => void;
   onCloseTab: (id: string) => void;
   onCloseOtherTabs?: (id: string) => void;
   onCloseTabsToRight?: (id: string) => void;
@@ -292,8 +293,9 @@ export const WorkspaceTabBar: Component<WorkspaceTabBarProps> = (props) => {
                 aria-controls="workspace-tabpanel"
                 tabIndex={isActive() ? 0 : -1}
                 onClick={() => props.onSelectTab(tab.id)}
+                onDblClick={() => props.onPinTab?.(tab.id)}
                 onKeyDown={(e) => handleTabKeyDown(e, tab.id)}
-                title={tab.title}
+                title={tab.isPreview ? `${tab.title} (Preview — double-click to keep open)` : tab.title}
                 class="h-full pl-3 pr-1.5 flex items-center gap-1.5 text-meta font-medium cursor-pointer min-w-0 transition-colors"
               >
                 <span
@@ -301,7 +303,12 @@ export const WorkspaceTabBar: Component<WorkspaceTabBarProps> = (props) => {
                 >
                   {renderTabIcon(tab.kind)}
                 </span>
-                <span class="truncate">{tab.title}</span>
+                <span
+                  class="truncate"
+                  classList={{ italic: Boolean(tab.isPreview) }}
+                >
+                  {tab.title}
+                </span>
               </button>
 
               <button

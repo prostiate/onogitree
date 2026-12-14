@@ -114,16 +114,20 @@ export const App: Component = () => {
   createEffect(
     on(repoStore.selectedFileDiff, (diff) => {
       if (diff) {
-        const label = diff.filePath.split("/").pop() || diff.filePath;
+        const label =
+          diff.filePath === "__ALL__"
+            ? "All Changes"
+            : diff.filePath.split("/").filter(Boolean).pop() || diff.filePath;
         workspaceStore.openTab({
-          id: DIFF_TAB_ID,
+          id: `diff:${diff.repoPath}:${diff.filePath}:${diff.staged}:${diff.commitHash ?? ""}`,
           kind: "diff",
           title: label,
+          repoPath: diff.repoPath,
+          filePath: diff.filePath,
+          staged: diff.staged,
+          commitHash: diff.commitHash,
+          isPreview: true,
         });
-      } else if (workspaceStore.hasOpenTab(DIFF_TAB_ID)) {
-        for (const pane of workspaceStore.panes()) {
-          workspaceStore.closeTabInPane(pane.id, DIFF_TAB_ID);
-        }
       }
     }),
   );

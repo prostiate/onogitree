@@ -6,51 +6,28 @@ import {
   type Accessor,
 } from "solid-js";
 import type { RepoStatus } from "../types/git";
+import {
+  MAX_WORKSPACE_PANES,
+  type WorkspaceActivity,
+  type WorkspaceCommitDiffTab,
+  type WorkspaceDiffTab,
+  type WorkspaceFileTab,
+  type WorkspacePane,
+  type WorkspacePrTab,
+  type WorkspaceTab,
+} from "../types/workspace";
 import { repoStore } from "./repoStore";
 
-export type WorkspaceActivity = "git" | "prs" | "explorer" | "search" | "settings";
-
-interface WorkspaceTabBase {
-  id: string;
-  title: string;
-}
-
-export interface WorkspacePrTab extends WorkspaceTabBase {
-  kind: "pr";
-  repoPath: string;
-  number: number;
-}
-
-export interface WorkspaceFileTab extends WorkspaceTabBase {
-  kind: "file";
-  repoPath: string;
-  relPath: string;
-}
-
-export interface WorkspaceCommitDiffTab extends WorkspaceTabBase {
-  kind: "commit-diff";
-  repoPath: string;
-  repoName: string;
-  hash: string;
-  shortHash: string;
-  subject: string;
-}
-
-export type WorkspaceTab =
-  | WorkspacePrTab
-  | WorkspaceFileTab
-  | WorkspaceCommitDiffTab
-  | (WorkspaceTabBase & {
-      kind: "history" | "diff";
-    });
-
-export interface WorkspacePane {
-  id: string;
-  tabs: WorkspaceTab[];
-  activeTabId: string | null;
-}
-
-export const MAX_WORKSPACE_PANES = 4;
+export {
+  MAX_WORKSPACE_PANES,
+  type WorkspaceActivity,
+  type WorkspaceCommitDiffTab,
+  type WorkspaceDiffTab,
+  type WorkspaceFileTab,
+  type WorkspacePane,
+  type WorkspacePrTab,
+  type WorkspaceTab,
+};
 
 export function createWorkspaceStore(
   repositories: Accessor<readonly Pick<RepoStatus, "path" | "isDirty">[]>,
@@ -141,16 +118,47 @@ export function createWorkspaceStore(
       setPanes((current) =>
         current.map((pane) => {
           if (pane.id !== paneId) return pane;
-          const exists = pane.tabs.some(({ id }) => id === tab.id);
+          const existingIdx = pane.tabs.findIndex(({ id }) => id === tab.id);
+          if (existingIdx !== -1) {
+            const existing = pane.tabs[existingIdx];
+            if (existing.isPreview && !tab.isPreview) {
+              const updated = [...pane.tabs];
+              updated[existingIdx] = { ...existing, isPreview: false };
+              return { ...pane, tabs: updated, activeTabId: tab.id };
+            }
+            return { ...pane, activeTabId: tab.id };
+          }
+          if (tab.isPreview) {
+            const previewIdx = pane.tabs.findIndex((t) => t.isPreview);
+            if (previewIdx !== -1) {
+              const updated = [...pane.tabs];
+              updated[previewIdx] = tab;
+              return { ...pane, tabs: updated, activeTabId: tab.id };
+            }
+          }
           return {
             ...pane,
-            tabs: exists ? pane.tabs : [...pane.tabs, tab],
+            tabs: [...pane.tabs, tab],
             activeTabId: tab.id,
           };
         }),
       );
       setActivePaneId(paneId);
     });
+  }
+
+  function pinTabInPane(paneId: string, tabId: string) {
+    setPanes((current) =>
+      current.map((pane) => {
+        if (pane.id !== paneId) return pane;
+        return {
+          ...pane,
+          tabs: pane.tabs.map((tab) =>
+            tab.id === tabId ? { ...tab, isPreview: false } : tab,
+          ),
+        };
+      }),
+    );
   }
 
   function openTab(tab: WorkspaceTab) {
@@ -345,6 +353,7 @@ export function createWorkspaceStore(
     activeTabId,
     openTab,
     openTabInPane,
+    pinTabInPane,
     openTabInSplit,
     splitPane,
     closePane,

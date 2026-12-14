@@ -1,4 +1,4 @@
-import { For, Show, type Component } from "solid-js";
+import { createMemo, For, Show, type Component } from "solid-js";
 import { ChevronsDownUp, ChevronsUpDown, RefreshCw, Search } from "lucide-solid";
 import {
   historyStore,
@@ -6,6 +6,7 @@ import {
   type HistoryMode,
 } from "../../store/historyStore";
 import type { RepoStatus } from "../../types/git";
+import { SearchableSelect } from "../common/SearchableSelect";
 
 interface HistoryFilterBarProps {
   repositories: readonly Pick<RepoStatus, "path" | "name">[];
@@ -27,8 +28,18 @@ const scopes: { value: BranchScope; label: string }[] = [
 const segment =
   "px-2 py-1 whitespace-nowrap cursor-pointer rounded-sm hover:bg-theme-hover aria-pressed:bg-theme-accent-soft aria-pressed:font-semibold aria-pressed:text-theme-text";
 
-export const HistoryFilterBar: Component<HistoryFilterBarProps> = (props) => (
-  <div class="flex flex-wrap shrink-0 items-center gap-2 border-b border-theme-border bg-theme-surface px-3 py-2 text-meta">
+export const HistoryFilterBar: Component<HistoryFilterBarProps> = (props) => {
+  const repoOptions = createMemo(() => [
+    { value: "", label: "All repos" },
+    ...props.repositories.map((repo) => ({
+      value: repo.path,
+      label: repo.name,
+      title: repo.path,
+    })),
+  ]);
+
+  return (
+    <div class="flex flex-wrap shrink-0 items-center gap-2 border-b border-theme-border bg-theme-surface px-3 py-2 text-meta">
     <div
       role="group"
       aria-label="History layout"
@@ -65,23 +76,13 @@ export const HistoryFilterBar: Component<HistoryFilterBarProps> = (props) => (
         )}
       </For>
     </div>
-    <select
-      aria-label="Filter history by repository"
-      class="min-w-0 max-w-40 cursor-pointer rounded border border-theme-control-border bg-theme-canvas px-2 py-1.5"
+    <SearchableSelect
+      ariaLabel="Filter history by repository"
+      class="min-w-0 w-44"
+      options={repoOptions()}
       value={historyStore.repoFilter() ?? ""}
-      onChange={(event) =>
-        historyStore.setRepoFilter(event.currentTarget.value || null)
-      }
-    >
-      <option value="">All repos</option>
-      <For each={props.repositories}>
-        {(repo) => (
-          <option value={repo.path} title={repo.path}>
-            {repo.name}
-          </option>
-        )}
-      </For>
-    </select>
+      onChange={(val) => historyStore.setRepoFilter(val || null)}
+    />
     <label class="flex min-w-32 flex-1 items-center gap-1.5 rounded border border-theme-control-border bg-theme-canvas px-2 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-theme-accent">
       <Search size={14} class="shrink-0 text-theme-muted" aria-hidden="true" />
       <input
@@ -130,4 +131,5 @@ export const HistoryFilterBar: Component<HistoryFilterBarProps> = (props) => (
       <RefreshCw size={15} aria-hidden="true" />
     </button>
   </div>
-);
+  );
+};

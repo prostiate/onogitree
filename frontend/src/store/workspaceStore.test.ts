@@ -186,4 +186,42 @@ describe("workspaceStore", () => {
       expect(store.panes()).toHaveLength(1);
       dispose();
     }));
+
+  it("replaces preview tabs on single-click and pins them on double-click (VS Code style)", () =>
+    createRoot((dispose) => {
+      const store = createWorkspaceStore(() => repos);
+      const diffA = {
+        id: "diff:/repo1:a.ts:false",
+        kind: "diff",
+        title: "a.ts",
+        repoPath: "/repo1",
+        filePath: "a.ts",
+        staged: false,
+        isPreview: true,
+      } as const;
+      const diffB = {
+        id: "diff:/repo1:b.ts:false",
+        kind: "diff",
+        title: "b.ts",
+        repoPath: "/repo1",
+        filePath: "b.ts",
+        staged: false,
+        isPreview: true,
+      } as const;
+
+      store.openTab(diffA);
+      expect(store.openTabs()).toEqual([diffA]);
+
+      // Opening another preview tab replaces diffA.
+      store.openTab(diffB);
+      expect(store.openTabs()).toEqual([diffB]);
+
+      // Pinning diffB (double-click) removes preview flag so next preview opens as new tab.
+      store.pinTabInPane(store.activePaneId(), diffB.id);
+      expect(store.openTabs()[0].isPreview).toBe(false);
+
+      store.openTab(diffA);
+      expect(store.openTabs().map((t) => t.id)).toEqual([diffB.id, diffA.id]);
+      dispose();
+    }));
 });

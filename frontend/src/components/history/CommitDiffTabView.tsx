@@ -6,9 +6,21 @@ import {
   Show,
   type Component,
 } from "solid-js";
+import {
+  ChevronsDownUp,
+  ChevronsUpDown,
+  FolderTree,
+  List,
+  PanelLeft,
+  Search,
+} from "lucide-solid";
 import { WailsBridge } from "../../services/wailsBridge";
 import type { WorkspaceCommitDiffTab } from "../../store/workspaceStore";
-import type { CommitDetail } from "../../types/git";
+import type { CommitDetail, CommitFileChange } from "../../types/git";
+import { buildGenericTree } from "../../utils/fileTree";
+import { FileIcon } from "../common/FileIcon";
+import { GenericFileTree } from "../common/GenericFileTree";
+import { SearchableSelect } from "../common/SearchableSelect";
 import { DiffViewer } from "../repository/DiffViewer";
 import { RepoHistoryPill } from "./RepoHistoryPill";
 
@@ -20,6 +32,18 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
   const [detail, setDetail] = createSignal<CommitDetail | null>(null);
   const [error, setError] = createSignal<string | null>(null);
   const [filePath, setFilePath] = createSignal<string>("__ALL__");
+  const [searchQuery, setSearchQuery] = createSignal("");
+  const [allCollapsed, setAllCollapsed] = createSignal(false);
+  const [collapseSignal, setCollapseSignal] = createSignal<{
+    collapsed: boolean;
+    seq: number;
+  } | null>(null);
+  const [showFileTree, setShowFileTree] = createSignal(false);
+  const [treeViewMode, setTreeViewMode] = createSignal<"tree" | "list">("tree");
+  const [collapsedFolders, setCollapsedFolders] = createSignal<Set<string>>(
+    new Set(),
+  );
+  let collapseSeq = 0;
 
   createEffect(() => {
     const { repoPath, hash } = props.tab;
@@ -27,12 +51,21 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
     setDetail(null);
     setError(null);
     setFilePath("__ALL__");
+    setSearchQuery("");
+    setAllCollapsed(false);
+    setCollapsedFolders(new Set<string>());
 
     void WailsBridge.getCommitDetails(repoPath, hash)
       .then((result) => {
         if (cancelled) return;
-        if (result) setDetail(result);
-        else setError("Commit details are unavailable.");
+        if (result) {
+          setDetail(result);
+          if ((result.files?.length ?? 0) >= 6) {
+            setShowFileTree(true);
+          }
+        } else {
+          setError("Commit details are unavailable.");
+        }
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -50,6 +83,29 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
     };
   });
 
+  const files = createMemo(() => detail()?.files ?? []);
+  const fileTree = createMemo(() => buildGenericTree(files()));
+
+  const fileOptions = createMemo(() => [
+    { value: "__ALL__", label: `All changed files (${files().length})` },
+    ...files().map((file) => ({ value: file.path, label: file.path })),
+  ]);
+
+  const toggleCollapseAll = () => {
+    const next = !allCollapsed();
+    setAllCollapsed(next);
+    setCollapseSignal({ collapsed: next, seq: ++collapseSeq });
+  };
+
+  const toggleFolder = (folderId: string) => {
+    setCollapsedFolders((prev) => {
+      const next = new Set(prev);
+      if (next.has(folderId)) next.delete(folderId);
+      else next.add(folderId);
+      return next;
+    });
+  };
+
   const target = createMemo(() => ({
     repoPath: props.tab.repoPath,
     commitHash: props.tab.hash,
@@ -59,6 +115,7 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
 
   return (
     <div class="flex min-h-0 flex-1 flex-col overflow-hidden bg-theme-canvas">
+      {/* Header */}
       <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-theme-border bg-theme-surface px-3 py-2">
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -66,10 +123,7 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
               path={props.tab.repoPath}
               name={props.tab.repoName}
             />
-            <code
-              class="text-meta text-theme-muted"
-              title={props.tab.hash}
-            >
+            <code class="text-meta text-theme-muted" title={props.tab.hash}>
               {props.tab.shortHash}
             </code>
             <Show when={detail()?.authorName}>
@@ -85,7 +139,34 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
           </p>
         </div>
 
-        <div class="shrink-0 text-meta">
+        {/* Controls: File Tree toggle, Search in diff, Searchable File dropdown, Expand/Collapse All */}
+        <div class="flex flex-wrap items-center gap-1.5 text-meta">
+          <button
+            type="button"
+            aria-pressed={showFileTree()}
+            onClick={() => setShowFileTree((v) => !v)}
+            title="Toggle changed files sidebar"
+            aria-label="Toggle changed files sidebar"
+            class="p-1.5 rounded border border-theme-control-border bg-theme-canvas text-theme-muted hover:bg-theme-hover hover:text-theme-text aria-pressed:bg-theme-accent-soft aria-pressed:text-theme-accent cursor-pointer"
+          >
+            <PanelLeft class="size-3.5" aria-hidden="true" />
+          </button>
+
+          <label class="flex w-40 sm:w-48 items-center gap-1.5 rounded border border-theme-control-border bg-theme-canvas px-2 py-1 focus-within:border-theme-accent">
+            <Search
+              class="size-3.5 shrink-0 text-theme-muted"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={searchQuery()}
+              onInput={(e) => setSearchQuery(e.currentTarget.value)}
+              placeholder="Search diff…"
+              aria-label="Search inside commit diff"
+              class="min-w-0 flex-1 bg-transparent text-meta text-theme-text placeholder:text-theme-muted focus:outline-none"
+            />
+          </label>
+
           <Show
             when={detail()}
             fallback={
@@ -93,7 +174,7 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
                 when={error()}
                 fallback={
                   <span role="status" class="text-theme-muted">
-                    Loading changed files…
+                    Loading files…
                   </span>
                 }
               >
@@ -105,26 +186,145 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
               </Show>
             }
           >
-            {(commit) => (
-              <select
-                aria-label="Commit files"
-                class="max-w-xs cursor-pointer rounded border border-theme-control-border bg-theme-canvas px-2 py-1 text-theme-text"
-                value={filePath()}
-                onChange={(event) => setFilePath(event.currentTarget.value)}
-              >
-                <option value="__ALL__">
-                  All changed files ({commit().files?.length ?? 0})
-                </option>
-                <For each={commit().files ?? []}>
-                  {(file) => <option value={file.path}>{file.path}</option>}
-                </For>
-              </select>
-            )}
+            <SearchableSelect
+              ariaLabel="Commit files"
+              class="w-52"
+              options={fileOptions()}
+              value={filePath()}
+              onChange={(val) => setFilePath(val)}
+            />
           </Show>
+
+          <button
+            type="button"
+            onClick={toggleCollapseAll}
+            title={
+              allCollapsed() ? "Expand all files" : "Collapse all files"
+            }
+            aria-label={
+              allCollapsed() ? "Expand all files" : "Collapse all files"
+            }
+            class="p-1.5 rounded border border-theme-control-border bg-theme-canvas text-theme-muted hover:bg-theme-hover hover:text-theme-text cursor-pointer"
+          >
+            <Show
+              when={allCollapsed()}
+              fallback={<ChevronsDownUp class="size-3.5" aria-hidden="true" />}
+            >
+              <ChevronsUpDown class="size-3.5" aria-hidden="true" />
+            </Show>
+          </button>
         </div>
       </div>
 
-      <DiffViewer target={target()} embedded />
+      {/* Body: Optional GitHub-style Changed Files Tree/List Sidebar + DiffViewer */}
+      <div class="flex min-h-0 flex-1 overflow-hidden">
+        <Show when={showFileTree() && detail()}>
+          <aside
+            aria-label="Commit changed files"
+            class="w-64 shrink-0 border-r border-theme-border bg-theme-surface flex flex-col overflow-hidden select-none"
+          >
+            <div class="flex items-center justify-between gap-2 border-b border-theme-border px-2.5 py-1.5 text-meta">
+              <button
+                type="button"
+                onClick={() => setFilePath("__ALL__")}
+                class={`truncate font-semibold cursor-pointer hover:text-theme-accent ${
+                  filePath() === "__ALL__"
+                    ? "text-theme-accent"
+                    : "text-theme-text"
+                }`}
+              >
+                All files ({files().length})
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setTreeViewMode((m) => (m === "tree" ? "list" : "tree"))
+                }
+                title={
+                  treeViewMode() === "tree"
+                    ? "Switch to flat list"
+                    : "Switch to folder tree"
+                }
+                aria-label="Toggle file tree or list view"
+                class="p-1 rounded text-theme-muted hover:bg-theme-hover hover:text-theme-text cursor-pointer"
+              >
+                <Show
+                  when={treeViewMode() === "tree"}
+                  fallback={<FolderTree class="size-3.5" />}
+                >
+                  <List class="size-3.5" />
+                </Show>
+              </button>
+            </div>
+
+            <div class="min-h-0 flex-1 overflow-auto p-1">
+              <Show
+                when={treeViewMode() === "tree"}
+                fallback={
+                  <For each={files()}>
+                    {(file) => (
+                      <button
+                        type="button"
+                        onClick={() => setFilePath(file.path)}
+                        title={file.path}
+                        class={`flex w-full items-center gap-1.5 rounded px-2 py-1 text-left font-mono text-[11px] hover:bg-theme-hover cursor-pointer ${
+                          filePath() === file.path
+                            ? "bg-theme-accent-soft text-theme-text font-semibold"
+                            : "text-theme-text"
+                        }`}
+                      >
+                        <FileIcon filePath={file.path} size={13} class="shrink-0" />
+                        <span class="truncate flex-1">{file.path}</span>
+                        <span class="shrink-0 tabular-nums text-[10px] text-theme-added">
+                          +{file.additions}
+                        </span>
+                        <span class="shrink-0 tabular-nums text-[10px] text-theme-deleted">
+                          -{file.deletions}
+                        </span>
+                      </button>
+                    )}
+                  </For>
+                }
+              >
+                <GenericFileTree<CommitFileChange>
+                  nodes={fileTree()}
+                  isExpanded={(id) => !collapsedFolders().has(id)}
+                  onToggleFolder={toggleFolder}
+                  renderItem={(file, node, depth) => (
+                    <button
+                      type="button"
+                      onClick={() => setFilePath(file.path)}
+                      title={file.path}
+                      style={{ "padding-left": `${8 + depth * 12}px` }}
+                      class={`flex w-full items-center gap-1.5 rounded py-1 pr-2 text-left font-mono text-[11px] hover:bg-theme-hover cursor-pointer ${
+                        filePath() === file.path
+                          ? "bg-theme-accent-soft text-theme-text font-semibold"
+                          : "text-theme-text"
+                      }`}
+                    >
+                      <FileIcon filePath={file.path} size={13} class="shrink-0" />
+                      <span class="truncate flex-1">{node.name}</span>
+                      <span class="shrink-0 tabular-nums text-[10px] text-theme-added">
+                        +{file.additions}
+                      </span>
+                      <span class="shrink-0 tabular-nums text-[10px] text-theme-deleted">
+                        -{file.deletions}
+                      </span>
+                    </button>
+                  )}
+                />
+              </Show>
+            </div>
+          </aside>
+        </Show>
+
+        <DiffViewer
+          target={target()}
+          embedded
+          searchQuery={searchQuery()}
+          collapseSignal={collapseSignal()}
+        />
+      </div>
     </div>
   );
 };

@@ -1,6 +1,7 @@
 import { For, Show, type Component } from "solid-js";
 import { Minus, Plus } from "lucide-solid";
 import { repoStore } from "../../../store/repoStore";
+import { workspaceStore } from "../../../store/workspaceStore";
 import type { FileStatus } from "../../../types/git";
 import type { FileTreeNode } from "../../../utils/fileTree";
 import { FileIcon } from "../../common/FileIcon";
@@ -63,9 +64,18 @@ export const WorkingTreeChangesSection: Component<
             props.repoPath,
           )
         }
-        onDblClick={() =>
-          void repoStore.openPath(`${props.repoPath}/${file.path}`)
-        }
+        onDblClick={() => {
+          const label = file.path.split("/").filter(Boolean).pop() || file.path;
+          workspaceStore.openTab({
+            id: `diff:${props.repoPath}:${file.path}:${props.staged}:`,
+            kind: "diff",
+            title: label,
+            repoPath: props.repoPath,
+            filePath: file.path,
+            staged: props.staged,
+            isPreview: false,
+          });
+        }}
       >
         <FileIcon filePath={file.path} size={14} class="shrink-0" />
         <StatusBadge status={file.status} variant="compact" />

@@ -1,8 +1,8 @@
-# OnoGitTree 🌳
+# OnoGitTree
 
 <div align="center">
 
-**The fast, lightweight desktop Git multi-repository manager you always wished existed.**
+**A fast, native multi-repository Git desktop command center built with Go (Wails v2) and SolidJS.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](https://opensource.org/licenses/MIT)
 [![Go Version](https://img.shields.io/badge/Go-1.24+-00ADD8.svg?logo=go)](https://golang.org)
@@ -15,73 +15,58 @@
 
 ---
 
-## 💡 Why OnoGitTree Was Built
+## Why OnoGitTree
 
-> *"In my daily engineering workflow, I constantly juggle between 10 to 30+ repositories simultaneously — microservices, shared libraries, monorepo packages, backend services, and frontend applications.*
-> 
-> *I loved the multi-repository visibility concept in tools like VS Code's GitLens, but I needed a **standalone, blazing-fast desktop application** that could perform 1-click parallel batch fetches, pulls, and pushes across all repositories without freezing the UI or eating gigabytes of RAM. I searched everywhere for a tool that could give me seamless, instant accessibility to all my repositories at once — and nowhere had what I wanted. So, I built **OnoGitTree**."*
+OnoGitTree is built for engineers who work across 10 to 30+ Git repositories at once and want a native, low-RAM desktop workspace that combines multi-repository Git operations, GitHub PR reviews, AI commit drafting, code exploration, and cross-repo search/replace in one place.
 
 ---
 
-## ✨ Key Features
+## Key Features
 
-### 🌲 1. Unified Multi-Repository Command Center
-- **All Repositories in One View**: Inspect all workspace repositories in a sleek, collapsible hierarchical sidebar.
-- **Instant Status Telemetry**: Live uncommitted change indicators (amber pulses), active branches, ahead/behind tracking counters (`+3↑`, `~1↓`), and synchronization states at a glance.
-- **Deep Fast Access**: Switch branches, inspect recent commits, stage/unstage files, and navigate working trees with zero delay.
+### 1. Multi-Repository Command Center & History
+- **Flexible Workspace Shell**: Activity rail, Left/Right dockable and collapsible sidebar (`Ctrl+B`), unlimited side-by-side split panes, drag-and-drop tabs, right-click tab menus, and VS Code-style preview tabs (single-click preview in *italic*, double-click to pin).
+- **Unified & Grouped Multi-Repo History**: Inspect commits across selected repositories in a virtualized **Timeline** or **Grouped** view with **Current / All branches** scope (filtering out hidden tool refs and displaying source branch pills), searchable repository dropdown, and an inline **Commit Diff Inspector** with 1-click **Scroll to commit**, **Maximize**, **Move to New Tab**, and **Open in Split View**.
+- **Parallel Batch Operations**: Concurrent **Pull All**, **Fetch All**, and **Push All** powered by bounded Go goroutine worker pools, plus a **Batch Push Review Modal** so nothing is pushed blind.
 
-### ⚡ 2. Non-Blocking Parallel Batch Operations
-- **Pull All / Fetch All / Push All**: Run parallel Git operations across 20+ repositories concurrently using Go goroutine worker pools.
-- **Real-Time Live Progress**: Track each repository's batch progress, network transfers, ahead/behind counts, and error statuses in real-time.
-- **Smart Conflict & Dirty Protection**: Automatically skips or isolates dirty working trees so your uncommitted work is never lost.
+### 2. GitHub Pull Request Review Hub
+- **Cross-Repo PR Inbox**: Powered by your local authenticated `gh` CLI with a live open-PR badge on the Activity Rail.
+- **Full In-App Review Workflow**: Overview, CI check status, conversation comments, **Files Changed** with GitHub-synced **Viewed** checkboxes, gutter `+` inline comments (single or pending draft review), **Resolve / Unresolve** threads, Submit Review, clean-worktree local PR checkout, and **Merge / Squash / Rebase** with branch cleanup.
 
-### 🛡️ 3. "Zero Blind Pushes" Batch Review
-- Never push commits blind. The **Batch Push Review Modal** lets you review unpushed commit summaries, authors, and changed file lists across all repositories before confirming.
+### 3. Configurable AI Commit Message Generator
+- **Zero Extra API Keys**: Reuses your local authenticated **`claude`**, **`codex`**, or **`agy`** CLI subscriptions in ephemeral, read-only/no-tools mode.
+- **Fast & Cost-Efficient Defaults**: Defaults to small, low-cost models (`claude-haiku-5-5`, `gpt-6-luna`, `gemini-4-hydrogen`) with **Quick Summary** (1-line Conventional Commit) and **In-Depth** (subject + bullet points) modes.
+- **Fully Configurable (`Settings -> AI`)**: Enable/disable feature and individual providers, customize per-provider models, diff context limit (`4-32 KB`), and custom Quick / In-Depth prompt templates. Automatically excludes lockfiles, `.env*`, minified assets, and binaries.
 
-### 🎨 4. VS Code-Grade Diff Viewer & Brand File Icons
-- **Rich Syntax Highlighting**: Authentic **VS Code Dark+ token themes** powered by PrismJS for TypeScript (`.ts`), React (`.tsx`, `.jsx`), Vue (`.vue`), Go (`.go`), Rust (`.rs`), Python (`.py`), JSON, Markdown, SCSS, SQL, Docker, Shell, and more.
-- **Intelligent Diff Tints**: Soft, translucent addition and deletion background highlights that keep syntax coloring crisp and readable (no more monochromatic flat red/green lines).
-- **Split & Inline Views**: Toggle between Unified (Inline) and Side-by-Side (Split) diff modes with VS Code diagonal hatch patterns for empty line space.
-- **Official Brand SVG Icons**: Clean file brand icons (React atom, Vue chevron, TypeScript badge, Go gopher, Rust gear, Python snake, etc.) across diffs and tree explorers.
-- **View All Changes at Once**: 1-click **"All Diff"** mode to view all modified, added, and deleted files across the entire worktree in a unified stream.
+### 4. Clean Diff Viewer & Commit File Explorer
+- **Clean T3 Code-Style Diffs**: Crisp Dark+ and GitHub Light syntax highlighting via PrismJS, stripped of raw Git header noise, supporting both Inline and Side-by-Side layouts.
+- **Commit Diff Tabs**: Open multiple commits simultaneously with in-diff search, Expand/Collapse All, searchable file selector, and a collapsible GitHub-style Changed Files tree/list sidebar.
 
-### 🖥️ 5. Real-Time Git Console & Developer Diagnostics
-- **Live Git Command Console**: Real-time stream of every Git CLI command executed by OnoGitTree with duration timings (`42ms`), status badges (`OK` / `ERR`), and working directory context.
-- **Interactive Stderr & Output Inspector**: Expand any command row to view complete `STDOUT` and `STDERR` outputs. Filter by "Errors Only" or search queries.
-- **Smart Error Guidance**: Interactive error dialogs with tailored diagnosis for GitLab/GitHub errors (protected branch rejections, missing SSH keys, hook declines, auth tokens).
-- **Engine Telemetry**: Live Go runtime memory allocations (Heap RAM, virtual memory, active goroutines, logical CPU cores, and `/usr/bin/git` engine status).
+### 5. Code Explorer & Cross-Repo Search / Replace
+- **Multi-Repo Code Explorer**: Safe `os.OpenRoot`-contained directory browsing with `.gitignore` awareness, per-repo and per-folder **Expand 1 Level**, **Expand All (In-Depth)**, and **Collapse All** controls, plus `Ctrl+P` Quick Open.
+- **VS Code-Style Search & Replace (`Ctrl+Shift+F`)**: Search and replace across selected repositories with Case Sensitive (`Aa`), Whole Word (`ab`), Regex (`.*`), and Include/Exclude file globs; click any match to jump straight to that line in `CodeReaderView`.
 
-### 📝 6. Persistent On-Disk Logging
-- All Git executions, timestamps, and error traces are automatically logged to disk:
-  ```
-  ~/.config/onogitree/logs/onogitree.log
-  ```
-- Easily accessible from **Preferences → Diagnostics & Logs** with 1-click "Open Log File", "Open Log Folder", "Copy Path", and "Clear Log File" actions.
-
-### 🪶 7. Ultra-Low Memory Footprint (~40–60 MB)
-- Unlike Electron-based tools that easily consume 300–800 MB of RAM, OnoGitTree is compiled with **Go + Wails v2** and **SolidJS** (Zero Virtual DOM, fine-grained reactive signals), staying under **~40–60 MB idle RAM** on Linux.
+### 6. Themes, Output Console & Diagnostics
+- **Warm Dark & Focus Light Themes**: Ocean, Carbon, Warm Sand, and Slate presets, 1-click theme flip (`Ctrl+Shift+L`), contrast slider, and configurable typography with 1-click Reset to default.
+- **VS Code-Style Output Console (`Ctrl+\``)**: Resizable bottom drawer showing live Git command logs, exit status, duration, stdout/stderr, and **All / Errors** filtering, plus persistent on-disk logging (`~/.config/onogitree/logs/onogitree.log`) and Go runtime telemetry.
 
 ---
 
-## 🏗️ Tech Stack
+## Tech Stack
 
-| Layer | Technology | Key Advantage |
-| :--- | :--- | :--- |
-| **Desktop Shell** | **[Wails v2](https://wails.io)** | Native WebKitGTK desktop shell, lightweight standalone binary. |
-| **Backend Engine** | **[Go](https://golang.org) 1.24+** | Native concurrency, sub-millisecond Goroutine worker pools, and memory safety. |
-| **Frontend** | **[SolidJS](https://solidjs.com) + TypeScript** | Fine-grained reactivity, **Zero Virtual DOM**, zero component re-render overhead. |
-| **Styling** | **[Tailwind CSS](https://tailwindcss.com)** | Custom VS Code dark carbon palette tokens. |
-| **Syntax Coloring** | **[PrismJS](https://prismjs.com)** | Multi-language VS Code Dark+ tokenization with line diff tinting. |
-| **Icons** | **Lucide Icons & Brand SVGs** | Clean brand iconography and responsive symbols. |
-| **Persistence** | **Embedded SQLite** | Embedded SQLite database for workspace persistence without external dependencies. |
-| **Git Engine** | **Host Git CLI** | 100% native compatibility with host Git configurations, SSH keys, GPG signing, and credential helpers. |
+| Layer | Technology |
+| :--- | :--- |
+| **Desktop Shell** | [Wails v2](https://wails.io) (native WebKitGTK binary) |
+| **Backend** | [Go](https://golang.org) 1.24+ |
+| **Frontend** | [SolidJS](https://solidjs.com) + TypeScript + [Tailwind CSS](https://tailwindcss.com) |
+| **UI Primitives** | `@kobalte/core`, `@tanstack/solid-virtual`, `lucide-solid`, `prismjs` |
+| **Persistence** | Embedded SQLite (`modernc.org/sqlite`) |
+| **Integrations** | Host `git` CLI, GitHub `gh` CLI, local AI CLIs (`claude`, `codex`, `agy`) |
 
 ---
 
-## 🚀 Quick Start & Installation
+## Quick Start & Installation
 
 ### Prerequisites (Linux / Ubuntu / Debian)
-Ensure you have the required GTK3 and WebKit2GTK developer packages installed:
 
 ```bash
 sudo apt-get update && sudo apt-get install -y \
@@ -93,75 +78,42 @@ sudo apt-get update && sudo apt-get install -y \
 
 ### Build from Source
 
-1. **Clone the repository**:
-   ```bash
-   git clone https://github.com/prostiate/onogitree.git
-   cd onogitree
-   ```
+```bash
+git clone https://github.com/prostiate/onogitree.git
+cd onogitree
 
-2. **Ensure Go and PNPM are installed**:
-   - Go 1.24+ ([golang.org](https://golang.org))
-   - Node.js 18+ and `pnpm` (`npm i -g pnpm`)
-   - Wails CLI v2 (`go install github.com/wailsapp/wails/v2/cmd/wails@latest`)
+# Development mode (live HMR)
+make dev
 
-3. **Development Mode (Live HMR for Go & SolidJS)**:
-   ```bash
-   make dev
-   ```
+# Production binary -> build/bin/onogitree
+make build
 
-4. **Build Standalone Production Binary**:
-   ```bash
-   make build
-   ```
-   The compiled executable will be located at:
-   ```
-   build/bin/onogitree
-   ```
-
-5. **Run the Application**:
-   ```bash
-   ./build/bin/onogitree
-   ```
+# Optional: install to ~/.local/bin
+mkdir -p ~/.local/bin && cp -f build/bin/onogitree ~/.local/bin/onogitree
+```
 
 ---
 
-## ⌨️ Useful Keyboard Shortcuts
+## Keyboard Shortcuts
 
 | Shortcut | Action |
 | :--- | :--- |
-| **`Ctrl + B`** | Toggle Left Sidebar (Repositories & Source Control) |
-| **`Ctrl + Enter`** | Commit staged changes in Source Control composer |
-| **`Escape`** | Close open Diff Viewer or active modal |
+| **`Ctrl + O`** | Open or scan a workspace folder |
+| **`Ctrl + B`** | Toggle sidebar |
+| **`Ctrl + Shift + L`** | Toggle Warm Dark / Focus Light theme |
+| **`Ctrl + P`** | Quick Open file across repositories |
+| **`Ctrl + Shift + F`** | Open cross-repo Search & Replace |
+| **`Ctrl + \``** | Toggle bottom Output Console drawer |
+| **`Ctrl + W`** | Close active tab |
+| **`Ctrl + Enter`** | Commit staged changes |
+| **`Escape`** | Close active modal or popover |
 
 ---
 
-## 📖 Detailed Documentation
+## Documentation
 
-Deep architectural specifications, threat analyses, and coding guidelines are available in the [`docs/`](./docs) directory:
+See [`docs/README.md`](./docs/README.md) for the full documentation map, architecture notes, and coding standards.
 
-- [**Technical Overview & Architecture**](docs/overview.md)
-- [**Tech Stack Comparison & Benchmarks**](docs/tech_stack_recommendation.md)
-- [**Feature Specifications & Multi-Repo Blueprint**](docs/feature_specifications.md)
-- [**Technical Challenges & Concurrency Guardrails**](docs/technical_challenges_and_considerations.md)
-- [**Design System & UI Craftsmanship Spec**](docs/design_system_and_ui_spec.md)
-- [**Coding Standards & Testing Guidelines**](docs/coding_standards_and_guidelines.md)
-
----
-
-## 🤝 Contributing
-
-Contributions, bug reports, and feature suggestions are always welcome!
-Feel free to open an issue or submit a Pull Request.
-
-1. Fork the Project
-2. Create your Feature Branch (`git checkout -b feat/amazing-feature`)
-3. Commit your Changes (`git commit -m 'feat: add amazing feature'`)
-4. Run Tests & Lint (`make test && make check`)
-5. Push to the Branch (`git push origin feat/amazing-feature`)
-6. Open a Pull Request
-
----
-
-## 📄 License
+## License
 
 Distributed under the **MIT License**. See [`LICENSE`](./LICENSE) for more information.

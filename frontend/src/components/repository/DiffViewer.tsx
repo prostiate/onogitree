@@ -17,6 +17,8 @@ import { DiffHeader } from "./diff/DiffHeader";
 interface DiffViewerProps {
   target?: DiffSelection & { repoPath: string };
   embedded?: boolean;
+  searchQuery?: string;
+  collapseSignal?: { collapsed: boolean; seq: number } | null;
 }
 
 export const DiffViewer: Component<DiffViewerProps> = (props) => {
@@ -91,13 +93,41 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
     }),
   );
 
-  const fileSections = createMemo(() => {
+  const rawFileSections = createMemo(() => {
     const path = selectedDiff()?.filePath;
     return parseUnifiedDiff(
       diffContent(),
       path === "__ALL__" ? undefined : path,
     );
   });
+
+  const fileSections = createMemo(() => {
+    const q = (props.searchQuery ?? "").trim().toLowerCase();
+    const sections = rawFileSections();
+    if (!q) return sections;
+    return sections.filter(
+      (section) =>
+        section.filePath.toLowerCase().includes(q) ||
+        section.lines.some((l) => l.line.toLowerCase().includes(q)),
+    );
+  });
+
+  createEffect(
+    on(
+      () => props.collapseSignal,
+      (sig) => {
+        if (!sig) return;
+        if (sig.collapsed) {
+          setCollapsedFileIds(
+            new Set<string>(fileSections().map((f) => f.id)),
+          );
+        } else {
+          setCollapsedFileIds(new Set<string>());
+        }
+      },
+      { defer: true },
+    ),
+  );
 
   const toggleFileCollapse = (fileId: string) => {
     setCollapsedFileIds((prev) => {

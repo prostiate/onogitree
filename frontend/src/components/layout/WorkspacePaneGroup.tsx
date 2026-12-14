@@ -14,6 +14,7 @@ import { repoStore } from "../../store/repoStore";
 import {
   workspaceStore,
   type WorkspaceCommitDiffTab,
+  type WorkspaceDiffTab,
   type WorkspaceFileTab,
   type WorkspacePane,
   type WorkspacePrTab,
@@ -142,6 +143,10 @@ export const WorkspacePaneGroup: Component<WorkspacePaneGroupProps> = (
             const tab = activeDynamicTab();
             return tab?.kind === "commit-diff" ? tab : undefined;
           };
+          const activeDiffTab = (): WorkspaceDiffTab | undefined => {
+            const tab = activeDynamicTab();
+            return tab?.kind === "diff" ? tab : undefined;
+          };
 
           return (
             <>
@@ -195,6 +200,7 @@ export const WorkspacePaneGroup: Component<WorkspacePaneGroupProps> = (
                   onSelectTab={(id) =>
                     workspaceStore.setActiveTabInPane(pane.id, id)
                   }
+                  onPinTab={(id) => workspaceStore.pinTabInPane(pane.id, id)}
                   onCloseTab={(id) => handleCloseTab(pane.id, id)}
                   onCloseOtherTabs={(id) =>
                     workspaceStore.closeOtherTabsInPane(pane.id, id)
@@ -235,13 +241,17 @@ export const WorkspacePaneGroup: Component<WorkspacePaneGroupProps> = (
                           </button>
                         }
                       >
-                        <Match
-                          when={
-                            activeDynamicTab()?.kind === "diff" &&
-                            repoStore.selectedFileDiff()
-                          }
-                        >
-                          <DiffViewer />
+                        <Match when={activeDiffTab()} keyed>
+                          {(tab) => (
+                            <DiffViewer
+                              target={{
+                                repoPath: tab.repoPath,
+                                filePath: tab.filePath,
+                                staged: tab.staged,
+                                commitHash: tab.commitHash,
+                              }}
+                            />
+                          )}
                         </Match>
                         <Match when={activeCommitTab()} keyed>
                           {(tab) => <CommitDiffTabView tab={tab} />}
