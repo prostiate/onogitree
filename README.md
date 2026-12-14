@@ -1,6 +1,8 @@
-# OnoGitTree
-
 <div align="center">
+
+<img src="./build/appicon.svg" alt="OnoGitTree logo" width="84" height="84" />
+
+# OnoGitTree
 
 **Fast, native multi-repository Git desktop command center built with Go (Wails v2) and SolidJS.**
 
@@ -20,9 +22,9 @@
 | :--- | :--- |
 | **Multi-Repo Workspace** | Manage 10–30+ repositories in one window with checkboxes, single-repo focus, live dirty/ahead/behind telemetry, and persisted UI layout across restarts. |
 | **Parallel Batch Git** | Non-blocking **Pull All**, **Fetch All**, and **Push All** using Go goroutine worker pools, plus a **Batch Push Review Modal** so nothing is pushed blind. |
-| **Unified & Grouped History** | Virtualized **Timeline** and **Grouped** commit views across repos, **Current / All branches** scope (excluding hidden tool refs, showing branch pills), searchable repo filter, and an inline **Commit Diff Inspector** with **Scroll to commit**, **Maximize**, and **Move to New Tab**. |
-| **VS Code-Style Tabs & Splits** | Unlimited 4-way recursive splits (**Left / Right / Up / Down** via drag-and-drop overlays or right-click), preview tabs (*italic* on single-click, double-click to pin), right-click tab menus, and `Ctrl+Tab` / `Ctrl+Shift+Tab` / `Ctrl+1..9` navigation. |
-| **Clean Diff Viewer** | Paired side-by-side and inline diff layouts, Dark+ / GitHub Light syntax highlighting, sticky file headers, **Move to top** button, in-diff search, **Collapse Unchanged**, merge commit diff support, and a collapsible resizable file tree. |
+| **Unified & Grouped History** | Consistent **Timeline** and **Grouped** commit views for single or multiple repos with `25 / 50 / 100` commit limit toggle, **Current / All branches** scope (excluding hidden tool refs, showing branch pills), searchable repo filter, double-click commit to open diff tab, and an inline **Commit Diff Inspector** with **Scroll to commit**, **Maximize**, and **Move to New Tab**. |
+| **VS Code-Style Tabs & Splits** | Unlimited 4-way recursive splits (**Left / Right / Up / Down** via drag-and-drop overlays or right-click on the split button), preview tabs (*italic* on single-click, double-click to pin), right-click tab menus, and `Ctrl+Tab` / `Ctrl+Shift+Tab` / `Ctrl+1..9` navigation. |
+| **Clean Diff Viewer** | Paired side-by-side and inline diff layouts, Dark+ / GitHub Light syntax highlighting, sticky file headers, **Move to top** button, in-diff search, **Collapse Unchanged**, merge commit diff support, and a collapsible resizable file tree (click again or **Show all** to clear single-file filter). |
 | **GitHub PR Review Hub** | Cross-repo PR list with live Activity Rail badge, CI status, conversation, GitHub-synced **Viewed** checkboxes, inline review comments, **Resolve / Unresolve** threads, Submit Review, local PR checkout, and **Merge / Squash / Rebase** (powered by your local `gh` CLI). |
 | **AI Commit Messages** | Uses your local authenticated `claude`, `codex`, or `agy` CLI subscriptions (zero API keys) with fast, low-cost default models (`claude-haiku-5-5`, `gpt-6-luna`, `gemini-4-hydrogen`), **Quick** & **In-Depth** modes, and fully configurable providers, models, diff cap, and prompts in **Settings -> AI**. |
 | **Code Explorer & Search/Replace** | Multi-repo file browser with per-repo **Expand 1 Level**, **Expand All**, and **Collapse All** controls, `Ctrl+P` Quick Open, and VS Code-style cross-repo **Search & Replace** (`Ctrl+Shift+F`, Case / Whole Word / Regex / Globs) with jump-to-line. |
