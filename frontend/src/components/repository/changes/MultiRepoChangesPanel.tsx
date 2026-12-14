@@ -158,13 +158,18 @@ export const MultiRepoChangesPanel: Component<MultiRepoChangesPanelProps> = (
     });
   };
 
-  const expandAll = () => {
+  const allExpanded = createMemo(() => {
+    const paths = workspaceStore.checkedRepoPaths();
+    return paths.length > 0 && paths.every((path) => openPaths().has(path));
+  });
+
+  const toggleExpandAll = () => {
+    if (allExpanded()) {
+      setOpenPaths(new Set<string>());
+      return;
+    }
     if (!props.isExpanded) props.onToggleAccordion();
     setOpenPaths(new Set(workspaceStore.checkedRepoPaths()));
-  };
-
-  const collapseAll = () => {
-    setOpenPaths(new Set<string>());
   };
 
   return (
@@ -212,21 +217,21 @@ export const MultiRepoChangesPanel: Component<MultiRepoChangesPanelProps> = (
           </button>
           <button
             type="button"
-            onClick={expandAll}
+            onClick={toggleExpandAll}
             class="rounded p-1 text-theme-muted hover:bg-theme-hover hover:text-theme-text cursor-pointer transition-colors"
-            aria-label="Expand all repositories"
-            title="Expand all"
+            aria-label={
+              allExpanded()
+                ? "Collapse all repositories"
+                : "Expand all repositories"
+            }
+            title={allExpanded() ? "Collapse all" : "Expand all"}
           >
-            <ChevronsUpDown size={14} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={collapseAll}
-            class="rounded p-1 text-theme-muted hover:bg-theme-hover hover:text-theme-text cursor-pointer transition-colors"
-            aria-label="Collapse all repositories"
-            title="Collapse all"
-          >
-            <ChevronsDownUp size={14} aria-hidden="true" />
+            <Show
+              when={allExpanded()}
+              fallback={<ChevronsUpDown size={14} aria-hidden="true" />}
+            >
+              <ChevronsDownUp size={14} aria-hidden="true" />
+            </Show>
           </button>
         </div>
       </div>
