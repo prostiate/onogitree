@@ -8,10 +8,12 @@ import {
 import type { RepoStatus } from "../types/git";
 import {
   MAX_WORKSPACE_PANES,
+  type DropZone,
   type WorkspaceActivity,
   type WorkspaceCommitDiffTab,
   type WorkspaceDiffTab,
   type WorkspaceFileTab,
+  type WorkspaceLayoutNode,
   type WorkspacePane,
   type WorkspacePrTab,
   type WorkspaceTab,
@@ -19,16 +21,21 @@ import {
 import { repoStore } from "./repoStore";
 import {
   keepOnlyTabInPane,
+  removePaneFromLayout,
+  splitLayoutTree,
   trimTabsToRightInPane,
+  updateBranchWeightsInLayout,
   upsertTabInPane,
 } from "./workspacePaneOps";
 
 export {
   MAX_WORKSPACE_PANES,
+  type DropZone,
   type WorkspaceActivity,
   type WorkspaceCommitDiffTab,
   type WorkspaceDiffTab,
   type WorkspaceFileTab,
+  type WorkspaceLayoutNode,
   type WorkspacePane,
   type WorkspacePrTab,
   type WorkspaceTab,
@@ -47,6 +54,10 @@ export function createWorkspaceStore(
   const [panes, setPanes] = createSignal<WorkspacePane[]>([
     { id: initialPaneId, tabs: [], activeTabId: null },
   ]);
+  const [layout, setLayout] = createSignal<WorkspaceLayoutNode>({
+    kind: "leaf",
+    paneId: initialPaneId,
+  });
   const [activePaneId, setActivePaneId] = createSignal<string>(initialPaneId);
 
   const activePane = createMemo(
@@ -143,7 +154,11 @@ export function createWorkspaceStore(
     openTabInPane(activePane().id, tab);
   }
 
-  function splitPane(sourcePaneId: string, initialTab?: WorkspaceTab) {
+  function splitPane(
+    sourcePaneId: string,
+    initialTab?: WorkspaceTab,
+    zone: "left" | "right" | "top" | "bottom" = "right",
+  ) {
     const current = panes();
     const sourceIndex = current.findIndex((pane) => pane.id === sourcePaneId);
     if (sourceIndex === -1) return;
@@ -159,19 +174,20 @@ export function createWorkspaceStore(
     const newPaneId = `pane-${++paneSeq}`;
     const newPane: WorkspacePane = {
       id: newPaneId,
-      tabs: [seedTab],
+      tabs: [{ ...seedTab, isPreview: false }],
       activeTabId: seedTab.id,
     };
     const next = [...current];
     next.splice(sourceIndex + 1, 0, newPane);
     batch(() => {
       setPanes(next);
+      setLayout((prev) => splitLayoutTree(prev, sourcePaneId, newPaneId, zone));
       setActivePaneId(newPaneId);
     });
   }
 
   function openTabInSplit(tab: WorkspaceTab) {
-    splitPane(activePane().id, tab);
+    splitPane(activePane().id, tab, "right");
   }
 
   function closePane(paneId: string) {
@@ -182,6 +198,13 @@ export function createWorkspaceStore(
     const remaining = current.filter((pane) => pane.id !== paneId);
     batch(() => {
       setPanes(remaining);
+      setLayout(
+        (prev) =>
+          removePaneFromLayout(prev, paneId) ?? {
+            kind: "leaf",
+            paneId: remaining[0].id,
+          },
+      );
       if (activePaneId() === paneId) {
         const fallback = remaining[index] ?? remaining[index - 1] ?? remaining[0];
         setActivePaneId(fallback.id);
@@ -267,7 +290,7 @@ export function createWorkspaceStore(
     fromPaneId: string,
     tabId: string,
     targetPaneId: string,
-    zone: "left" | "right" | "center",
+    zone: DropZone,
   ) {
     if (zone === "center") {
       moveTabToPane(fromPaneId, tabId, targetPaneId);
@@ -276,26 +299,19 @@ export function createWorkspaceStore(
     const current = panes();
     const fromPane = current.find((p) => p.id === fromPaneId);
     const tab = fromPane?.tabs.find((t) => t.id === tabId);
-    const targetIndex = current.findIndex((p) => p.id === targetPaneId);
-    if (!tab || targetIndex === -1) return;
+    if (!tab) return;
 
-    const newPaneId = `pane-${++paneSeq}`;
-    const newPane: WorkspacePane = {
-      id: newPaneId,
-      tabs: [{ ...tab, isPreview: false }],
-      activeTabId: tab.id,
-    };
-    const insertAt = zone === "left" ? targetIndex : targetIndex + 1;
-    const next = [...current];
-    next.splice(insertAt, 0, newPane);
     batch(() => {
-      setPanes(next);
-      setActivePaneId(newPaneId);
+      splitPane(targetPaneId, tab, zone);
       // Move dynamic tab out of source pane if source still has other tabs (VS Code behavior).
       if (tab.kind !== "history" && fromPane && fromPane.tabs.length > 1) {
         closeTabInPane(fromPaneId, tabId);
       }
     });
+  }
+
+  function updateBranchWeights(branchId: string, weights: number[]) {
+    setLayout((prev) => updateBranchWeightsInLayout(prev, branchId, weights));
   }
 
   function hasOpenTab(id: string) {
@@ -334,6 +350,8 @@ export function createWorkspaceStore(
       selectRepos([]);
     },
     panes,
+    layout,
+    updateBranchWeights,
     activePaneId,
     setActivePane,
     openTabs,

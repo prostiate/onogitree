@@ -50,4 +50,17 @@ export interface WorkspacePane {
   activeTabId: string | null;
 }
 
+export type SplitDirection = "horizontal" | "vertical";
+export type DropZone = "left" | "right" | "top" | "bottom" | "center";
+
+export type WorkspaceLayoutNode =
+  | { kind: "leaf"; paneId: string }
+  | {
+      kind: "branch";
+      id: string;
+      direction: SplitDirection;
+      children: WorkspaceLayoutNode[];
+      weights: number[];
+    };
+
 export const MAX_WORKSPACE_PANES = 4;

@@ -253,8 +253,9 @@ export const App: Component = () => {
           e.preventDefault();
           workspaceStore.closeTab(activeId);
         }
-      } else if (isCmdOrCtrl && e.key === "Tab") {
+      } else if (isCmdOrCtrl && (e.key === "Tab" || e.code === "Tab")) {
         e.preventDefault();
+        e.stopPropagation();
         const tabs = workspaceStore.openTabs();
         if (tabs.length > 1) {
           const currentIdx = Math.max(
@@ -315,14 +316,14 @@ export const App: Component = () => {
     };
 
     window.addEventListener("focus", handleFocus);
-    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown, true);
     window.addEventListener("mouseup", handleMouseUp);
     window.addEventListener("mousemove", handleMouseMove);
 
     onCleanup(() => {
       window.removeEventListener("focus", handleFocus);
       clearInterval(pollTimer);
-      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("keydown", handleKeyDown, true);
       window.removeEventListener("mouseup", handleMouseUp);
       window.removeEventListener("mousemove", handleMouseMove);
     });

@@ -162,7 +162,7 @@ describe("workspaceStore", () => {
       store.openTabInSplit(commitA);
       expect(store.panes()).toHaveLength(2);
       expect(store.activePaneId()).toBe(store.panes()[1].id);
-      expect(store.openTabs()).toEqual([commitA]);
+      expect(store.openTabs()).toEqual([{ ...commitA, isPreview: false }]);
 
       store.openTabInSplit(commitB);
       store.splitPane(store.activePaneId());
@@ -223,13 +223,27 @@ describe("workspaceStore", () => {
       store.openTab(diffA);
       expect(store.openTabs().map((t) => t.id)).toEqual([diffB.id, diffA.id]);
 
-      // Dragging diffA to the right zone splits a new pane and moves diffA into it.
+      // Dragging diffA to the right zone splits horizontally, then bottom splits vertically.
       const firstPaneId = store.panes()[0].id;
       store.dropTabOnPane(firstPaneId, diffA.id, firstPaneId, "right");
       expect(store.panes()).toHaveLength(2);
+      expect(store.layout().kind).toBe("branch");
       expect(store.panes()[0].tabs.map((t) => t.id)).toEqual([diffB.id]);
       expect(store.panes()[1].tabs.map((t) => t.id)).toEqual([diffA.id]);
       expect(store.panes()[1].tabs[0].isPreview).toBe(false);
+
+      const secondPaneId = store.panes()[1].id;
+      store.splitPane(secondPaneId, diffB, "bottom");
+      expect(store.panes()).toHaveLength(3);
+      const rootLayout = store.layout();
+      expect(rootLayout.kind).toBe("branch");
+      if (rootLayout.kind === "branch") {
+        expect(rootLayout.direction).toBe("horizontal");
+        expect(rootLayout.children[1].kind).toBe("branch");
+        if (rootLayout.children[1].kind === "branch") {
+          expect(rootLayout.children[1].direction).toBe("vertical");
+        }
+      }
       dispose();
     }));
 });

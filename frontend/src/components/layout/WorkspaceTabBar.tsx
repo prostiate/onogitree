@@ -6,6 +6,7 @@ import {
   GitCommitHorizontal,
   GitPullRequest,
   History,
+  Rows2,
   X,
 } from "lucide-solid";
 import type { WorkspaceTab } from "../../store/workspaceStore";
@@ -29,6 +30,7 @@ interface WorkspaceTabBarProps {
   onCloseAllTabs?: () => void;
   onSplitPane?: () => void;
   onSplitTabRight?: (tab: WorkspaceTab) => void;
+  onSplitTabDown?: (tab: WorkspaceTab) => void;
   onClosePane?: () => void;
   onDropTab?: (fromPaneId: string, tabId: string) => void;
 }
@@ -126,6 +128,16 @@ export const WorkspaceTabBar: Component<WorkspaceTabBarProps> = (props) => {
           }
         },
       });
+      if (props.onSplitTabDown && target.tab) {
+        items.push({
+          id: "split-down",
+          label: "Split Down",
+          icon: <Rows2 class="w-3.5 h-3.5" />,
+          onClick: () => {
+            if (target.tab) props.onSplitTabDown?.(target.tab);
+          },
+        });
+      }
     }
     return items;
   });

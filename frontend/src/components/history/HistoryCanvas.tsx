@@ -149,7 +149,18 @@ export const HistoryCanvas: Component<HistoryCanvasProps> = (props) => {
     return commit && selected(commit) ? commit : null;
   });
 
+  let lastClick: { key: string; at: number } | undefined;
+
   const inspect = (commit: MultiRepoCommit, trigger: HTMLButtonElement) => {
+    const key = `${commit.repoPath}::${commit.hash}`;
+    const now = Date.now();
+    // Relaxed double-click (within 650ms) opens commit diff directly in a new tab.
+    if (lastClick && lastClick.key === key && now - lastClick.at <= 650) {
+      lastClick = undefined;
+      workspaceStore.openTab(toCommitDiffTab(commit));
+      return;
+    }
+    lastClick = { key, at: now };
     commitTrigger = trigger;
     batch(() => {
       setInspectedCommit(commit);
