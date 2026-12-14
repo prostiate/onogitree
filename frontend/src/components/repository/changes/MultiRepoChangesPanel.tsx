@@ -1,9 +1,23 @@
-import { createMemo, createSignal, For, Show, type Component } from "solid-js";
-import { ChevronRight } from "lucide-solid";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  Show,
+  type Component,
+} from "solid-js";
+import {
+  ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  FolderTree,
+  List,
+} from "lucide-solid";
 import { repoStore } from "../../../store/repoStore";
+import { settingsStore } from "../../../store/settingsStore";
 import { workspaceStore } from "../../../store/workspaceStore";
 import type { FileStatus, RepoStatus } from "../../../types/git";
-import { sortFiles } from "../../../utils/fileTree";
+import { buildFileTree, sortFiles } from "../../../utils/fileTree";
 import { CommitComposer } from "./CommitComposer";
 import { StagedSection } from "./StagedSection";
 import { UnstagedSection } from "./UnstagedSection";
@@ -17,28 +31,52 @@ interface MultiRepoChangesPanelProps {
   onToggleAccordion: () => void;
 }
 
-const RepoChanges: Component<{ repo: RepoStatus }> = (props) => {
+const RepoChanges: Component<{
+  repo: RepoStatus;
+  isOpen: boolean;
+  viewMode: "list" | "tree";
+  onToggle: () => void;
+}> = (props) => {
   const [hasOpened, setHasOpened] = createSignal(false);
+  const [collapsedFolders, setCollapsedFolders] = createSignal<Set<string>>(
+    new Set(),
+  );
   const [contextMenu, setContextMenu] =
     createSignal<WorkingTreeFileTarget | null>(null);
   const files = createMemo(() => sortFiles(props.repo.files ?? [], "path"));
   const staged = createMemo(() => files().filter((file) => file.staged));
   const unstaged = createMemo(() => files().filter((file) => !file.staged));
+  const stagedTree = createMemo(() => buildFileTree(staged()));
+  const unstagedTree = createMemo(() => buildFileTree(unstaged()));
   const openContextMenu = (event: MouseEvent, file: FileStatus) =>
     setContextMenu({ x: event.clientX, y: event.clientY, file });
+  const isFolderCollapsed = (id: string) => collapsedFolders().has(id);
+  const toggleFolder = (id: string) => {
+    setCollapsedFolders((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  createEffect(() => {
+    if (props.isOpen) setHasOpened(true);
+    else setContextMenu(null);
+  });
 
   return (
-    <details
-      class="group border-b border-theme-border"
-      onToggle={(event) => {
-        if (event.currentTarget.open) setHasOpened(true);
-        else setContextMenu(null);
-      }}
-    >
-      <summary class="flex cursor-pointer list-none items-center gap-2 px-3 py-1.5 hover:bg-theme-hover focus-visible:outline-offset-[-2px] [&::-webkit-details-marker]:hidden">
+    <div class="border-b border-theme-border">
+      <button
+        type="button"
+        aria-expanded={props.isOpen}
+        onClick={props.onToggle}
+        class="flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-left hover:bg-theme-hover focus-visible:outline-offset-[-2px]"
+      >
         <ChevronRight
           size={14}
-          class="shrink-0 text-theme-muted group-open:rotate-90"
+          class="shrink-0 text-theme-muted transition-transform"
+          classList={{ "rotate-90": props.isOpen }}
           aria-hidden="true"
         />
         <span
@@ -52,9 +90,12 @@ const RepoChanges: Component<{ repo: RepoStatus }> = (props) => {
             ? `${props.repo.changedFilesCount} changed`
             : "Clean"}
         </span>
-      </summary>
+      </button>
       <Show when={hasOpened()}>
-        <div class="space-y-2.5 bg-theme-canvas px-3 pb-3 pt-2">
+        <div
+          class="space-y-2.5 bg-theme-canvas px-3 pb-3 pt-2"
+          hidden={!props.isOpen}
+        >
           <CommitComposer repo={props.repo} stagedCount={staged().length} />
           <Show when={props.repo.hasConflicts}>
             <p class="text-meta text-theme-deleted">
@@ -64,11 +105,19 @@ const RepoChanges: Component<{ repo: RepoStatus }> = (props) => {
           <StagedSection
             repoPath={props.repo.path}
             files={staged()}
+            tree={stagedTree()}
+            viewMode={props.viewMode}
+            isFolderCollapsed={isFolderCollapsed}
+            onToggleFolder={toggleFolder}
             onContextMenu={openContextMenu}
           />
           <UnstagedSection
             repoPath={props.repo.path}
             files={unstaged()}
+            tree={unstagedTree()}
+            viewMode={props.viewMode}
+            isFolderCollapsed={isFolderCollapsed}
+            onToggleFolder={toggleFolder}
             onContextMenu={openContextMenu}
           />
           <Show when={contextMenu()}>
@@ -82,41 +131,117 @@ const RepoChanges: Component<{ repo: RepoStatus }> = (props) => {
           </Show>
         </div>
       </Show>
-    </details>
+    </div>
   );
 };
 
 export const MultiRepoChangesPanel: Component<MultiRepoChangesPanelProps> = (
   props,
 ) => {
+  const [openPaths, setOpenPaths] = createSignal<Set<string>>(new Set());
+  const viewMode = () => settingsStore.settings().uncommittedChangesViewMode;
+  const toggleViewMode = () =>
+    settingsStore.updateSetting(
+      "uncommittedChangesViewMode",
+      viewMode() === "tree" ? "list" : "tree",
+    );
   const repositories = createMemo(
     () => new Map(repoStore.repositories().map((repo) => [repo.path, repo])),
   );
+
+  const toggleRepo = (path: string) => {
+    setOpenPaths((prev) => {
+      const next = new Set(prev);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  };
+
+  const expandAll = () => {
+    if (!props.isExpanded) props.onToggleAccordion();
+    setOpenPaths(new Set(workspaceStore.effectiveRepoPaths()));
+  };
+
+  const collapseAll = () => {
+    setOpenPaths(new Set<string>());
+  };
 
   return (
     <section
       aria-label="Changes"
       class="flex h-full min-h-0 flex-col bg-theme-surface"
     >
-      <button
-        type="button"
-        class="flex shrink-0 cursor-pointer items-center gap-2 border-y border-theme-border px-3 py-2 text-left text-section hover:bg-theme-hover focus-visible:outline-offset-[-2px]"
-        aria-expanded={props.isExpanded}
-        onClick={props.onToggleAccordion}
-      >
-        <ChevronRight
-          size={14}
-          class="shrink-0 text-theme-muted"
-          classList={{ "rotate-90": props.isExpanded }}
-          aria-hidden="true"
-        />
-        Changes
-      </button>
+      <div class="flex shrink-0 items-center border-y border-theme-border hover:bg-theme-hover/50">
+        <button
+          type="button"
+          class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-3 py-2 text-left text-section focus-visible:outline-offset-[-2px]"
+          aria-expanded={props.isExpanded}
+          onClick={props.onToggleAccordion}
+        >
+          <ChevronRight
+            size={14}
+            class="shrink-0 text-theme-muted transition-transform"
+            classList={{ "rotate-90": props.isExpanded }}
+            aria-hidden="true"
+          />
+          <span>Changes</span>
+        </button>
+        <div class="flex shrink-0 items-center gap-0.5 pr-2">
+          <button
+            type="button"
+            onClick={toggleViewMode}
+            class="rounded p-1 text-theme-muted hover:bg-theme-hover hover:text-theme-text cursor-pointer transition-colors"
+            aria-label={
+              viewMode() === "tree"
+                ? "Switch to list view"
+                : "Switch to tree view"
+            }
+            title={
+              viewMode() === "tree"
+                ? "Switch to List View"
+                : "Switch to Tree View"
+            }
+          >
+            <Show
+              when={viewMode() === "tree"}
+              fallback={<FolderTree size={14} aria-hidden="true" />}
+            >
+              <List size={14} aria-hidden="true" />
+            </Show>
+          </button>
+          <button
+            type="button"
+            onClick={expandAll}
+            class="rounded p-1 text-theme-muted hover:bg-theme-hover hover:text-theme-text cursor-pointer transition-colors"
+            aria-label="Expand all repositories"
+            title="Expand all"
+          >
+            <ChevronsUpDown size={14} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={collapseAll}
+            class="rounded p-1 text-theme-muted hover:bg-theme-hover hover:text-theme-text cursor-pointer transition-colors"
+            aria-label="Collapse all repositories"
+            title="Collapse all"
+          >
+            <ChevronsDownUp size={14} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
       <div class="min-h-0 flex-1 overflow-y-auto" hidden={!props.isExpanded}>
         <For each={workspaceStore.effectiveRepoPaths()}>
           {(path) => (
             <Show when={repositories().get(path)}>
-              {(repo) => <RepoChanges repo={repo()} />}
+              {(repo) => (
+                <RepoChanges
+                  repo={repo()}
+                  isOpen={openPaths().has(path)}
+                  viewMode={viewMode()}
+                  onToggle={() => toggleRepo(path)}
+                />
+              )}
             </Show>
           )}
         </For>
