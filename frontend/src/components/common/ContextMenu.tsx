@@ -7,6 +7,7 @@ import {
   For,
   JSX,
 } from "solid-js";
+import { ChevronRight } from "../../icons";
 
 export interface MenuItem {
   id: string;
@@ -27,6 +28,10 @@ interface ContextMenuProps {
   items: MenuItem[];
   onClose: () => void;
 }
+
+const MENU_WIDTH = 224;
+const SUBMENU_WIDTH = 216;
+const VIEWPORT_MARGIN = 10;
 
 export const ContextMenu: Component<ContextMenuProps> = (props) => {
   let menuRef: HTMLDivElement | undefined;
@@ -54,98 +59,138 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
     document.removeEventListener("keydown", handleKeyDown);
   });
 
-  // Keep menu within viewport bounds
   const getPosition = () => {
-    const margin = 10;
-    const menuWidth = 230;
-    const menuHeight = props.items.length * 28 + 20;
+    const estimatedHeight = props.items.reduce(
+      (sum, item) => sum + (item.divider ? 9 : 28),
+      16,
+    );
 
     let posX = props.x;
     let posY = props.y;
 
-    if (posX + menuWidth > window.innerWidth - margin) {
-      posX = window.innerWidth - menuWidth - margin;
+    if (posX + MENU_WIDTH > window.innerWidth - VIEWPORT_MARGIN) {
+      posX = Math.max(
+        VIEWPORT_MARGIN,
+        window.innerWidth - MENU_WIDTH - VIEWPORT_MARGIN,
+      );
     }
-    if (posY + menuHeight > window.innerHeight - margin) {
-      posY = Math.max(margin, window.innerHeight - menuHeight - margin);
+    if (posY + estimatedHeight > window.innerHeight - VIEWPORT_MARGIN) {
+      posY = Math.max(
+        VIEWPORT_MARGIN,
+        window.innerHeight - estimatedHeight - VIEWPORT_MARGIN,
+      );
     }
 
     return { x: posX, y: posY };
   };
 
+  const openSubmenuLeft = () =>
+    getPosition().x + MENU_WIDTH + SUBMENU_WIDTH >
+    window.innerWidth - VIEWPORT_MARGIN;
+
+  const itemClasses = (item: MenuItem) =>
+    `w-full px-3 py-1.5 flex items-center justify-between gap-3 text-left transition-colors ${
+      item.disabled
+        ? "opacity-40 cursor-not-allowed text-theme-muted"
+        : item.danger
+          ? "cursor-pointer text-theme-deleted hover:bg-theme-deleted-bg"
+          : "cursor-pointer text-theme-text hover:bg-theme-hover"
+    }`;
+
   return (
     <Show when={props.isOpen}>
       <div
         ref={menuRef}
+        role="menu"
         style={{
           top: `${getPosition().y}px`,
           left: `${getPosition().x}px`,
         }}
-        class="fixed z-50 min-w-[210px] bg-carbon-surface border border-carbon-border rounded-xl shadow-2xl py-1.5 text-xs text-gray-200 select-none backdrop-blur-md animate-in fade-in zoom-in-95 duration-100"
+        class="fixed z-50 min-w-[216px] rounded-xl border border-theme-border bg-theme-elevated py-1.5 text-xs text-theme-text shadow-2xl select-none"
       >
         <For each={props.items}>
           {(item) => (
             <Show
               when={!item.divider}
-              fallback={<div class="my-1 border-t border-carbon-border" />}
+              fallback={<div class="my-1 border-t border-theme-border" />}
             >
               <div
                 class="relative group"
-                onMouseEnter={() => item.subItems && setActiveSubmenu(item.id)}
-                onMouseLeave={() => item.subItems && setActiveSubmenu(null)}
+                onMouseEnter={() =>
+                  setActiveSubmenu(item.subItems ? item.id : null)
+                }
+                onMouseLeave={() => {
+                  if (activeSubmenu() === item.id) {
+                    setActiveSubmenu(null);
+                  }
+                }}
               >
                 <button
                   type="button"
+                  role="menuitem"
+                  aria-haspopup={item.subItems ? "menu" : undefined}
+                  aria-expanded={
+                    item.subItems ? activeSubmenu() === item.id : undefined
+                  }
                   disabled={item.disabled}
                   onClick={() => {
                     if (item.disabled) return;
+                    if (item.subItems) {
+                      setActiveSubmenu((prev) =>
+                        prev === item.id ? null : item.id,
+                      );
+                      return;
+                    }
                     if (item.onClick) {
                       item.onClick();
                       props.onClose();
                     }
                   }}
-                  class={`w-full px-3 py-1.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
-                    item.disabled
-                      ? "opacity-40 cursor-not-allowed text-gray-500"
-                      : item.danger
-                        ? "hover:bg-rose-500/20 text-rose-400 hover:text-rose-300"
-                        : "hover:bg-carbon-hover hover:text-white text-gray-300"
-                  }`}
+                  class={itemClasses(item)}
                 >
-                  <div class="flex items-center gap-2 truncate">
+                  <div class="flex min-w-0 items-center gap-2">
                     <Show when={item.icon}>
-                      <span class="w-4 h-4 flex items-center justify-center flex-shrink-0 opacity-80 group-hover:opacity-100">
+                      <span class="flex h-4 w-4 shrink-0 items-center justify-center opacity-85 group-hover:opacity-100">
                         {item.icon}
                       </span>
                     </Show>
                     <span class="truncate font-medium">{item.label}</span>
                   </div>
 
-                  <div class="flex items-center gap-1.5">
+                  <div class="flex shrink-0 items-center gap-1.5">
                     <Show when={item.shortcut}>
-                      <span class="text-[10px] text-gray-500 font-mono group-hover:text-gray-400">
+                      <span class="font-mono text-[10px] text-theme-muted">
                         {item.shortcut}
                       </span>
                     </Show>
                     <Show when={item.subItems}>
-                      <span class="text-[10px] text-gray-500">▶</span>
+                      <ChevronRight
+                        size={12}
+                        class="text-theme-muted"
+                        aria-hidden="true"
+                      />
                     </Show>
                   </div>
                 </button>
 
-                {/* Submenu flyout */}
                 <Show when={item.subItems && activeSubmenu() === item.id}>
-                  <div class="absolute left-full top-0 ml-1 min-w-[190px] bg-carbon-surface border border-carbon-border rounded-xl shadow-2xl py-1.5 text-xs text-gray-200 z-50">
+                  <div
+                    role="menu"
+                    class={`absolute top-0 z-50 min-w-[208px] max-h-[75vh] overflow-y-auto rounded-xl border border-theme-border bg-theme-elevated py-1.5 text-xs text-theme-text shadow-2xl ${
+                      openSubmenuLeft() ? "right-full mr-1" : "left-full ml-1"
+                    }`}
+                  >
                     <For each={item.subItems}>
                       {(sub) => (
                         <Show
                           when={!sub.divider}
                           fallback={
-                            <div class="my-1 border-t border-carbon-border" />
+                            <div class="my-1 border-t border-theme-border" />
                           }
                         >
                           <button
                             type="button"
+                            role="menuitem"
                             disabled={sub.disabled}
                             onClick={() => {
                               if (sub.disabled) return;
@@ -154,11 +199,18 @@ export const ContextMenu: Component<ContextMenuProps> = (props) => {
                                 props.onClose();
                               }
                             }}
-                            class="w-full px-3 py-1.5 flex items-center justify-between text-left hover:bg-carbon-hover hover:text-white text-gray-300 transition-colors cursor-pointer"
+                            class={itemClasses(sub)}
                           >
-                            <span class="truncate font-medium">
-                              {sub.label}
-                            </span>
+                            <div class="flex min-w-0 items-center gap-2">
+                              <Show when={sub.icon}>
+                                <span class="flex h-4 w-4 shrink-0 items-center justify-center opacity-85">
+                                  {sub.icon}
+                                </span>
+                              </Show>
+                              <span class="truncate font-medium">
+                                {sub.label}
+                              </span>
+                            </div>
                           </button>
                         </Show>
                       )}

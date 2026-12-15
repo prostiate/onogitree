@@ -7,14 +7,12 @@ import {
   X,
   AlertTriangle,
   Key,
-  FolderOpen,
-  Trash2,
-  Copy,
 } from "../../icons";
 import type { RepoStatus } from "../../types/git";
 import { repoStore } from "../../store/repoStore";
 import { batchStore } from "../../store/batchStore";
-import { ContextMenu, type MenuItem } from "../common/ContextMenu";
+import { ContextMenu } from "../common/ContextMenu";
+import { buildRepoContextMenuItems } from "./repoContextMenu";
 
 interface RepoRowProps {
   repo: RepoStatus;
@@ -39,47 +37,11 @@ export const RepoRow: Component<RepoRowProps> = (props) => {
   const autoFetchLabel = () =>
     props.repo.autoFetchEnabled ? "Disable auto-fetch" : "Enable auto-fetch";
 
-  const menuItems = (): MenuItem[] => [
-    {
-      id: "open-folder",
-      label: "Open in File Manager",
-      icon: <FolderOpen size={14} class="text-theme-accent" />,
-      onClick: () => repoStore.openPath(props.repo.path),
-    },
-    {
-      id: "copy-path",
-      label: "Copy Path",
-      icon: <Copy size={14} />,
-      onClick: () => navigator.clipboard.writeText(props.repo.path),
-    },
-    { id: "div-1", label: "", divider: true },
-    {
-      id: "refresh",
-      label: "Refresh Status",
-      icon: <RefreshCw size={14} class="text-theme-accent" />,
-      onClick: () => repoStore.refreshRepo(props.repo.path),
-    },
-    {
-      id: "pin",
-      label: pinLabel(),
-      icon: <Pin size={14} class="text-theme-accent" />,
-      onClick: () => repoStore.togglePin(props.repo.id),
-    },
-    {
-      id: "autofetch",
-      label: autoFetchLabel(),
-      icon: <Radio size={14} class="text-theme-accent" />,
-      onClick: () => repoStore.toggleAutoFetch(props.repo.id),
-    },
-    { id: "div-3", label: "", divider: true },
-    {
-      id: "remove",
-      label: "Remove from Workspace",
-      icon: <Trash2 size={14} class="text-theme-deleted" />,
-      danger: true,
-      onClick: () => repoStore.removeRepository(props.repo.id),
-    },
-  ];
+  const menuItems = () =>
+    buildRepoContextMenuItems({
+      repo: props.repo,
+      onBranchClick: props.onBranchClick,
+    });
 
   return (
     <div
