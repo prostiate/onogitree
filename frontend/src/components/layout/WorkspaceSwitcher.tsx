@@ -21,6 +21,7 @@ import {
 } from "../../icons";
 import { repoStore } from "../../store/repoStore";
 import { workspaceManagerStore } from "../../store/workspaceManagerStore";
+import { confirmStore } from "../../store/confirmStore";
 
 type PromptMode =
   | { kind: "save-as" }
@@ -187,9 +188,18 @@ export const WorkspaceSwitcher: Component = () => {
                     aria-label={`Delete ${ws.name}`}
                     onClick={(e) => {
                       e.stopPropagation();
-                      if (confirm(`Delete saved workspace "${ws.name}"?`)) {
-                        void workspaceManagerStore.deleteWorkspace(ws.id);
-                      }
+                      void confirmStore
+                        .confirm({
+                          title: "Delete Workspace",
+                          message: `Delete saved workspace "${ws.name}"? Your repositories on disk will not be affected.`,
+                          confirmLabel: "Delete",
+                          danger: true,
+                        })
+                        .then((ok) => {
+                          if (ok) {
+                            void workspaceManagerStore.deleteWorkspace(ws.id);
+                          }
+                        });
                     }}
                     class="opacity-0 group-hover:opacity-100 p-1 rounded text-theme-muted hover:text-theme-deleted hover:bg-theme-canvas cursor-pointer"
                   >

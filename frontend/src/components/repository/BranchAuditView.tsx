@@ -16,6 +16,7 @@ import {
   Trash2,
 } from "../../icons";
 import { RepoActionsBridge } from "../../services/repoActionsBridge";
+import { confirmStore } from "../../store/confirmStore";
 import { repoStore } from "../../store/repoStore";
 import type { BranchAuditEntry, BranchAuditResult } from "../../types/git";
 import type { WorkspaceBranchesTab } from "../../types/workspace";
@@ -123,10 +124,15 @@ export const BranchAuditView: Component<BranchAuditViewProps> = (props) => {
 
   const handleDelete = async (branch: BranchAuditEntry) => {
     const isMerged = branch.mergedIntoMain || branch.mergedIntoStaging;
-    const msg = isMerged
-      ? `Delete merged local branch "${branch.name}"?`
-      : `Branch "${branch.name}" is NOT merged into main or staging. Force delete it?`;
-    if (!window.confirm(msg)) return;
+    const ok = await confirmStore.confirm({
+      title: isMerged ? "Delete Branch" : "Force Delete Unmerged Branch",
+      message: isMerged
+        ? `Delete merged local branch "${branch.name}"?`
+        : `Branch "${branch.name}" is NOT merged into main or staging.\nForce delete it permanently?`,
+      confirmLabel: isMerged ? "Delete" : "Force Delete",
+      danger: true,
+    });
+    if (!ok) return;
 
     setBusyBranch(branch.name);
     try {
@@ -152,13 +158,13 @@ export const BranchAuditView: Component<BranchAuditViewProps> = (props) => {
   const handleCleanupMerged = async () => {
     const targets = cleanableBranches();
     if (targets.length === 0) return;
-    if (
-      !window.confirm(
-        `Delete ${targets.length} local branch(es) already merged into ${audit()?.mainTarget ?? "main"}?\n\n${targets.map((b) => `• ${b.name}`).join("\n")}`,
-      )
-    ) {
-      return;
-    }
+    const ok = await confirmStore.confirm({
+      title: "Clean Up Merged Branches",
+      message: `Delete ${targets.length} local branch(es) already merged into ${audit()?.mainTarget ?? "main"}?\n\n${targets.map((b) => `• ${b.name}`).join("\n")}`,
+      confirmLabel: `Delete ${targets.length} Branch(es)`,
+      danger: true,
+    });
+    if (!ok) return;
     setLoading(true);
     try {
       for (const b of targets) {

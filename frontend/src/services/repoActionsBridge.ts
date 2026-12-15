@@ -1,7 +1,51 @@
 import * as App from "../../wailsjs/go/main/App";
-import type { BranchAuditResult } from "../types/git";
+import type { BranchAuditResult, CommitFileChange } from "../types/git";
+
+export type ResetMode = "soft" | "mixed" | "hard";
 
 export const RepoActionsBridge = {
+  async compareCommitsDiff(
+    repoPath: string,
+    baseHash: string,
+    targetHash: string,
+  ): Promise<string> {
+    return (await App.CompareCommitsDiff(repoPath, baseHash, targetHash)) ?? "";
+  },
+
+  async compareCommitsFiles(
+    repoPath: string,
+    baseHash: string,
+    targetHash: string,
+  ): Promise<CommitFileChange[]> {
+    const files = await App.CompareCommitsFiles(repoPath, baseHash, targetHash);
+    return (files ?? []).map((f) => ({
+      path: f.path,
+      status: f.status as CommitFileChange["status"],
+      additions: f.additions,
+      deletions: f.deletions,
+    }));
+  },
+
+  async checkoutCommit(repoPath: string, commitHash: string): Promise<void> {
+    await App.CheckoutCommit(repoPath, commitHash);
+  },
+
+  async cherryPickCommit(repoPath: string, commitHash: string): Promise<void> {
+    await App.CherryPickCommit(repoPath, commitHash);
+  },
+
+  async revertCommit(repoPath: string, commitHash: string): Promise<void> {
+    await App.RevertCommit(repoPath, commitHash);
+  },
+
+  async resetToCommit(
+    repoPath: string,
+    commitHash: string,
+    mode: ResetMode,
+  ): Promise<void> {
+    await App.ResetToCommit(repoPath, commitHash, mode);
+  },
+
   async auditBranches(repoPath: string): Promise<BranchAuditResult> {
     const res = await App.AuditBranches(repoPath);
     return {

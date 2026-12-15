@@ -17,15 +17,36 @@ interface HistoryFilterBarProps {
   onToggleExpandAll?: () => void;
 }
 
-const layouts: { value: HistoryMode; label: string }[] = [
-  { value: "timeline", label: "Timeline" },
-  { value: "grouped", label: "Grouped" },
+const layouts: { value: HistoryMode; label: string; title: string }[] = [
+  {
+    value: "timeline",
+    label: "Timeline",
+    title: "Chronological multi-repo commit timeline",
+  },
+  {
+    value: "grouped",
+    label: "Grouped",
+    title: "Commits grouped by repository",
+  },
+  {
+    value: "graph",
+    label: "Graph",
+    title: "Visual branch & merge commit graph with commit comparison",
+  },
 ];
-const scopes: { value: BranchScope; label: string }[] = [
-  { value: "current", label: "Current" },
-  { value: "all", label: "All branches" },
+const scopes: { value: BranchScope; label: string; title: string }[] = [
+  {
+    value: "current",
+    label: "Current",
+    title: "Show commits on the active branch only",
+  },
+  {
+    value: "all",
+    label: "All branches",
+    title: "Show commits across all local, remote, and tag refs",
+  },
 ];
-const limits: readonly HistoryLimit[] = [25, 50, 100];
+const limits: readonly HistoryLimit[] = [25, 50, 100, 250];
 
 const segment =
   "px-2 py-1 whitespace-nowrap cursor-pointer rounded-sm hover:bg-theme-hover aria-pressed:bg-theme-accent-soft aria-pressed:font-semibold aria-pressed:text-theme-text";
@@ -52,6 +73,7 @@ export const HistoryFilterBar: Component<HistoryFilterBarProps> = (props) => {
             <button
               type="button"
               class={segment}
+              title={layout.title}
               aria-pressed={historyStore.historyMode() === layout.value}
               onClick={() => historyStore.setHistoryMode(layout.value)}
             >
@@ -70,6 +92,7 @@ export const HistoryFilterBar: Component<HistoryFilterBarProps> = (props) => {
             <button
               type="button"
               class={segment}
+              title={scope.title}
               aria-pressed={historyStore.branchScope() === scope.value}
               onClick={() => void historyStore.setBranchScope(scope.value)}
             >

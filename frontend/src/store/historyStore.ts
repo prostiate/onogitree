@@ -7,9 +7,9 @@ import type {
   RepoHistoryError,
 } from "../types/git";
 
-export type HistoryMode = "timeline" | "grouped";
+export type HistoryMode = "timeline" | "grouped" | "graph";
 export type BranchScope = "current" | "all";
-export type HistoryLimit = 25 | 50 | 100;
+export type HistoryLimit = 25 | 50 | 100 | 250;
 
 interface SelectedCommit {
   repoPath: string;

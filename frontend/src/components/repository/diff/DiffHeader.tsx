@@ -21,6 +21,7 @@ import {
   X,
 } from "../../../icons";
 import { repoStore, DiffSelection } from "../../../store/repoStore";
+import { confirmStore } from "../../../store/confirmStore";
 import { settingsStore } from "../../../store/settingsStore";
 import { RepoStatus } from "../../../types/git";
 
@@ -349,19 +350,22 @@ export const DiffHeader: Component<DiffHeaderProps> = (props) => {
 
                 <button
                   onClick={() => {
-                    if (
-                      props.activeRepo &&
-                      confirm(
-                        `Discard changes to "${props.diff.filePath}"? This cannot be undone.`,
-                      )
-                    ) {
-                      void repoStore
-                        .discardFiles(props.activeRepo.path, [
-                          props.diff.filePath,
-                        ])
-                        .then(() => props.onClose());
-                    }
+                    const active = props.activeRepo;
                     setShowMoreMenu(false);
+                    if (!active) return;
+                    void confirmStore
+                      .confirm({
+                        title: "Discard Changes",
+                        message: `Discard all uncommitted changes to "${props.diff.filePath}"?\nThis cannot be undone.`,
+                        confirmLabel: "Discard",
+                        danger: true,
+                      })
+                      .then((ok) => {
+                        if (!ok) return;
+                        void repoStore
+                          .discardFiles(active.path, [props.diff.filePath])
+                          .then(() => props.onClose());
+                      });
                   }}
                   class="w-full text-left px-3 py-1.5 hover:bg-rose-500/20 flex items-center gap-2 text-rose-400 cursor-pointer"
                 >

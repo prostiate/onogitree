@@ -107,3 +107,33 @@ func (a *App) AbortRebase(repoPath string) error {
 func (a *App) PushTags(repoPath string) error {
 	return a.branchSvc.PushTags(a.ctx, repoPath)
 }
+
+// CompareCommitsDiff returns unified diff output between two commits (base..target).
+func (a *App) CompareCommitsDiff(repoPath, baseHash, targetHash string) (string, error) {
+	return git.CompareCommitsDiff(a.ctx, a.runner, repoPath, baseHash, targetHash)
+}
+
+// CompareCommitsFiles returns changed files between two commits.
+func (a *App) CompareCommitsFiles(repoPath, baseHash, targetHash string) ([]git.CommitFileChange, error) {
+	return git.CompareCommitsFiles(a.ctx, a.runner, repoPath, baseHash, targetHash)
+}
+
+// CheckoutCommit checks out a specific commit (detached HEAD).
+func (a *App) CheckoutCommit(repoPath, commitHash string) error {
+	return git.CheckoutCommit(a.ctx, a.runner, repoPath, commitHash)
+}
+
+// CherryPickCommit cherry-picks a commit onto the active branch.
+func (a *App) CherryPickCommit(repoPath, commitHash string) error {
+	return git.CherryPickCommit(a.ctx, a.runner, repoPath, commitHash)
+}
+
+// RevertCommit reverts a commit without opening an editor.
+func (a *App) RevertCommit(repoPath, commitHash string) error {
+	return git.RevertCommit(a.ctx, a.runner, repoPath, commitHash)
+}
+
+// ResetToCommit resets the active branch to commitHash with mode soft, mixed, or hard.
+func (a *App) ResetToCommit(repoPath, commitHash, mode string) error {
+	return git.ResetToCommit(a.ctx, a.runner, repoPath, commitHash, mode)
+}

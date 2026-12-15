@@ -18,6 +18,7 @@ import { HISTORY_TAB_ID } from "./components/layout/WorkspaceTabBar";
 import { BranchPicker } from "./components/modals/BranchPicker";
 import { DiagnosticsModal } from "./components/modals/DiagnosticsModal";
 import { ErrorDialog } from "./components/modals/ErrorDialog";
+import { ConfirmModal } from "./components/modals/ConfirmModal";
 import { OpenRepoModal } from "./components/modals/OpenRepoModal";
 import { PullAllModal } from "./components/modals/PullAllModal";
 import { PushReviewModal } from "./components/modals/PushReviewModal";
@@ -439,6 +440,7 @@ export const App: Component = () => {
         onClose={() => setIsDiagnosticsOpen(false)}
       />
       <ErrorDialog onOpenDiagnostics={() => setIsDiagnosticsOpen(true)} />
+      <ConfirmModal />
       <QuickOpenModal />
       <PullAllModal />
       <PushReviewModal />

@@ -23,6 +23,7 @@ import {
 } from "../../icons";
 import type { RepoStatus } from "../../types/git";
 import { RepoActionsBridge } from "../../services/repoActionsBridge";
+import { confirmStore } from "../../store/confirmStore";
 import { repoStore } from "../../store/repoStore";
 import { historyStore } from "../../store/historyStore";
 import { workspaceStore } from "../../store/workspaceStore";
@@ -60,10 +61,17 @@ function runRepoGitAction(
   })();
 }
 
-function confirmAction(promptText: string, onConfirm: () => void): void {
-  if (window.confirm(promptText)) {
-    onConfirm();
-  }
+function confirmAction(
+  title: string,
+  message: string,
+  confirmLabel: string,
+  onConfirm: () => void,
+): void {
+  void confirmStore
+    .confirm({ title, message, confirmLabel, danger: true })
+    .then((ok) => {
+      if (ok) onConfirm();
+    });
 }
 
 export function buildRepoContextMenuItems(
@@ -84,8 +92,12 @@ export function buildRepoContextMenuItems(
     void repoStore.pushRepo(repoPath);
   };
   const runPushForce = () =>
-    confirmAction(`Force push "${repo.currentBranch}" in ${repo.name} (--force-with-lease)?`, () =>
-      runRepoGitAction(repoPath, "Git Force Push Failed", "git push --force-with-lease", () => RepoActionsBridge.pushForce(repoPath), true),
+    confirmAction(
+      "Force Push Branch",
+      `Force push "${repo.currentBranch}" in ${repo.name} (--force-with-lease)?`,
+      "Force Push",
+      () =>
+        runRepoGitAction(repoPath, "Git Force Push Failed", "git push --force-with-lease", () => RepoActionsBridge.pushForce(repoPath), true),
     );
   const runFetch = () =>
     runRepoGitAction(repoPath, "Git Fetch Failed", "git fetch", () => RepoActionsBridge.fetch(repoPath));
@@ -133,12 +145,18 @@ export function buildRepoContextMenuItems(
           label: "Undo Last Commit",
           icon: <RotateCcw size={13} />,
           onClick: () =>
-            runRepoGitAction(
-              repoPath,
-              "Undo Last Commit Failed",
-              "git reset --soft HEAD~1",
-              () => RepoActionsBridge.undoLastCommit(repoPath),
-              true,
+            confirmAction(
+              "Undo Last Commit",
+              `Soft-reset HEAD~1 in "${repo.name}"? Your commit changes will stay staged.`,
+              "Undo Commit",
+              () =>
+                runRepoGitAction(
+                  repoPath,
+                  "Undo Last Commit Failed",
+                  "git reset --soft HEAD~1",
+                  () => RepoActionsBridge.undoLastCommit(repoPath),
+                  true,
+                ),
             ),
         },
         {
@@ -146,12 +164,18 @@ export function buildRepoContextMenuItems(
           label: "Abort Rebase",
           icon: <RotateCcw size={13} class="text-theme-modified" />,
           onClick: () =>
-            runRepoGitAction(
-              repoPath,
-              "Abort Rebase Failed",
-              "git rebase --abort",
-              () => RepoActionsBridge.abortRebase(repoPath),
-              true,
+            confirmAction(
+              "Abort Rebase",
+              `Abort the in-progress rebase in "${repo.name}"?`,
+              "Abort Rebase",
+              () =>
+                runRepoGitAction(
+                  repoPath,
+                  "Abort Rebase Failed",
+                  "git rebase --abort",
+                  () => RepoActionsBridge.abortRebase(repoPath),
+                  true,
+                ),
             ),
         },
       ],
@@ -184,7 +208,9 @@ export function buildRepoContextMenuItems(
           disabled: !repo.isDirty,
           onClick: () =>
             confirmAction(
-              `Discard ALL uncommitted and untracked changes in "${repo.name}"? This cannot be undone.`,
+              "Discard All Changes",
+              `Discard ALL uncommitted and untracked changes in "${repo.name}"?\nThis cannot be undone.`,
+              "Discard All",
               () =>
                 runRepoGitAction(
                   repoPath,
@@ -303,6 +329,16 @@ export function buildRepoContextMenuItems(
               repoName: repo.name,
             }),
         },
+        {
+          id: "open-git-graph",
+          label: "Open Git Graph",
+          icon: <GitCommitHorizontal size={13} class="text-theme-accent" />,
+          onClick: () => {
+            workspaceStore.focusSingleRepo(repoPath);
+            historyStore.setRepoFilter(repoPath);
+            historyStore.setHistoryMode("graph");
+          },
+        },
         { id: "div-branch-pub", label: "", divider: true },
         {
           id: "branch-publish",
@@ -328,57 +364,30 @@ export function buildRepoContextMenuItems(
           id: "stash-push",
           label: "Stash",
           disabled: !repo.isDirty,
-          onClick: () =>
-            runRepoGitAction(repoPath, "Git Stash Failed", "git stash push", () =>
-              RepoActionsBridge.stash(repoPath),
-            ),
+          onClick: () => runRepoGitAction(repoPath, "Git Stash Failed", "git stash push", () => RepoActionsBridge.stash(repoPath)),
         },
         {
           id: "stash-untracked",
           label: "Stash (Include Untracked)",
           disabled: !repo.isDirty,
-          onClick: () =>
-            runRepoGitAction(
-              repoPath,
-              "Git Stash (Include Untracked) Failed",
-              "git stash push --include-untracked",
-              () => RepoActionsBridge.stashIncludeUntracked(repoPath),
-            ),
+          onClick: () => runRepoGitAction(repoPath, "Git Stash (Include Untracked) Failed", "git stash push --include-untracked", () => RepoActionsBridge.stashIncludeUntracked(repoPath)),
         },
         {
           id: "stash-staged",
           label: "Stash Staged",
           disabled: !repo.isDirty,
-          onClick: () =>
-            runRepoGitAction(
-              repoPath,
-              "Git Stash Staged Failed",
-              "git stash push --staged",
-              () => RepoActionsBridge.stashStaged(repoPath),
-            ),
+          onClick: () => runRepoGitAction(repoPath, "Git Stash Staged Failed", "git stash push --staged", () => RepoActionsBridge.stashStaged(repoPath)),
         },
         { id: "div-stash-apply", label: "", divider: true },
         {
           id: "stash-apply-latest",
           label: "Apply Latest Stash",
-          onClick: () =>
-            runRepoGitAction(
-              repoPath,
-              "Apply Latest Stash Failed",
-              "git stash apply",
-              () => RepoActionsBridge.stashApplyLatest(repoPath),
-            ),
+          onClick: () => runRepoGitAction(repoPath, "Apply Latest Stash Failed", "git stash apply", () => RepoActionsBridge.stashApplyLatest(repoPath)),
         },
         {
           id: "stash-pop-latest",
           label: "Pop Latest Stash",
-          onClick: () =>
-            runRepoGitAction(
-              repoPath,
-              "Pop Latest Stash Failed",
-              "git stash pop",
-              () => RepoActionsBridge.stashPopLatest(repoPath),
-            ),
+          onClick: () => runRepoGitAction(repoPath, "Pop Latest Stash Failed", "git stash pop", () => RepoActionsBridge.stashPopLatest(repoPath)),
         },
         { id: "div-stash-drop", label: "", divider: true },
         {
@@ -387,7 +396,9 @@ export function buildRepoContextMenuItems(
           danger: true,
           onClick: () =>
             confirmAction(
-              `Drop ALL stashes in "${repo.name}"? This cannot be undone.`,
+              "Drop All Stashes",
+              `Drop ALL stashes in "${repo.name}"?\nThis cannot be undone.`,
+              "Drop All Stashes",
               () =>
                 runRepoGitAction(
                   repoPath,

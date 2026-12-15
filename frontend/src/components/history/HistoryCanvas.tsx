@@ -7,7 +7,6 @@ import {
   type Component,
   type JSX,
 } from "solid-js";
-import { Columns2, Copy, ExternalLink } from "../../icons";
 import { historyStore } from "../../store/historyStore";
 import { repoStore } from "../../store/repoStore";
 import {
@@ -16,6 +15,9 @@ import {
 } from "../../store/workspaceStore";
 import type { MultiRepoCommit } from "../../types/git";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
+import { CommitCompareInspector } from "./CommitCompareInspector";
+import { GitGraphHistoryView } from "./GitGraphHistoryView";
+import { buildCommitContextMenuItems } from "./historyCommitMenu";
 import { HistoryFilterBar } from "./HistoryFilterBar";
 import { GroupedHistoryView } from "./GroupedHistoryView";
 import {
@@ -44,6 +46,10 @@ interface HistoryCanvasProps {
 export const HistoryCanvas: Component<HistoryCanvasProps> = (props) => {
   const [inspectedCommit, setInspectedCommit] =
     createSignal<MultiRepoCommit | null>(null);
+  const [comparePair, setComparePair] = createSignal<{
+    base: MultiRepoCommit;
+    target: MultiRepoCommit;
+  } | null>(null);
   const [collapsedRepos, setCollapsedRepos] = createSignal<Set<string>>(
     new Set(),
   );
@@ -83,33 +89,15 @@ export const HistoryCanvas: Component<HistoryCanvasProps> = (props) => {
   const contextMenuItems = createMemo<MenuItem[]>(() => {
     const target = contextMenu()?.commit;
     if (!target) return [];
-    return [
-      {
-        id: "open-tab",
-        label: "Open Diff in New Tab",
-        icon: <ExternalLink class="w-3.5 h-3.5" />,
-        onClick: () => workspaceStore.openTab(toCommitDiffTab(target)),
+    return buildCommitContextMenuItems({
+      target,
+      currentInspected: inspectedCommit(),
+      toCommitDiffTab,
+      onCompare: (base, compareTarget) => {
+        setInspectedCommit(null);
+        setComparePair({ base, target: compareTarget });
       },
-      {
-        id: "open-split",
-        label: "Open Diff in Split View",
-        icon: <Columns2 class="w-3.5 h-3.5" />,
-        onClick: () => workspaceStore.openTabInSplit(toCommitDiffTab(target)),
-      },
-      { id: "div-1", label: "", divider: true },
-      {
-        id: "copy-hash",
-        label: "Copy Commit Hash",
-        icon: <Copy class="w-3.5 h-3.5" />,
-        onClick: () => void navigator.clipboard.writeText(target.hash),
-      },
-      {
-        id: "copy-subject",
-        label: "Copy Commit Message",
-        icon: <Copy class="w-3.5 h-3.5" />,
-        onClick: () => void navigator.clipboard.writeText(target.subject),
-      },
-    ];
+    });
   });
 
   const groupPaths = createMemo(() =>
@@ -153,6 +141,40 @@ export const HistoryCanvas: Component<HistoryCanvasProps> = (props) => {
     const commit = inspectedCommit();
     return commit && selected(commit) ? commit : null;
   });
+
+  const graphTargetRepo = createMemo(() => {
+    const filter = historyStore.repoFilter();
+    const list = repositories();
+    if (filter) {
+      return list.find((r) => r.path === filter) ?? list[0] ?? null;
+    }
+    return list[0] ?? null;
+  });
+
+  const graphCommits = createMemo(() => {
+    const repo = graphTargetRepo();
+    if (!repo) return [];
+    return historyStore
+      .timelineCommits()
+      .filter((c) => c.repoPath === repo.path);
+  });
+
+  const inspectFromGraph = (
+    commit: MultiRepoCommit,
+    trigger: HTMLButtonElement,
+    event: MouseEvent,
+  ) => {
+    if (event.ctrlKey || event.metaKey) {
+      const base = inspectedCommit() ?? comparePair()?.base ?? null;
+      if (base && base.repoPath === commit.repoPath && base.hash !== commit.hash) {
+        setInspectedCommit(null);
+        setComparePair({ base, target: commit });
+        return;
+      }
+    }
+    setComparePair(null);
+    inspect(commit, trigger);
+  };
 
   let lastClick: { key: string; at: number } | undefined;
 
@@ -231,29 +253,56 @@ export const HistoryCanvas: Component<HistoryCanvasProps> = (props) => {
             }
           >
             <Show
-              when={historyStore.historyMode() === "timeline"}
+              when={historyStore.historyMode() === "graph"}
               fallback={
-                <GroupedHistoryView
-                  groups={historyStore.groupedCommits()}
-                  collapsedRepos={collapsedRepos()}
-                  onToggleRepo={toggleRepoCollapsed}
-                  isSelected={selected}
-                  onSelect={inspect}
-                  onContextMenu={openCommitContextMenu}
-                  scrollRequest={scrollRequest()}
-                />
+                <Show
+                  when={historyStore.historyMode() === "timeline"}
+                  fallback={
+                    <GroupedHistoryView
+                      groups={historyStore.groupedCommits()}
+                      collapsedRepos={collapsedRepos()}
+                      onToggleRepo={toggleRepoCollapsed}
+                      isSelected={selected}
+                      onSelect={inspect}
+                      onContextMenu={openCommitContextMenu}
+                      scrollRequest={scrollRequest()}
+                    />
+                  }
+                >
+                  <UnifiedTimelineView
+                    commits={historyStore.timelineCommits()}
+                    isSelected={selected}
+                    onSelect={inspect}
+                    onContextMenu={openCommitContextMenu}
+                    scrollRequest={scrollRequest()}
+                  />
+                </Show>
               }
             >
-              <UnifiedTimelineView
-                commits={historyStore.timelineCommits()}
+              <GitGraphHistoryView
+                commits={graphCommits()}
+                repoName={graphTargetRepo()?.name ?? "Repository"}
                 isSelected={selected}
-                onSelect={inspect}
+                compareBaseHash={comparePair()?.base.hash}
+                compareTargetHash={comparePair()?.target.hash}
+                onSelect={inspectFromGraph}
                 onContextMenu={openCommitContextMenu}
-                scrollRequest={scrollRequest()}
               />
             </Show>
           </Show>
-          <Show when={activeInspector()}>
+          <Show when={comparePair()}>
+            {(pair) => (
+              <CommitCompareInspector
+                base={pair().base}
+                target={pair().target}
+                onSwap={() =>
+                  setComparePair({ base: pair().target, target: pair().base })
+                }
+                onClose={() => setComparePair(null)}
+              />
+            )}
+          </Show>
+          <Show when={!comparePair() && activeInspector()}>
             {(commit) => (
               <HistoryDiffInspector
                 commit={commit()}

@@ -15,6 +15,8 @@ import {
   FolderPlus,
   Plus,
   RefreshCw,
+  Search,
+  X,
 } from "../../icons";
 import type { RepoStatus } from "../../types/git";
 import { repoStore } from "../../store/repoStore";
@@ -41,6 +43,7 @@ export const RepoTree: Component<RepoTreeProps> = (props) => {
     y: number;
   } | null>(null);
   const [sortMenuOpen, setSortMenuOpen] = createSignal(false);
+  const [repoSearch, setRepoSearch] = createSignal("");
   let sortMenuRef: HTMLDivElement | undefined;
 
   const currentSortMode = () => settingsStore.settings().repoSortMode;
@@ -74,7 +77,18 @@ export const RepoTree: Component<RepoTreeProps> = (props) => {
         repoStore.filteredRepositories().map((repo) => [repo.path, repo]),
       ),
   );
-  const paths = createMemo(() => [...repositories().keys()]);
+  const paths = createMemo(() => {
+    const q = repoSearch().trim().toLowerCase();
+    const map = repositories();
+    if (!q) return [...map.keys()];
+    return [...map.entries()]
+      .filter(
+        ([, repo]) =>
+          repo.name.toLowerCase().includes(q) ||
+          repo.currentBranch.toLowerCase().includes(q),
+      )
+      .map(([path]) => path);
+  });
   const isExpanded = () => props.isExpanded ?? true;
   const checked = createMemo(
     () =>
@@ -111,6 +125,11 @@ export const RepoTree: Component<RepoTreeProps> = (props) => {
           type="button"
           aria-expanded={isExpanded()}
           onClick={props.onToggleExpand}
+          title={
+            isExpanded()
+              ? "Collapse Repositories list"
+              : "Expand Repositories list"
+          }
           class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded p-1 text-left text-section hover:bg-theme-hover"
         >
           <ChevronRight
@@ -204,11 +223,41 @@ export const RepoTree: Component<RepoTreeProps> = (props) => {
       </div>
 
       <Show when={isExpanded()}>
+        <div class="shrink-0 border-b border-theme-border px-2 py-1.5">
+          <div class="relative flex items-center">
+            <Search
+              size={12}
+              class="pointer-events-none absolute left-2 text-theme-muted"
+              aria-hidden="true"
+            />
+            <input
+              type="text"
+              value={repoSearch()}
+              onInput={(e) => setRepoSearch(e.currentTarget.value)}
+              placeholder="Filter repositories or branch..."
+              title="Filter repositories by name or current branch"
+              aria-label="Filter repositories"
+              class="w-full rounded border border-theme-control-border bg-theme-canvas py-1 pl-6 pr-6 text-xs text-theme-text placeholder:text-theme-muted focus:border-theme-accent focus:outline-none"
+            />
+            <Show when={repoSearch()}>
+              <button
+                type="button"
+                onClick={() => setRepoSearch("")}
+                title="Clear repository filter"
+                aria-label="Clear repository filter"
+                class="absolute right-1.5 cursor-pointer rounded p-0.5 text-theme-muted hover:bg-theme-hover hover:text-theme-text"
+              >
+                <X size={11} />
+              </button>
+            </Show>
+          </div>
+        </div>
         <div class="flex shrink-0 flex-wrap items-center gap-1 border-b border-theme-border px-2 py-1.5 text-meta">
           <button
             type="button"
             class={action}
             disabled={actionsDisabled()}
+            title="Select all repositories in workspace"
             onClick={workspaceStore.selectAllRepos}
           >
             Select All
@@ -217,6 +266,7 @@ export const RepoTree: Component<RepoTreeProps> = (props) => {
             type="button"
             class={action}
             disabled={!hasDirtyRepos()}
+            title="Select only repositories with uncommitted changes"
             aria-label="Select dirty repositories"
             onClick={workspaceStore.selectDirtyRepos}
           >
@@ -226,11 +276,15 @@ export const RepoTree: Component<RepoTreeProps> = (props) => {
             type="button"
             class={action}
             disabled={!checked().size && !workspaceStore.focusedRepoPath()}
+            title="Clear repository selection"
             onClick={workspaceStore.clearRepoSelection}
           >
             Clear
           </button>
-          <span class="ml-auto px-1 text-theme-muted tabular-nums">
+          <span
+            class="ml-auto px-1 text-theme-muted tabular-nums"
+            title="Current repository filter scope"
+          >
             {workspaceStore.focusedRepoPath()
               ? "Single repo"
               : checked().size
@@ -244,6 +298,7 @@ export const RepoTree: Component<RepoTreeProps> = (props) => {
           <div class="shrink-0 border-b border-theme-border px-3 py-1.5">
             <button
               type="button"
+              title={`Return to multi-repo view (${returnCount()} selected)`}
               onClick={workspaceStore.restoreMultiSelect}
               class="cursor-pointer rounded-full border border-theme-control-border bg-theme-accent-soft px-2 py-0.5 text-meta text-theme-text hover:bg-theme-hover"
             >

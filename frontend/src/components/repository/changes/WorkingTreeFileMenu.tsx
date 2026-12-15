@@ -9,6 +9,7 @@ import {
 } from "../../../icons";
 import type { Component } from "solid-js";
 import { repoStore } from "../../../store/repoStore";
+import { confirmStore } from "../../../store/confirmStore";
 import type { FileStatus } from "../../../types/git";
 import { ContextMenu, type MenuItem } from "../../common/ContextMenu";
 
@@ -62,11 +63,16 @@ export const WorkingTreeFileMenu: Component<WorkingTreeFileMenuProps> = (
         icon: <Trash2 size={14} class="text-theme-deleted" />,
         danger: true,
         onClick: () => {
-          if (
-            confirm(`Discard changes to "${file.path}"? This cannot be undone.`)
-          ) {
-            void repoStore.discardFiles(repoPath, [file.path]);
-          }
+          void confirmStore
+            .confirm({
+              title: "Discard Changes",
+              message: `Discard all uncommitted changes to "${file.path}"?\nThis cannot be undone.`,
+              confirmLabel: "Discard",
+              danger: true,
+            })
+            .then((ok) => {
+              if (ok) void repoStore.discardFiles(repoPath, [file.path]);
+            });
         },
       },
       {
