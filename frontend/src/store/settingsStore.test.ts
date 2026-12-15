@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const STORAGE_KEY = "onogitree_settings_v3";
 const LEGACY_STORAGE_KEY = "onogitree_settings_v2";
 const APPEARANCE_DEFAULTS = {
-  themePreset: "ocean",
+  themePreset: "t3-code",
   themeMode: "dark",
   sidebarSide: "right",
   uiFont: "Inter Variable",
@@ -31,12 +31,12 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("settingsStore", () => {
-  it("applies the default Ocean appearance at startup", async () => {
+  it("applies the default T3 Code appearance at startup", async () => {
     const store = await loadStore();
     const root = document.documentElement;
 
     expect(store.settings()).toMatchObject(APPEARANCE_DEFAULTS);
-    expect(root.dataset.preset).toBe("ocean");
+    expect(root.dataset.preset).toBe("t3-code");
     expect(root.classList.contains("theme-dark")).toBe(true);
     expect(root.style.getPropertyValue("--contrast-scale")).toBe("1");
     expect(root.style.getPropertyValue("--ui-font")).toContain(
@@ -82,7 +82,14 @@ describe("settingsStore", () => {
 
     expect(store.applyPreset).toBeTypeOf("function");
     store.updateSetting("themeMode", "light");
-    for (const preset of ["carbon", "warm-sand", "slate", "ocean"] as const) {
+    for (const preset of [
+      "t3-chat",
+      "grove",
+      "ocean",
+      "ember",
+      "iris",
+      "t3-code",
+    ] as const) {
       store.applyPreset(preset);
       expect(store.settings().themePreset).toBe(preset);
       expect(document.documentElement.dataset.preset).toBe(preset);

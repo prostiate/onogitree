@@ -19,6 +19,7 @@ import {
   ExternalLink,
   Trash2,
   X,
+  RefreshCw,
 } from "../../../icons";
 import { repoStore, DiffSelection } from "../../../store/repoStore";
 import { confirmStore } from "../../../store/confirmStore";
@@ -37,6 +38,8 @@ interface DiffHeaderProps {
   onScrollToNextHunk: () => void;
   onCopyDiff: () => void;
   isCopied: boolean;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
   onClose: () => void;
 }
 
@@ -94,7 +97,11 @@ export const DiffHeader: Component<DiffHeaderProps> = (props) => {
             <span class="font-bold text-white text-sm font-mono truncate">
               {props.diff.filePath && props.diff.filePath !== "__ALL__"
                 ? props.diff.filePath
-                : `Entire Commit Diff (${props.diff.commitHash?.slice(0, 7)})`}
+                : props.diff.commitHash
+                  ? `Entire Commit Diff (${props.diff.commitHash.slice(0, 7)})`
+                  : props.diff.staged
+                    ? "All Staged Changes"
+                    : "All Unstaged Changes"}
             </span>
 
             <Show
@@ -121,13 +128,33 @@ export const DiffHeader: Component<DiffHeaderProps> = (props) => {
           <p class="text-[11px] text-gray-500 font-mono truncate">
             {props.diff.filePath && props.diff.filePath !== "__ALL__"
               ? `${props.activeRepo?.path}/${props.diff.filePath}`
-              : `${props.activeRepo?.name} • All modified hunks across this commit`}
+              : props.diff.commitHash
+                ? `${props.activeRepo?.name} • All modified hunks across this commit`
+                : `${props.activeRepo?.name} • ${props.filesCount} modified file${props.filesCount === 1 ? "" : "s"}`}
           </p>
         </div>
       </div>
 
       {/* Right side: Control Actions & Expand/Collapse All Buttons */}
       <div class="flex items-center gap-1.5 flex-shrink-0">
+        <Show when={!props.diff.commitHash && props.onRefresh}>
+          {(onRefresh) => (
+            <button
+              type="button"
+              onClick={() => onRefresh()()}
+              disabled={props.isRefreshing}
+              class="px-2 py-1 bg-[#181D2B] hover:bg-[#22293D] border border-gray-700/60 rounded-lg text-xs font-medium text-gray-300 hover:text-white flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
+              title="Refresh diff to latest working tree state"
+              aria-label="Refresh diff"
+            >
+              <RefreshCw
+                class={`w-3.5 h-3.5 ${props.isRefreshing ? "animate-spin text-indigo-400" : "text-gray-400"}`}
+              />
+              <span class="hidden sm:inline">Refresh</span>
+            </button>
+          )}
+        </Show>
+
         {/* Expand All / Collapse All */}
         <button
           onClick={props.onToggleExpandAll}

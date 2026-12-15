@@ -81,6 +81,7 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
   const [collapsedFileIds, setCollapsedFileIds] = createSignal<Set<string>>(
     new Set<string>(),
   );
+  const [refreshNonce, setRefreshNonce] = createSignal<number>(0);
 
   let requestId = 0;
   let body: HTMLDivElement | undefined;
@@ -110,14 +111,47 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
     },
   );
 
+  // Zero-overhead auto-refresh: only re-fetch working-tree diffs when repo status actually changes.
+  const workingTreeSignature = createMemo(() => {
+    const target = diffTarget();
+    if (!target || target.commitHash) return "";
+    const repo = activeRepo();
+    if (!repo) return "";
+    const list = (repo.files ?? []).filter((f) =>
+      target.staged ? f.staged : !f.staged,
+    );
+    return `${repo.path}:${target.staged ? "S" : "U"}:${list
+      .map((f) => `${f.path}:${f.status}`)
+      .join("|")}`;
+  });
+
   createEffect(
-    on(diffTarget, async (target) => {
+    on(
+      workingTreeSignature,
+      (sig, prevSig) => {
+        if (sig && prevSig && sig !== prevSig) {
+          setRefreshNonce((n) => n + 1);
+        }
+      },
+      { defer: true },
+    ),
+  );
+
+  const handleManualRefresh = async () => {
+    const target = diffTarget();
+    if (!target || target.commitHash) return;
+    await repoStore.refreshRepo(target.repoPath);
+    setRefreshNonce((n) => n + 1);
+  };
+
+  createEffect(
+    on([diffTarget, refreshNonce], async ([target]) => {
       const currentReq = ++requestId;
       setDiffError(null);
-      setDiffContent("");
-      setRawFileSections([]);
-      setCurrentHunkIndex(0);
       if (!target) {
+        setDiffContent("");
+        setRawFileSections([]);
+        setCurrentHunkIndex(0);
         setIsLoadingDiff(false);
         return;
       }
@@ -303,6 +337,8 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
               onScrollToNextHunk={scrollToNextHunk}
               onCopyDiff={copyDiff}
               isCopied={copied()}
+              onRefresh={handleManualRefresh}
+              isRefreshing={isLoadingDiff()}
               onClose={() => {
                 if (props.onClose) {
                   props.onClose();

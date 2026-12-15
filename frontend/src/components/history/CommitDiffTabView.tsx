@@ -32,6 +32,7 @@ import {
   type DiffCollapseState,
 } from "../repository/DiffViewer";
 import { RepoHistoryPill } from "./RepoHistoryPill";
+import { CommitNavButtons } from "./CommitNavButtons";
 
 const COMMIT_TREE_WIDTH_KEY = "onogitree_commit_tree_width_v1";
 const DEFAULT_TREE_WIDTH = 256;
@@ -197,8 +198,8 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
           </p>
         </div>
 
-        {/* Controls: File Tree toggle, Search in diff, Searchable File dropdown, Expand/Collapse All */}
         <div class="flex flex-wrap items-center gap-1.5 text-meta">
+          <CommitNavButtons tab={props.tab} />
           <button
             type="button"
             aria-pressed={showFileTree()}
