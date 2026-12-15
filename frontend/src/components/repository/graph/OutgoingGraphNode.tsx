@@ -2,6 +2,7 @@ import { Component, createSignal, createMemo, Show } from "solid-js";
 import {
   ChevronRight,
   ChevronDown,
+  ChevronsDownUp,
   ChevronsUpDown,
   Plus,
   Minus,
@@ -183,12 +184,12 @@ export const OutgoingGraphNode: Component<OutgoingGraphNodeProps> = (props) => {
                     <Show
                       when={isAllExpanded()}
                       fallback={
-                        <ChevronsUpDown class="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
+                        <ChevronsUpDown class="w-3 h-3 text-theme-muted" />
                       }
                     >
-                      <ChevronsUpDown class="w-3 h-3 text-amber-600 dark:text-amber-400 rotate-90" />
+                      <ChevronsDownUp class="w-3 h-3 text-theme-muted" />
                     </Show>
-                    <span>{isAllExpanded() ? "Collapse All" : "Expand All"}</span>
+                    <span>{isAllExpanded() ? "Collapse all" : "Expand all"}</span>
                   </button>
                 </Show>
 

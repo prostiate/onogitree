@@ -25,7 +25,12 @@ import { buildGenericTree, type GenericTreeNode } from "../../utils/fileTree";
 import { FileIcon } from "../common/FileIcon";
 import { GenericFileTree } from "../common/GenericFileTree";
 import { SearchableSelect } from "../common/SearchableSelect";
-import { DiffViewer } from "../repository/DiffViewer";
+import {
+  DiffCollapseButton,
+  DiffViewer,
+  type DiffCollapseSignal,
+  type DiffCollapseState,
+} from "../repository/DiffViewer";
 import { RepoHistoryPill } from "./RepoHistoryPill";
 
 const COMMIT_TREE_WIDTH_KEY = "onogitree_commit_tree_width_v1";
@@ -49,11 +54,9 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
   const [error, setError] = createSignal<string | null>(null);
   const [filePath, setFilePath] = createSignal<string>("__ALL__");
   const [searchQuery, setSearchQuery] = createSignal("");
-  const [allCollapsed, setAllCollapsed] = createSignal(false);
-  const [collapseSignal, setCollapseSignal] = createSignal<{
-    collapsed: boolean;
-    seq: number;
-  } | null>(null);
+  const [collapseState, setCollapseState] = createSignal<DiffCollapseState>();
+  const [collapseSignal, setCollapseSignal] =
+    createSignal<DiffCollapseSignal>();
   const [showFileTree, setShowFileTree] = createSignal(false);
   const [treeWidth, setTreeWidth] = createSignal(loadTreeWidth());
   const [treeViewMode, setTreeViewMode] = createSignal<"tree" | "list">("tree");
@@ -93,7 +96,6 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
     setError(null);
     setFilePath("__ALL__");
     setSearchQuery("");
-    setAllCollapsed(false);
     setCollapsedFolders(new Set<string>());
 
     void WailsBridge.getCommitDetails(repoPath, hash)
@@ -152,12 +154,6 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
     { value: "__ALL__", label: `All changed files (${files().length})` },
     ...files().map((file) => ({ value: file.path, label: file.path })),
   ]);
-
-  const toggleCollapseAll = () => {
-    const next = !allCollapsed();
-    setAllCollapsed(next);
-    setCollapseSignal({ collapsed: next, seq: ++collapseSeq });
-  };
 
   const toggleFolder = (folderId: string) => {
     setCollapsedFolders((prev) => {
@@ -291,24 +287,17 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={toggleCollapseAll}
-            title={
-              allCollapsed() ? "Expand all files" : "Collapse all files"
-            }
-            aria-label={
-              allCollapsed() ? "Expand all files" : "Collapse all files"
-            }
-            class="p-1.5 rounded border border-theme-control-border bg-theme-canvas text-theme-muted hover:bg-theme-hover hover:text-theme-text cursor-pointer"
-          >
-            <Show
-              when={allCollapsed()}
-              fallback={<ChevronsDownUp class="size-3.5" aria-hidden="true" />}
-            >
-              <ChevronsUpDown class="size-3.5" aria-hidden="true" />
-            </Show>
-          </button>
+          <Show when={(collapseState()?.totalFiles ?? 0) > 1}>
+            <DiffCollapseButton
+              allExpanded={collapseState()?.allExpanded ?? false}
+              onToggle={() =>
+                setCollapseSignal({
+                  action: collapseState()?.allExpanded ? "collapse" : "expand",
+                  seq: ++collapseSeq,
+                })
+              }
+            />
+          </Show>
         </div>
       </div>
 
@@ -344,7 +333,11 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
                 </button>
               </Show>
               <div class="flex items-center gap-0.5 shrink-0">
-                <Show when={treeViewMode() === "tree" && allTreeFolderIds().length > 0}>
+                <Show
+                  when={
+                    treeViewMode() === "tree" && allTreeFolderIds().length > 0
+                  }
+                >
                   <button
                     type="button"
                     onClick={toggleAllTreeFolders}
@@ -415,7 +408,11 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
                             : "text-theme-text"
                         }`}
                       >
-                        <FileIcon filePath={file.path} size={13} class="shrink-0" />
+                        <FileIcon
+                          filePath={file.path}
+                          size={13}
+                          class="shrink-0"
+                        />
                         <span class="truncate flex-1">{file.path}</span>
                         <span class="shrink-0 tabular-nums text-[10px] text-theme-added">
                           +{file.additions}
@@ -452,7 +449,11 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
                           : "text-theme-text"
                       }`}
                     >
-                      <FileIcon filePath={file.path} size={13} class="shrink-0" />
+                      <FileIcon
+                        filePath={file.path}
+                        size={13}
+                        class="shrink-0"
+                      />
                       <span class="truncate flex-1">{node.name}</span>
                       <span class="shrink-0 tabular-nums text-[10px] text-theme-added">
                         +{file.additions}
@@ -491,6 +492,7 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
           embedded
           searchQuery={searchQuery()}
           collapseSignal={collapseSignal()}
+          onCollapseStateChange={setCollapseState}
         />
       </div>
     </div>

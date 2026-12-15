@@ -1,4 +1,11 @@
-import { Component, createSignal, createMemo, onMount, onCleanup, For, Show } from "solid-js";
+import {
+  Component,
+  createSignal,
+  createMemo,
+  onMount,
+  onCleanup,
+  Show,
+} from "solid-js";
 import {
   Terminal,
   Activity,
@@ -12,13 +19,11 @@ import {
   Zap,
   Copy,
   Check,
-  Search,
-  ChevronDown,
-  ChevronRight,
 } from "lucide-solid";
 import { WailsBridge } from "../../services/wailsBridge";
 import { repoStore } from "../../store/repoStore";
 import { ResourceStats, GitCommandLog } from "../../types/git";
+import { GitConsoleTab } from "./diagnostics/GitConsoleTab";
 
 interface DiagnosticsModalProps {
   isOpen: boolean;
@@ -26,12 +31,11 @@ interface DiagnosticsModalProps {
 }
 
 export const DiagnosticsModal: Component<DiagnosticsModalProps> = (props) => {
-  const [activeTab, setActiveTab] = createSignal<"console" | "telemetry" | "cache">("console");
+  const [activeTab, setActiveTab] = createSignal<
+    "console" | "telemetry" | "cache"
+  >("console");
   const [stats, setStats] = createSignal<ResourceStats | null>(null);
   const [logs, setLogs] = createSignal<GitCommandLog[]>([]);
-  const [searchQuery, setSearchQuery] = createSignal("");
-  const [filterMode, setFilterMode] = createSignal<"all" | "errors">("all");
-  const [expandedLogIds, setExpandedLogIds] = createSignal<Set<string>>(new Set());
   const [copiedId, setCopiedId] = createSignal<string | null>(null);
   const [isLoading, setIsLoading] = createSignal(false);
   const [purgedMessage, setPurgedMessage] = createSignal<string | null>(null);
@@ -70,43 +74,9 @@ export const DiagnosticsModal: Component<DiagnosticsModalProps> = (props) => {
     if (timer) clearInterval(timer);
   });
 
-  const filteredLogs = createMemo(() => {
-    const query = searchQuery().toLowerCase().trim();
-    const mode = filterMode();
-
-    return logs().filter((l) => {
-      if (mode === "errors" && l.success) return false;
-      if (!query) return true;
-      return (
-        l.command.toLowerCase().includes(query) ||
-        l.repoPath.toLowerCase().includes(query) ||
-        (l.stderr && l.stderr.toLowerCase().includes(query)) ||
-        (l.stdout && l.stdout.toLowerCase().includes(query)) ||
-        (l.error && l.error.toLowerCase().includes(query))
-      );
-    });
-  });
-
   const errorLogCount = createMemo(() => {
     return logs().filter((l) => !l.success).length;
   });
-
-  const toggleExpand = (id: string) => {
-    setExpandedLogIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const handleCopyLog = (log: GitCommandLog, e: MouseEvent) => {
-    e.stopPropagation();
-    const text = `Command: ${log.command}\nRepo: ${log.repoPath}\nStatus: ${log.success ? "SUCCESS" : "FAILED"}\nDuration: ${log.durationMs}ms\n\nSTDOUT:\n${log.stdout || "(none)"}\n\nSTDERR:\n${log.stderr || "(none)"}\n${log.error ? `\nERROR:\n${log.error}` : ""}`;
-    void navigator.clipboard.writeText(text);
-    setCopiedId(log.id);
-    setTimeout(() => setCopiedId(null), 2000);
-  };
 
   const handleCopySystemReport = () => {
     const s = stats();
@@ -124,7 +94,10 @@ export const DiagnosticsModal: Component<DiagnosticsModalProps> = (props) => {
       ...logs()
         .filter((l) => !l.success)
         .slice(0, 5)
-        .map((l) => ` - [${new Date(l.timestamp).toLocaleTimeString()}] ${l.command} -> ${l.error || l.stderr}`),
+        .map(
+          (l) =>
+            ` - [${new Date(l.timestamp).toLocaleTimeString()}] ${l.command} -> ${l.error || l.stderr}`,
+        ),
     ].join("\n");
 
     void navigator.clipboard.writeText(rep);
@@ -166,7 +139,8 @@ export const DiagnosticsModal: Component<DiagnosticsModalProps> = (props) => {
                   <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 </h2>
                 <p class="text-[11px] text-gray-400 font-mono">
-                  Inspect Git command executions, stderr traces & Go runtime health
+                  Inspect Git command executions, stderr traces & Go runtime
+                  health
                 </p>
               </div>
             </div>
@@ -239,7 +213,9 @@ export const DiagnosticsModal: Component<DiagnosticsModalProps> = (props) => {
                 >
                   <Check class="w-3 h-3 text-emerald-400" />
                 </Show>
-                <span>{copiedId() === "report" ? "Copied Report" : "Copy Report"}</span>
+                <span>
+                  {copiedId() === "report" ? "Copied Report" : "Copy Report"}
+                </span>
               </button>
             </div>
           </div>
@@ -248,183 +224,11 @@ export const DiagnosticsModal: Component<DiagnosticsModalProps> = (props) => {
           <div class="flex-1 overflow-hidden flex flex-col p-5">
             {/* TAB 1: GIT COMMAND CONSOLE */}
             <Show when={activeTab() === "console"}>
-              <div class="flex flex-col h-full space-y-3 overflow-hidden">
-                {/* Console Toolbar */}
-                <div class="flex items-center justify-between gap-3 flex-wrap flex-shrink-0">
-                  <div class="relative flex items-center flex-1 max-w-sm">
-                    <Search class="w-3.5 h-3.5 text-gray-500 absolute left-2.5 pointer-events-none" />
-                    <input
-                      type="text"
-                      placeholder="Filter Git commands or stderr traces..."
-                      value={searchQuery()}
-                      onInput={(e) => setSearchQuery(e.currentTarget.value)}
-                      class="w-full pl-8 pr-3 py-1 bg-[#151926] border border-gray-700/60 rounded-lg text-gray-200 placeholder-gray-500 font-mono text-xs focus:outline-none focus:border-indigo-400 transition-colors"
-                    />
-                  </div>
-
-                  <div class="flex items-center gap-2">
-                    <div class="flex items-center bg-[#151926] border border-gray-700/60 rounded-lg p-0.5">
-                      <button
-                        onClick={() => setFilterMode("all")}
-                        class={`px-2.5 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer ${
-                          filterMode() === "all"
-                            ? "bg-indigo-500/20 text-indigo-300 font-bold border border-indigo-500/40"
-                            : "text-gray-400 hover:text-white"
-                        }`}
-                      >
-                        All ({logs().length})
-                      </button>
-                      <button
-                        onClick={() => setFilterMode("errors")}
-                        class={`px-2.5 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer ${
-                          filterMode() === "errors"
-                            ? "bg-rose-500/20 text-rose-300 font-bold border border-rose-500/40"
-                            : "text-gray-400 hover:text-white"
-                        }`}
-                      >
-                        Errors Only ({errorLogCount()})
-                      </button>
-                    </div>
-
-                    <button
-                      onClick={handleClearLogs}
-                      class="px-2.5 py-1 bg-carbon-base hover:bg-carbon-hover border border-carbon-border rounded-lg text-gray-400 hover:text-rose-400 flex items-center gap-1 cursor-pointer transition-colors"
-                      title="Clear log history"
-                    >
-                      <Trash2 class="w-3 h-3" />
-                      <span>Clear</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Command Logs Stream */}
-                <div class="flex-1 overflow-y-auto border border-theme-border rounded-xl bg-theme-canvas divide-y divide-theme-border/60 font-mono">
-                  <Show
-                    when={filteredLogs().length > 0}
-                    fallback={
-                      <div class="p-12 text-center text-gray-500 flex flex-col items-center gap-2">
-                        <Terminal class="w-8 h-8 text-gray-600 opacity-40" />
-                        <p class="font-bold text-gray-400">No Git logs matching criteria</p>
-                        <p class="text-[11px]">Git commands executed by OnoGitTree will stream here in real time.</p>
-                      </div>
-                    }
-                  >
-                    <For each={filteredLogs()}>
-                      {(log) => {
-                        const isExpanded = () => expandedLogIds().has(log.id);
-                        const repoName = log.repoPath.split("/").pop() || "global";
-
-                        return (
-                          <div class="hover:bg-theme-hover transition-colors">
-                            {/* Row Header */}
-                            <div
-                              onClick={() => toggleExpand(log.id)}
-                              class="px-3.5 py-2 flex items-center justify-between gap-3 cursor-pointer select-none text-[11px]"
-                            >
-                              <div class="flex items-center gap-2 min-w-0 flex-1">
-                                <Show
-                                  when={isExpanded()}
-                                  fallback={<ChevronRight class="w-3.5 h-3.5 text-gray-500 flex-shrink-0" />}
-                                >
-                                  <ChevronDown class="w-3.5 h-3.5 text-indigo-400 flex-shrink-0" />
-                                </Show>
-
-                                <span
-                                  class={`px-1.5 py-0.2 rounded text-[10px] font-bold uppercase flex-shrink-0 ${
-                                    log.success
-                                      ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-                                      : "bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse"
-                                  }`}
-                                >
-                                  {log.success ? "OK" : "ERR"}
-                                </span>
-
-                                <span class="text-gray-500 text-[10px] tabular-nums flex-shrink-0">
-                                  {new Date(log.timestamp).toLocaleTimeString()}
-                                </span>
-
-                                <span class="px-1.5 py-0.2 bg-carbon-elevated text-gray-400 rounded text-[10px] flex-shrink-0 truncate max-w-[110px]">
-                                  {repoName}
-                                </span>
-
-                                <span
-                                  class={`font-bold truncate ${
-                                    log.success ? "text-gray-200" : "text-rose-300"
-                                  }`}
-                                >
-                                  $ {log.command}
-                                </span>
-                              </div>
-
-                              <div class="flex items-center gap-2 flex-shrink-0">
-                                <span class="text-[10px] text-gray-500 tabular-nums">
-                                  {log.durationMs}ms
-                                </span>
-
-                                <button
-                                  onClick={(e) => handleCopyLog(log, e)}
-                                  class="p-1 hover:bg-carbon-elevated rounded text-gray-400 hover:text-white transition-colors"
-                                  title="Copy command and output"
-                                >
-                                  <Show
-                                    when={copiedId() === log.id}
-                                    fallback={<Copy class="w-3 h-3" />}
-                                  >
-                                    <Check class="w-3 h-3 text-emerald-400" />
-                                  </Show>
-                                </button>
-                              </div>
-                            </div>
-
-                            {/* Expanded Details: Stdout, Stderr, and Error */}
-                            <Show when={isExpanded()}>
-                              <div class="px-5 py-3 bg-theme-surface border-t border-theme-border space-y-2.5 text-[11px] font-mono select-text">
-                                <div class="text-gray-400">
-                                  <span class="text-gray-500">Working Directory:</span>{" "}
-                                  <span class="text-gray-300">{log.repoPath || "(system default)"}</span>
-                                </div>
-
-                                <Show when={log.error}>
-                                  <div class="space-y-1">
-                                    <span class="text-[10px] text-rose-400 font-bold uppercase tracking-wider block">
-                                      Error Trace
-                                    </span>
-                                    <pre class="p-2.5 bg-theme-deleted-bg border border-theme-deleted/30 rounded-lg text-theme-deleted whitespace-pre-wrap break-all leading-relaxed">
-                                      {log.error}
-                                    </pre>
-                                  </div>
-                                </Show>
-
-                                <Show when={log.stderr}>
-                                  <div class="space-y-1">
-                                    <span class="text-[10px] text-rose-400 font-bold uppercase tracking-wider block">
-                                      STDERR Output
-                                    </span>
-                                    <pre class="p-2.5 bg-theme-deleted-bg border border-theme-deleted/30 rounded-lg text-theme-deleted whitespace-pre-wrap break-all leading-relaxed max-h-48 overflow-y-auto">
-                                      {log.stderr}
-                                    </pre>
-                                  </div>
-                                </Show>
-
-                                <Show when={log.stdout}>
-                                  <div class="space-y-1">
-                                    <span class="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">
-                                      STDOUT Output
-                                    </span>
-                                    <pre class="p-2.5 bg-[#0A0D14] border border-gray-800 rounded-lg text-gray-300 whitespace-pre-wrap break-all leading-relaxed max-h-48 overflow-y-auto">
-                                      {log.stdout}
-                                    </pre>
-                                  </div>
-                                </Show>
-                              </div>
-                            </Show>
-                          </div>
-                        );
-                      }}
-                    </For>
-                  </Show>
-                </div>
-              </div>
+              <GitConsoleTab
+                logs={logs()}
+                errorCount={errorLogCount()}
+                onClear={handleClearLogs}
+              />
             </Show>
 
             {/* TAB 2: GO ENGINE & TELEMETRY */}
@@ -506,12 +310,28 @@ export const DiagnosticsModal: Component<DiagnosticsModalProps> = (props) => {
 
                       {/* Engine Architecture Information */}
                       <div class="bg-carbon-base border border-carbon-border rounded-xl p-4 space-y-2">
-                        <h3 class="font-bold text-gray-200 text-xs">Engine Runtime Info</h3>
+                        <h3 class="font-bold text-gray-200 text-xs">
+                          Engine Runtime Info
+                        </h3>
                         <div class="grid grid-cols-2 gap-2 text-gray-300 font-mono text-[11px]">
-                          <div><span class="text-gray-500">Go Runtime:</span> go1.24+ native concurrency</div>
-                          <div><span class="text-gray-500">Storage Backend:</span> SQLite embedded DB</div>
-                          <div><span class="text-gray-500">Concurrency Pool:</span> 6-Worker parallel batch engine</div>
-                          <div><span class="text-gray-500">Telemetry Sampling:</span> Every 2500ms</div>
+                          <div>
+                            <span class="text-gray-500">Go Runtime:</span>{" "}
+                            go1.24+ native concurrency
+                          </div>
+                          <div>
+                            <span class="text-gray-500">Storage Backend:</span>{" "}
+                            SQLite embedded DB
+                          </div>
+                          <div>
+                            <span class="text-gray-500">Concurrency Pool:</span>{" "}
+                            6-Worker parallel batch engine
+                          </div>
+                          <div>
+                            <span class="text-gray-500">
+                              Telemetry Sampling:
+                            </span>{" "}
+                            Every 2500ms
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -530,7 +350,8 @@ export const DiagnosticsModal: Component<DiagnosticsModalProps> = (props) => {
                         In-Memory Diff & Commit Cache
                       </h3>
                       <p class="text-[11px] text-gray-400">
-                        High-speed client cache for flicker-free diff navigation and live graph rendering.
+                        High-speed client cache for flicker-free diff navigation
+                        and live graph rendering.
                       </p>
                     </div>
 

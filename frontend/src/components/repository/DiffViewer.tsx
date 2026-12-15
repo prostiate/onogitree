@@ -1,24 +1,65 @@
 import {
   Component,
+  batch,
   createSignal,
   createEffect,
   createMemo,
   on,
+  untrack,
   Show,
   For,
 } from "solid-js";
-import { ArrowUp, Check, RotateCcw } from "lucide-solid";
+import {
+  ArrowUp,
+  Check,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  RotateCcw,
+} from "lucide-solid";
 import { repoStore, type DiffSelection } from "../../store/repoStore";
 import { settingsStore } from "../../store/settingsStore";
 import { parseUnifiedDiff } from "../../utils/unifiedDiff";
 import { DiffFileAccordion } from "./diff/DiffFileAccordion";
 import { DiffHeader } from "./diff/DiffHeader";
 
+export type DiffCollapseAction = "collapse" | "expand";
+export type DiffCollapseSignal = { action: DiffCollapseAction; seq: number };
+export interface DiffCollapseState {
+  totalFiles: number;
+  collapsedCount: number;
+  allExpanded: boolean;
+}
+
+export const DiffCollapseButton: Component<{
+  allExpanded: boolean;
+  onToggle: () => void;
+}> = (props) => {
+  const label = () => (props.allExpanded ? "Collapse all" : "Expand all");
+  return (
+    <button
+      type="button"
+      onClick={props.onToggle}
+      title={label()}
+      aria-label={label()}
+      class="inline-flex min-h-7 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded border border-theme-control-border bg-theme-canvas px-2 text-meta text-theme-muted hover:bg-theme-hover hover:text-theme-text"
+    >
+      <Show
+        when={props.allExpanded}
+        fallback={<ChevronsUpDown class="size-3.5" aria-hidden="true" />}
+      >
+        <ChevronsDownUp class="size-3.5" aria-hidden="true" />
+      </Show>
+      {label()}
+    </button>
+  );
+};
+
 interface DiffViewerProps {
   target?: DiffSelection & { repoPath: string };
   embedded?: boolean;
   searchQuery?: string;
-  collapseSignal?: { collapsed: boolean; seq: number } | null;
+  collapseSignal?: DiffCollapseSignal;
+  onCollapseStateChange?: (state: DiffCollapseState) => void;
   onClose?: () => void;
 }
 
@@ -81,20 +122,21 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
           target.commitHash,
         );
         if (currentReq === requestId) {
-          setDiffContent(content);
           const parsed = parseUnifiedDiff(
             content,
             target.filePath === "__ALL__" ? undefined : target.filePath,
           );
           const totalLines = parsed.reduce((sum, s) => sum + s.lines.length, 0);
           // Auto-collapse files beyond the first 2 on large multi-file diffs so WebKit stays 60fps.
-          if (parsed.length > 6 || (parsed.length > 2 && totalLines > 500)) {
+          const autoCollapse =
+            parsed.length > 6 || (parsed.length > 2 && totalLines > 500);
+          batch(() => {
             setCollapsedFileIds(
-              new Set<string>(parsed.slice(2).map((s) => s.id)),
+              new Set(autoCollapse ? parsed.slice(2).map((s) => s.id) : []),
             );
-          } else {
-            setCollapsedFileIds(new Set<string>());
-          }
+            setDiffContent(content);
+            setIsLoadingDiff(false);
+          });
         }
       } catch (err) {
         if (currentReq === requestId) {
@@ -117,7 +159,7 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
     );
   });
 
-  const fileSections = createMemo(() => {
+  const renderedFiles = createMemo(() => {
     const q = (props.searchQuery ?? "").trim().toLowerCase();
     const sections = rawFileSections();
     if (!q) return sections;
@@ -128,22 +170,25 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
     );
   });
 
-  createEffect(
-    on(
-      () => props.collapseSignal,
-      (sig) => {
-        if (!sig) return;
-        if (sig.collapsed) {
-          setCollapsedFileIds(
-            new Set<string>(fileSections().map((f) => f.id)),
-          );
-        } else {
-          setCollapsedFileIds(new Set<string>());
-        }
-      },
-      { defer: true },
-    ),
-  );
+  const collapseState = createMemo<DiffCollapseState>(() => {
+    const files = renderedFiles();
+    const collapsed = collapsedFileIds();
+    const totalFiles = files.length;
+    const collapsedCount = files.filter((file) =>
+      collapsed.has(file.id),
+    ).length;
+    return {
+      totalFiles,
+      collapsedCount,
+      allExpanded: totalFiles > 0 && collapsedCount === 0,
+    };
+  });
+
+  createEffect(() => {
+    const state = collapseState();
+    const callback = props.onCollapseStateChange;
+    untrack(() => callback?.(state));
+  });
 
   const toggleFileCollapse = (fileId: string) => {
     setCollapsedFileIds((prev) => {
@@ -157,24 +202,26 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
     });
   };
 
-  const expandAllFiles = () => {
-    setCollapsedFileIds(new Set<string>());
+  const setRenderedFileCollapse = (action: DiffCollapseAction) => {
+    setCollapsedFileIds((previous) => {
+      const next = new Set(previous);
+      for (const { id } of renderedFiles()) {
+        if (action === "collapse") next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
   };
 
-  const collapseAllFiles = () => {
-    setCollapsedFileIds(new Set<string>(fileSections().map((f) => f.id)));
-  };
-
-  const isAllFilesExpanded = () =>
-    collapsedFileIds().size === 0 && fileSections().length > 0;
-
-  const toggleExpandAllFiles = () => {
-    if (isAllFilesExpanded()) {
-      collapseAllFiles();
-    } else {
-      expandAllFiles();
-    }
-  };
+  createEffect(
+    on(
+      () => props.collapseSignal,
+      (signal) => {
+        if (signal) setRenderedFileCollapse(signal.action);
+      },
+      { defer: true },
+    ),
+  );
 
   const getNavTargets = (): HTMLElement[] => {
     if (!body) return [];
@@ -192,7 +239,10 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
     const bodyRect = body.getBoundingClientRect();
     const elRect = el.getBoundingClientRect();
     const stickyOffset = 44;
-    const top = Math.max(0, body.scrollTop + (elRect.top - bodyRect.top) - stickyOffset);
+    const top = Math.max(
+      0,
+      body.scrollTop + (elRect.top - bodyRect.top) - stickyOffset,
+    );
     body.scrollTo({ top, behavior: "smooth" });
   };
 
@@ -227,11 +277,15 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
             <DiffHeader
               diff={diff()}
               activeRepo={activeRepo()}
-              filesCount={fileSections().length}
-              isAllExpanded={isAllFilesExpanded()}
-              onToggleExpandAll={toggleExpandAllFiles}
-              onExpandAll={expandAllFiles}
-              onCollapseAll={collapseAllFiles}
+              filesCount={renderedFiles().length}
+              isAllExpanded={collapseState().allExpanded}
+              onToggleExpandAll={() =>
+                setRenderedFileCollapse(
+                  collapseState().allExpanded ? "collapse" : "expand",
+                )
+              }
+              onExpandAll={() => setRenderedFileCollapse("expand")}
+              onCollapseAll={() => setRenderedFileCollapse("collapse")}
               onScrollToPrevHunk={scrollToPrevHunk}
               onScrollToNextHunk={scrollToNextHunk}
               onCopyDiff={copyDiff}
@@ -273,7 +327,7 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
                 }
               >
                 <Show
-                  when={fileSections().length > 0}
+                  when={renderedFiles().length > 0}
                   fallback={
                     <div class="flex flex-col items-center justify-center h-full text-theme-muted gap-2 font-sans">
                       <Check class="w-8 h-8 text-theme-added" />
@@ -286,7 +340,7 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
                     </div>
                   }
                 >
-                  <For each={fileSections()}>
+                  <For each={renderedFiles()}>
                     {(section) => (
                       <DiffFileAccordion
                         section={section}

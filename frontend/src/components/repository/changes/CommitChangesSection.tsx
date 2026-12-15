@@ -15,6 +15,7 @@ import {
   Calendar,
   X,
   RefreshCw,
+  ChevronsDownUp,
   ChevronsUpDown,
 } from "lucide-solid";
 import { repoStore } from "../../../store/repoStore";
@@ -222,10 +223,12 @@ export const CommitChangesSection: Component<CommitChangesSectionProps> = (
               <div class="space-y-1">
                 <div class="flex items-center justify-between text-[11px] text-gray-400 font-semibold px-1">
                   <div class="flex items-center gap-2">
-                    <span>
-                      FILES CHANGED ({d().files.length})
-                    </span>
-                    <Show when={props.viewMode === "tree" && allFolderIds().length > 0}>
+                    <span>FILES CHANGED ({d().files.length})</span>
+                    <Show
+                      when={
+                        props.viewMode === "tree" && allFolderIds().length > 0
+                      }
+                    >
                       <button
                         onClick={toggleExpandAll}
                         class="p-0.5 hover:bg-carbon-elevated text-gray-400 hover:text-white rounded transition-colors cursor-pointer"
@@ -234,14 +237,19 @@ export const CommitChangesSection: Component<CommitChangesSectionProps> = (
                             ? "Collapse all folders"
                             : "Expand all folders"
                         }
+                        aria-label={
+                          isAllExpanded()
+                            ? "Collapse all folders"
+                            : "Expand all folders"
+                        }
                       >
                         <Show
                           when={isAllExpanded()}
                           fallback={
-                            <ChevronsUpDown class="w-3 h-3 text-indigo-400" />
+                            <ChevronsUpDown class="w-3 h-3 text-theme-muted" />
                           }
                         >
-                          <ChevronsUpDown class="w-3 h-3 text-amber-400 rotate-90" />
+                          <ChevronsDownUp class="w-3 h-3 text-theme-muted" />
                         </Show>
                       </button>
                     </Show>
@@ -253,9 +261,7 @@ export const CommitChangesSection: Component<CommitChangesSectionProps> = (
                       </span>
                     </Show>
                     <Show when={d().totalDeletions > 0}>
-                      <span class="text-rose-400">
-                        -{d().totalDeletions}
-                      </span>
+                      <span class="text-rose-400">-{d().totalDeletions}</span>
                     </Show>
                   </div>
                 </div>

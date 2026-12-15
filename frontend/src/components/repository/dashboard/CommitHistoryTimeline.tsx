@@ -3,6 +3,7 @@ import {
   History,
   GitBranch,
   List,
+  ChevronsDownUp,
   ChevronsUpDown,
   Search,
   X,
@@ -103,19 +104,17 @@ export const CommitHistoryTimeline: Component<CommitHistoryTimelineProps> = (
             class="px-2.5 py-1 bg-gray-100 hover:bg-gray-200 dark:bg-[#151926] dark:hover:bg-[#1E2436] border border-gray-200 dark:border-gray-700/60 rounded-lg text-xs font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white flex items-center gap-1.5 cursor-pointer transition-colors"
             title={
               isAllExpanded()
-                ? "Collapse all expanded commits"
+                ? "Collapse all commits"
                 : "Expand all visible commits"
             }
           >
             <Show
               when={isAllExpanded()}
-              fallback={
-                <ChevronsUpDown class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-              }
+              fallback={<ChevronsUpDown class="w-3.5 h-3.5 text-theme-muted" />}
             >
-              <ChevronsUpDown class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 rotate-90" />
+              <ChevronsDownUp class="w-3.5 h-3.5 text-theme-muted" />
             </Show>
-            <span>{isAllExpanded() ? "Collapse All" : "Expand All"}</span>
+            <span>{isAllExpanded() ? "Collapse all" : "Expand all"}</span>
           </button>
 
           {/* Commit Limit Preset Switcher */}

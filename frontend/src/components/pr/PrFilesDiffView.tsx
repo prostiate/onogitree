@@ -1,10 +1,17 @@
-import { For, Show, createMemo, type Component } from "solid-js";
+import { For, Show, createMemo, createSignal, type Component } from "solid-js";
 import { prStore } from "../../store/prStore";
-import type { PRReviewThread, PullRequestDetail } from "../../types/github";
+import type {
+  PRFile,
+  PRReviewThread,
+  PullRequestDetail,
+} from "../../types/github";
 import { parseUnifiedDiff } from "../../utils/unifiedDiff";
+import { DiffCollapseButton } from "../repository/DiffViewer";
 import { PrFileDiff } from "./PrFileDiff";
 import { PrInlineCommentThread } from "./PrInlineCommentThread";
 import { prField } from "./prControls";
+
+type ExpansionOverride = { expanded: boolean };
 
 export const PrFilesDiffView: Component<{ pr: PullRequestDetail }> = (
   props,
@@ -22,6 +29,44 @@ export const PrFilesDiffView: Component<{ pr: PullRequestDetail }> = (
     () => new Map(props.pr.files.map((file) => [file.path, file])),
   );
   const paths = createMemo(() => [...files().keys()]);
+  // Keep expansion choices scoped to the current pull request.
+  const expansion = createMemo(() => {
+    const prId = props.pr.nodeId;
+    const [overrides, setOverrides] = createSignal(
+      new Map<string, ExpansionOverride>(),
+    );
+    return { prId, overrides, setOverrides };
+  });
+  const isExpanded = (file: PRFile) =>
+    expansion().overrides().get(file.path)?.expanded ??
+    file.viewerViewedState !== "VIEWED";
+  const allExpanded = createMemo(
+    () => paths().length > 0 && [...files().values()].every(isExpanded),
+  );
+  const toggleAll = () => {
+    const expanded = !allExpanded();
+    expansion().setOverrides(
+      new Map(paths().map((path) => [path, { expanded }])),
+    );
+  };
+  const setFileExpansion = (path: string, expanded: boolean) => {
+    const state = expansion();
+    const previous = state.overrides().get(path);
+    const override = { expanded };
+    state.setOverrides((current) => new Map(current).set(path, override));
+
+    // Only settle the optimistic override while it is still the latest choice.
+    return (succeeded: boolean) => {
+      if (props.pr.nodeId !== state.prId) return;
+      state.setOverrides((current) => {
+        if (current.get(path) !== override) return current;
+        const next = new Map(current);
+        if (!succeeded && previous) next.set(path, previous);
+        else next.delete(path);
+        return next;
+      });
+    };
+  };
   const threads = createMemo(() => {
     const byPath = new Map<string, PRReviewThread[]>();
     for (const thread of props.pr.reviewThreads) {
@@ -73,14 +118,22 @@ export const PrFilesDiffView: Component<{ pr: PullRequestDetail }> = (
             </select>
           </label>
         </Show>
-        <div class="flex items-center gap-2 text-meta tabular-nums text-theme-muted">
-          <progress
-            aria-label="Files viewed"
-            class="h-1.5 w-24 overflow-hidden rounded bg-theme-border accent-theme-accent [&::-webkit-progress-bar]:bg-theme-border [&::-webkit-progress-value]:bg-theme-accent"
-            value={progress().viewed}
-            max={progress().total || 1}
-          />
-          {progress().viewed} / {progress().total} viewed
+        <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+          <Show when={paths().length > 1}>
+            <DiffCollapseButton
+              allExpanded={allExpanded()}
+              onToggle={toggleAll}
+            />
+          </Show>
+          <div class="flex items-center gap-2 text-meta tabular-nums text-theme-muted">
+            <progress
+              aria-label="Files viewed"
+              class="h-1.5 w-24 overflow-hidden rounded bg-theme-border accent-theme-accent [&::-webkit-progress-bar]:bg-theme-border [&::-webkit-progress-value]:bg-theme-accent"
+              value={progress().viewed}
+              max={progress().total || 1}
+            />
+            {progress().viewed} / {progress().total} viewed
+          </div>
         </div>
       </div>
       <div class="min-h-0 flex-1 space-y-3 overflow-auto p-3">
@@ -98,6 +151,13 @@ export const PrFilesDiffView: Component<{ pr: PullRequestDetail }> = (
                     threads={threads().get(path) ?? []}
                     pendingIds={pendingIds()}
                     canComment={props.pr.state === "OPEN"}
+                    expanded={isExpanded(file())}
+                    onToggleExpanded={() => {
+                      setFileExpansion(path, !isExpanded(file()));
+                    }}
+                    beginViewedExpansion={(expanded) =>
+                      setFileExpansion(path, expanded)
+                    }
                     register={(element) => fileElements.set(path, element)}
                   />
                 )}

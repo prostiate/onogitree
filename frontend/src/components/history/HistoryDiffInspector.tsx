@@ -12,7 +12,12 @@ import { historyStore } from "../../store/historyStore";
 import { settingsStore } from "../../store/settingsStore";
 import type { MultiRepoCommit } from "../../types/git";
 import { SearchableSelect } from "../common/SearchableSelect";
-import { DiffViewer } from "../repository/DiffViewer";
+import {
+  DiffCollapseButton,
+  DiffViewer,
+  type DiffCollapseSignal,
+  type DiffCollapseState,
+} from "../repository/DiffViewer";
 import { RepoHistoryPill } from "./RepoHistoryPill";
 
 const DEFAULT_HEIGHT = 42;
@@ -31,7 +36,12 @@ export const HistoryDiffInspector: Component<HistoryDiffInspectorProps> = (
   props,
 ) => {
   const [height, setHeight] = createSignal(DEFAULT_HEIGHT);
-  const [preMaximizeHeight, setPreMaximizeHeight] = createSignal(DEFAULT_HEIGHT);
+  const [preMaximizeHeight, setPreMaximizeHeight] =
+    createSignal(DEFAULT_HEIGHT);
+  const [collapseSignal, setCollapseSignal] =
+    createSignal<DiffCollapseSignal>();
+  const [collapseState, setCollapseState] = createSignal<DiffCollapseState>();
+  let collapseSeq = 0;
   const isMaximized = () => height() >= MAX_HEIGHT - 1;
   const toggleMaximize = () => {
     if (isMaximized()) {
@@ -178,8 +188,12 @@ export const HistoryDiffInspector: Component<HistoryDiffInspectorProps> = (
           </Show>
           <button
             type="button"
-            aria-label={isMaximized() ? "Restore inspector height" : "Maximize inspector"}
-            title={isMaximized() ? "Restore inspector height" : "Maximize inspector"}
+            aria-label={
+              isMaximized() ? "Restore inspector height" : "Maximize inspector"
+            }
+            title={
+              isMaximized() ? "Restore inspector height" : "Maximize inspector"
+            }
             class="shrink-0 cursor-pointer rounded p-1 text-theme-muted hover:bg-theme-hover hover:text-theme-text"
             onClick={toggleMaximize}
           >
@@ -248,7 +262,7 @@ export const HistoryDiffInspector: Component<HistoryDiffInspectorProps> = (
         <div
           role="group"
           aria-label="Diff layout"
-          class="flex shrink-0 items-center gap-0.5 rounded border border-theme-control-border bg-theme-canvas p-0.5"
+          class="ml-auto flex shrink-0 items-center gap-0.5 rounded border border-theme-control-border bg-theme-canvas p-0.5"
         >
           <button
             type="button"
@@ -277,8 +291,24 @@ export const HistoryDiffInspector: Component<HistoryDiffInspectorProps> = (
             <Columns2 class="size-3.5" aria-hidden="true" />
           </button>
         </div>
+        <Show when={(collapseState()?.totalFiles ?? 0) > 1}>
+          <DiffCollapseButton
+            allExpanded={collapseState()?.allExpanded ?? false}
+            onToggle={() =>
+              setCollapseSignal({
+                action: collapseState()?.allExpanded ? "collapse" : "expand",
+                seq: ++collapseSeq,
+              })
+            }
+          />
+        </Show>
       </div>
-      <DiffViewer target={target()} embedded />
+      <DiffViewer
+        target={target()}
+        embedded
+        collapseSignal={collapseSignal()}
+        onCollapseStateChange={setCollapseState}
+      />
     </section>
   );
 };

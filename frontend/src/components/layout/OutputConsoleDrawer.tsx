@@ -11,6 +11,8 @@ import {
   AlertCircle,
   CheckCircle2,
   ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Maximize2,
   Minimize2,
   RefreshCw,
@@ -35,7 +37,7 @@ export const OutputConsoleDrawer: Component<OutputConsoleDrawerProps> = (
   const [logs, setLogs] = createSignal<GitCommandLog[]>([]);
   const [filter, setFilter] = createSignal<"all" | "errors">("all");
   const [query, setQuery] = createSignal("");
-  const [expandedId, setExpandedId] = createSignal<string | null>(null);
+  const [expandedIds, setExpandedIds] = createSignal<Set<string>>(new Set());
   const [height, setHeight] = createSignal(DEFAULT_HEIGHT);
   const [preMaxHeight, setPreMaxHeight] = createSignal(DEFAULT_HEIGHT);
   const [isLoading, setIsLoading] = createSignal(false);
@@ -90,6 +92,29 @@ export const OutputConsoleDrawer: Component<OutputConsoleDrawerProps> = (
     });
   });
 
+  const allExpanded = createMemo(
+    () =>
+      filteredLogs().length > 0 &&
+      filteredLogs().every((l) => expandedIds().has(l.id)),
+  );
+
+  const toggleExpanded = (id: string) => {
+    const next = new Set(expandedIds());
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setExpandedIds(next);
+  };
+
+  const toggleExpandAll = () => {
+    if (allExpanded()) {
+      setExpandedIds(new Set<string>());
+      return;
+    }
+    const next = new Set(expandedIds());
+    for (const l of filteredLogs()) next.add(l.id);
+    setExpandedIds(next);
+  };
+
   const errorCount = createMemo(
     () => logs().filter((item) => !item.success).length,
   );
@@ -107,7 +132,7 @@ export const OutputConsoleDrawer: Component<OutputConsoleDrawerProps> = (
   const clearAll = async () => {
     await WailsBridge.clearGitCommandLogs();
     setLogs([]);
-    setExpandedId(null);
+    setExpandedIds(new Set<string>());
   };
 
   return (
@@ -161,6 +186,26 @@ export const OutputConsoleDrawer: Component<OutputConsoleDrawerProps> = (
           </div>
 
           <div class="flex items-center gap-1 flex-shrink-0">
+            <Show when={filteredLogs().length > 0}>
+              <button
+                type="button"
+                onClick={toggleExpandAll}
+                title={
+                  allExpanded() ? "Collapse all output" : "Expand all output"
+                }
+                aria-label={
+                  allExpanded() ? "Collapse all output" : "Expand all output"
+                }
+                class="p-1 rounded text-theme-muted hover:bg-theme-hover hover:text-theme-text cursor-pointer"
+              >
+                <Show
+                  when={allExpanded()}
+                  fallback={<ChevronsUpDown class="w-3.5 h-3.5" />}
+                >
+                  <ChevronsDownUp class="w-3.5 h-3.5" />
+                </Show>
+              </button>
+            </Show>
             <button
               type="button"
               onClick={() => void loadLogs()}
@@ -220,7 +265,7 @@ export const OutputConsoleDrawer: Component<OutputConsoleDrawerProps> = (
           >
             <For each={filteredLogs()}>
               {(item) => {
-                const isExpanded = () => expandedId() === item.id;
+                const isExpanded = () => expandedIds().has(item.id);
                 const repoLabel = () =>
                   item.repoPath.split(/[\\/]/).filter(Boolean).at(-1) ??
                   item.repoPath;
@@ -228,9 +273,8 @@ export const OutputConsoleDrawer: Component<OutputConsoleDrawerProps> = (
                   <div class="border-b border-theme-border/60">
                     <button
                       type="button"
-                      onClick={() =>
-                        setExpandedId(isExpanded() ? null : item.id)
-                      }
+                      aria-expanded={isExpanded()}
+                      onClick={() => toggleExpanded(item.id)}
                       class="w-full flex items-center gap-2 px-3 py-1 text-left hover:bg-theme-hover cursor-pointer"
                     >
                       <ChevronRight

@@ -2,6 +2,7 @@ import { Component, createSignal, Show, onMount, onCleanup } from "solid-js";
 import {
   FileCode,
   GitCommit,
+  ChevronsDownUp,
   ChevronsUpDown,
   ArrowUp,
   ArrowDown,
@@ -138,11 +139,11 @@ export const DiffHeader: Component<DiffHeaderProps> = (props) => {
         >
           <Show
             when={props.isAllExpanded}
-            fallback={<ChevronsUpDown class="w-3.5 h-3.5 text-indigo-400" />}
+            fallback={<ChevronsUpDown class="w-3.5 h-3.5 text-theme-muted" />}
           >
-            <ChevronsUpDown class="w-3.5 h-3.5 text-amber-400 rotate-90" />
+            <ChevronsDownUp class="w-3.5 h-3.5 text-theme-muted" />
           </Show>
-          <span>{props.isAllExpanded ? "Collapse All" : "Expand All"}</span>
+          <span>{props.isAllExpanded ? "Collapse all" : "Expand all"}</span>
         </button>
 
         {/* Hunk Navigation */}

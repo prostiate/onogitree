@@ -3,6 +3,7 @@ import {
   Layers,
   FolderTree,
   List,
+  ChevronsDownUp,
   ChevronsUpDown,
   CheckCircle2,
   FileCode,
@@ -22,7 +23,9 @@ interface UncommittedChangesCardProps {
   repo: RepoStatus;
 }
 
-export const UncommittedChangesCard: Component<UncommittedChangesCardProps> = (props) => {
+export const UncommittedChangesCard: Component<UncommittedChangesCardProps> = (
+  props,
+) => {
   const [collapsedFolders, setCollapsedFolders] = createSignal<Set<string>>(
     new Set<string>(),
   );
@@ -74,7 +77,12 @@ export const UncommittedChangesCard: Component<UncommittedChangesCardProps> = (p
 
   const isSelected = (path: string, staged: boolean) => {
     const diff = repoStore.selectedFileDiff();
-    return !!diff && diff.staged === staged && !diff.commitHash && diff.filePath === path;
+    return (
+      !!diff &&
+      diff.staged === staged &&
+      !diff.commitHash &&
+      diff.filePath === path
+    );
   };
 
   return (
@@ -100,17 +108,21 @@ export const UncommittedChangesCard: Component<UncommittedChangesCardProps> = (p
                   class="p-1 sm:px-2 sm:py-0.5 hover:bg-[#1E2436] rounded text-gray-300 hover:text-white flex items-center gap-1 cursor-pointer transition-colors text-[10.5px] font-medium"
                   title={
                     isAllExpanded()
-                      ? "Collapse all uncommitted folders"
-                      : "Expand all uncommitted folders"
+                      ? "Collapse all folders"
+                      : "Expand all folders"
                   }
                 >
                   <Show
                     when={isAllExpanded()}
-                    fallback={<ChevronsUpDown class="w-3.5 h-3.5 text-indigo-400" />}
+                    fallback={
+                      <ChevronsUpDown class="w-3.5 h-3.5 text-theme-muted" />
+                    }
                   >
-                    <ChevronsUpDown class="w-3.5 h-3.5 text-amber-400 rotate-90" />
+                    <ChevronsDownUp class="w-3.5 h-3.5 text-theme-muted" />
                   </Show>
-                  <span class="hidden md:inline">{isAllExpanded() ? "Collapse" : "Expand"}</span>
+                  <span class="hidden md:inline">
+                    {isAllExpanded() ? "Collapse all" : "Expand all"}
+                  </span>
                 </button>
                 <div class="w-px h-3.5 bg-gray-700 mx-0.5" />
               </Show>
@@ -211,13 +223,19 @@ export const UncommittedChangesCard: Component<UncommittedChangesCardProps> = (p
                       }`}
                     >
                       <div class="flex items-center gap-2.5 min-w-0">
-                        <FileIcon filePath={file.path} size={15} class="flex-shrink-0" />
+                        <FileIcon
+                          filePath={file.path}
+                          size={15}
+                          class="flex-shrink-0"
+                        />
                         <StatusBadge status={file.status} />
-                        <span class={`font-mono text-xs truncate transition-colors ${
-                          isSelected(file.path, file.staged)
-                            ? "text-indigo-300 font-bold"
-                            : "text-gray-200 group-hover:text-indigo-300"
-                        }`}>
+                        <span
+                          class={`font-mono text-xs truncate transition-colors ${
+                            isSelected(file.path, file.staged)
+                              ? "text-indigo-300 font-bold"
+                              : "text-gray-200 group-hover:text-indigo-300"
+                          }`}
+                        >
                           {file.path}
                         </span>
                       </div>
@@ -284,13 +302,19 @@ export const UncommittedChangesCard: Component<UncommittedChangesCardProps> = (p
                     style={{ "padding-left": `${depth * 14 + 26}px` }}
                   >
                     <div class="flex items-center gap-2 min-w-0">
-                      <FileIcon filePath={file.path} size={15} class="flex-shrink-0" />
+                      <FileIcon
+                        filePath={file.path}
+                        size={15}
+                        class="flex-shrink-0"
+                      />
                       <StatusBadge status={file.status} />
-                      <span class={`truncate ${
-                        isSelected(file.path, file.staged)
-                          ? "text-indigo-300 font-bold"
-                          : "text-gray-200 group-hover:text-indigo-300"
-                      }`}>
+                      <span
+                        class={`truncate ${
+                          isSelected(file.path, file.staged)
+                            ? "text-indigo-300 font-bold"
+                            : "text-gray-200 group-hover:text-indigo-300"
+                        }`}
+                      >
                         {node.name}
                       </span>
                     </div>

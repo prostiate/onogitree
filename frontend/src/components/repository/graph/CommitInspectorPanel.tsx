@@ -3,6 +3,7 @@ import {
   FileDiff,
   Copy,
   Check,
+  ChevronsDownUp,
   ChevronsUpDown,
   RefreshCw,
 } from "lucide-solid";
@@ -153,12 +154,12 @@ export const CommitInspectorPanel: Component<CommitInspectorPanelProps> = (
                   <Show
                     when={isAllExpanded()}
                     fallback={
-                      <ChevronsUpDown class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                      <ChevronsUpDown class="w-3.5 h-3.5 text-theme-muted" />
                     }
                   >
-                    <ChevronsUpDown class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 rotate-90" />
+                    <ChevronsDownUp class="w-3.5 h-3.5 text-theme-muted" />
                   </Show>
-                  <span>{isAllExpanded() ? "Collapse All" : "Expand All"}</span>
+                  <span>{isAllExpanded() ? "Collapse all" : "Expand all"}</span>
                 </button>
               </div>
 

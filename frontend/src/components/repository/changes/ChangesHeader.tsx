@@ -2,6 +2,7 @@ import { Component, createSignal, Show, onMount, onCleanup } from "solid-js";
 import {
   List,
   FolderTree,
+  ChevronsDownUp,
   ChevronsUpDown,
   MoreHorizontal,
   GitBranch,
@@ -70,7 +71,9 @@ export const ChangesHeader: Component<ChangesHeaderProps> = (props) => {
         <div class="flex items-center gap-2 min-w-0 flex-1">
           <Show
             when={isExpanded()}
-            fallback={<ChevronRight class="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />}
+            fallback={
+              <ChevronRight class="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
+            }
           >
             <ChevronDown class="w-3.5 h-3.5 text-indigo-400 flex-shrink-0" />
           </Show>
@@ -93,7 +96,12 @@ export const ChangesHeader: Component<ChangesHeaderProps> = (props) => {
             onClick={(e) => e.stopPropagation()}
           >
             {/* View All Changes Diff Icon */}
-            <Show when={props.totalWorkingChanges > 0 && props.activeTab === "workingTree"}>
+            <Show
+              when={
+                props.totalWorkingChanges > 0 &&
+                props.activeTab === "workingTree"
+              }
+            >
               <button
                 onClick={() =>
                   repoStore.selectFileForDiff(
@@ -139,17 +147,22 @@ export const ChangesHeader: Component<ChangesHeaderProps> = (props) => {
                 class="p-1 hover:bg-carbon-hover rounded-md text-gray-400 hover:text-gray-200 transition-colors cursor-pointer"
                 title={
                   props.isAllCollapsed
-                    ? "Expand All Folders"
-                    : "Collapse All Folders"
+                    ? "Expand all folders"
+                    : "Collapse all folders"
+                }
+                aria-label={
+                  props.isAllCollapsed
+                    ? "Expand all folders"
+                    : "Collapse all folders"
                 }
               >
                 <Show
                   when={props.isAllCollapsed}
                   fallback={
-                    <ChevronsUpDown class="w-3.5 h-3.5 text-amber-400 rotate-90" />
+                    <ChevronsDownUp class="w-3.5 h-3.5 text-theme-muted" />
                   }
                 >
-                  <ChevronsUpDown class="w-3.5 h-3.5 text-indigo-400" />
+                  <ChevronsUpDown class="w-3.5 h-3.5 text-theme-muted" />
                 </Show>
               </button>
             </Show>
@@ -323,7 +336,9 @@ export const ChangesHeader: Component<ChangesHeaderProps> = (props) => {
                 <Show when={repo().aheadCount > 0 || repo().behindCount > 0}>
                   <div class="flex items-center gap-1 font-mono text-[10px] font-bold px-1.5 py-0.5 bg-carbon-surface border border-carbon-border rounded">
                     <Show when={repo().aheadCount > 0}>
-                      <span class="text-emerald-400">+{repo().aheadCount}↑</span>
+                      <span class="text-emerald-400">
+                        +{repo().aheadCount}↑
+                      </span>
                     </Show>
                     <Show when={repo().behindCount > 0}>
                       <span class="text-amber-400">~{repo().behindCount}↓</span>

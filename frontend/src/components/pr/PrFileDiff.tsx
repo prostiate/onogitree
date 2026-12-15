@@ -22,13 +22,14 @@ interface FileReviewProps {
   threads: readonly PRReviewThread[];
   pendingIds: ReadonlySet<string>;
   canComment: boolean;
+  expanded: boolean;
+  onToggleExpanded: () => void;
+  beginViewedExpansion: (expanded: boolean) => (succeeded: boolean) => void;
   register: (element: HTMLElement) => void;
 }
 
 export const PrFileDiff: Component<FileReviewProps> = (props) => {
   const viewed = () => props.file.viewerViewedState === "VIEWED";
-  const [override, setOverride] = createSignal<boolean>();
-  const expanded = () => override() ?? !viewed();
   const [saving, setSaving] = createSignal(false);
   const [error, setError] = createSignal("");
   const [composer, setComposer] = createSignal<string>();
@@ -78,14 +79,13 @@ export const PrFileDiff: Component<FileReviewProps> = (props) => {
     if (saving()) return;
     setSaving(true);
     setError("");
-    const previous = override();
-    setOverride(viewed());
+    const settleExpansion = props.beginViewedExpansion(viewed());
     try {
       await prStore.toggleFileViewed(props.file.path);
-      setOverride(undefined);
-      if (viewed()) setComposer(undefined);
+      settleExpansion(true);
+      if (viewed() && !props.expanded) setComposer(undefined);
     } catch (cause) {
-      setOverride(previous);
+      settleExpansion(false);
       setError(prErrorText(cause));
     } finally {
       setSaving(false);
@@ -109,12 +109,12 @@ export const PrFileDiff: Component<FileReviewProps> = (props) => {
       <div class="flex min-h-9 items-center gap-2 border-b border-theme-border bg-theme-surface pr-3">
         <button
           type="button"
-          aria-expanded={expanded()}
+          aria-expanded={props.expanded}
           class="flex min-h-9 min-w-0 flex-1 items-center gap-2 px-3 text-left hover:bg-theme-hover focus-visible:-outline-offset-2"
-          onClick={() => setOverride(!expanded())}
+          onClick={props.onToggleExpanded}
         >
           <Show
-            when={expanded()}
+            when={props.expanded}
             fallback={
               <ChevronRight
                 class="size-3.5 shrink-0 text-theme-muted"
@@ -167,7 +167,7 @@ export const PrFileDiff: Component<FileReviewProps> = (props) => {
           {error()}
         </p>
       </Show>
-      <Show when={expanded()}>
+      <Show when={props.expanded}>
         <Show
           when={rows().length}
           fallback={

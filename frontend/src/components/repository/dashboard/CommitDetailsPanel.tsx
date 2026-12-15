@@ -4,6 +4,7 @@ import {
   FileDiff,
   Copy,
   Check,
+  ChevronsDownUp,
   ChevronsUpDown,
   FolderTree,
   List,
@@ -23,18 +24,17 @@ interface CommitDetailsPanelProps {
   onCopyText: (text: string, id: string) => void;
 }
 
-export const CommitDetailsPanel: Component<CommitDetailsPanelProps> = (props) => {
+export const CommitDetailsPanel: Component<CommitDetailsPanelProps> = (
+  props,
+) => {
   const [collapsedFolders, setCollapsedFolders] = createSignal<Set<string>>(
     new Set<string>(),
   );
 
   const detail = () => repoStore.getCommitDetail(props.commit.hash);
-  const viewMode = () =>
-    settingsStore.settings().commitFilesViewMode || "tree";
+  const viewMode = () => settingsStore.settings().commitFilesViewMode || "tree";
 
-  const filesTree = createMemo(() =>
-    buildGenericTree(detail()?.files || []),
-  );
+  const filesTree = createMemo(() => buildGenericTree(detail()?.files || []));
 
   const allFolderIds = createMemo(() => {
     const ids: string[] = [];
@@ -167,13 +167,13 @@ export const CommitDetailsPanel: Component<CommitDetailsPanelProps> = (props) =>
                       <Show
                         when={isAllExpanded()}
                         fallback={
-                          <ChevronsUpDown class="w-3.5 h-3.5 text-indigo-400" />
+                          <ChevronsUpDown class="w-3.5 h-3.5 text-theme-muted" />
                         }
                       >
-                        <ChevronsUpDown class="w-3.5 h-3.5 text-amber-400 rotate-90" />
+                        <ChevronsDownUp class="w-3.5 h-3.5 text-theme-muted" />
                       </Show>
                       <span>
-                        {isAllExpanded() ? "Collapse All" : "Expand All"}
+                        {isAllExpanded() ? "Collapse all" : "Expand all"}
                       </span>
                     </button>
                   </Show>
@@ -235,7 +235,11 @@ export const CommitDetailsPanel: Component<CommitDetailsPanelProps> = (props) =>
                             class="group px-3 py-2 hover:bg-[#151926] flex items-center justify-between gap-3 cursor-pointer transition-colors"
                           >
                             <div class="flex items-center gap-2.5 min-w-0">
-                              <FileIcon filePath={file.path} size={15} class="flex-shrink-0" />
+                              <FileIcon
+                                filePath={file.path}
+                                size={15}
+                                class="flex-shrink-0"
+                              />
                               <StatusBadge status={file.status} />
                               <span class="font-mono text-xs text-gray-200 truncate group-hover:text-indigo-300">
                                 {file.path}
@@ -279,7 +283,11 @@ export const CommitDetailsPanel: Component<CommitDetailsPanelProps> = (props) =>
                           style={{ "padding-left": `${depth * 14 + 26}px` }}
                         >
                           <div class="flex items-center gap-2 min-w-0">
-                            <FileIcon filePath={file.path} size={15} class="flex-shrink-0" />
+                            <FileIcon
+                              filePath={file.path}
+                              size={15}
+                              class="flex-shrink-0"
+                            />
                             <StatusBadge status={file.status} />
                             <span class="truncate text-gray-200 group-hover:text-indigo-300">
                               {node.name}
