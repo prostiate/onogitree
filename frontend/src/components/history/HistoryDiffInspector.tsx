@@ -1,4 +1,11 @@
-import { createMemo, createSignal, Show, type Component } from "solid-js";
+import {
+  createMemo,
+  createSignal,
+  onCleanup,
+  onMount,
+  Show,
+  type Component,
+} from "solid-js";
 import {
   AlignJustify,
   Columns2,
@@ -78,6 +85,23 @@ export const HistoryDiffInspector: Component<HistoryDiffInspectorProps> = (
 
   const resize = (value: number) =>
     setHeight(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.round(value))));
+
+  onMount(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (
+        document.querySelector(
+          '[role="dialog"], [role="menu"], [role="listbox"]',
+        )
+      ) {
+        return;
+      }
+      event.preventDefault();
+      props.onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    onCleanup(() => window.removeEventListener("keydown", handleKeyDown));
+  });
 
   return (
     <section
@@ -207,7 +231,7 @@ export const HistoryDiffInspector: Component<HistoryDiffInspectorProps> = (
           <button
             type="button"
             aria-label="Close Commit Diff Inspector"
-            title="Close Commit Diff Inspector"
+            title="Close Commit Diff Inspector (Esc)"
             class="shrink-0 cursor-pointer rounded p-1 text-theme-muted hover:bg-theme-hover hover:text-theme-text"
             onClick={props.onClose}
           >
