@@ -1,4 +1,5 @@
 import { createRoot, createSignal, onCleanup } from "solid-js";
+import { isRepoSortMode, type RepoSortMode } from "../utils/repoSort";
 
 export type ThemeAppearance = "dark" | "light" | "system";
 export type SidebarSide = "right" | "left";
@@ -56,6 +57,7 @@ interface WorkflowSettings {
   commitFilesViewMode: "tree" | "list";
   uncommittedChangesViewMode: "tree" | "list";
   commitHistoryViewMode: "graph" | "list";
+  repoSortMode: RepoSortMode;
 }
 
 export interface AppSettings extends WorkflowSettings {
@@ -88,6 +90,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   commitFilesViewMode: "tree",
   uncommittedChangesViewMode: "tree",
   commitHistoryViewMode: "graph",
+  repoSortMode: "last-modified",
 };
 
 const STORAGE_KEY = "onogitree_settings_v3";
@@ -139,6 +142,9 @@ function readWorkflowSettings(data: Record<string, unknown>): WorkflowSettings {
       data.uncommittedChangesViewMode === "list" ? "list" : "tree",
     commitHistoryViewMode:
       data.commitHistoryViewMode === "list" ? "list" : "graph",
+    repoSortMode: isRepoSortMode(data.repoSortMode)
+      ? data.repoSortMode
+      : DEFAULT_SETTINGS.repoSortMode,
   };
 }
 

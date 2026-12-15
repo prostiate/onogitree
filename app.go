@@ -206,6 +206,8 @@ func (a *App) GetRepoStatus(repoPath string) (*git.RepoStatus, error) {
 		status.LastFetchedAt = "Never"
 	}
 
+	status.LastActivityUnix = git.ComputeLastActivityUnix(a.ctx, a.runner, repoPath, status.Files)
+
 	return status, nil
 }
 

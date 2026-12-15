@@ -32,6 +32,7 @@ type RepoStatus struct {
 	AheadCount        int          `json:"aheadCount"`
 	BehindCount       int          `json:"behindCount"`
 	LastFetchedAt     string       `json:"lastFetchedAt"`
+	LastActivityUnix  int64        `json:"lastActivityUnix"`
 	IsDirty           bool         `json:"isDirty"`
 	ChangedFilesCount int          `json:"changedFilesCount"`
 	HasConflicts      bool         `json:"hasConflicts"`

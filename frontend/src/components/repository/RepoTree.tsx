@@ -1,5 +1,15 @@
-import { Component, createMemo, createSignal, For, Show } from "solid-js";
 import {
+  Component,
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  onMount,
+  Show,
+} from "solid-js";
+import {
+  ArrowUpDown,
+  Check,
   ChevronRight,
   FolderGit2,
   FolderPlus,
@@ -8,7 +18,9 @@ import {
 } from "lucide-solid";
 import type { RepoStatus } from "../../types/git";
 import { repoStore } from "../../store/repoStore";
+import { settingsStore } from "../../store/settingsStore";
 import { workspaceStore } from "../../store/workspaceStore";
+import { REPO_SORT_OPTIONS } from "../../utils/repoSort";
 import { RepoRow } from "./RepoRow";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 
@@ -28,6 +40,34 @@ export const RepoTree: Component<RepoTreeProps> = (props) => {
     x: number;
     y: number;
   } | null>(null);
+  const [sortMenuOpen, setSortMenuOpen] = createSignal(false);
+  let sortMenuRef: HTMLDivElement | undefined;
+
+  const currentSortMode = () => settingsStore.settings().repoSortMode;
+  const currentSortLabel = () =>
+    REPO_SORT_OPTIONS.find((opt) => opt.value === currentSortMode())?.label ??
+    "Last modified";
+
+  onMount(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        sortMenuOpen() &&
+        sortMenuRef &&
+        !sortMenuRef.contains(e.target as Node)
+      ) {
+        setSortMenuOpen(false);
+      }
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && sortMenuOpen()) setSortMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    onCleanup(() => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    });
+  });
   const repositories = createMemo(
     () =>
       new Map(
@@ -82,6 +122,59 @@ export const RepoTree: Component<RepoTreeProps> = (props) => {
           <span class="truncate">Repositories ({paths().length})</span>
         </button>
         <div class="flex shrink-0 items-center gap-1">
+          <div ref={sortMenuRef} class="relative">
+            <button
+              type="button"
+              onClick={() => setSortMenuOpen((prev) => !prev)}
+              aria-haspopup="menu"
+              aria-expanded={sortMenuOpen()}
+              class="cursor-pointer rounded p-1 text-theme-muted hover:bg-theme-hover hover:text-theme-text"
+              title={`Sort repositories: ${currentSortLabel()}`}
+              aria-label={`Sort repositories (${currentSortLabel()})`}
+            >
+              <ArrowUpDown size={14} aria-hidden="true" />
+            </button>
+            <Show when={sortMenuOpen()}>
+              <div
+                role="menu"
+                aria-label="Sort repositories"
+                class="absolute right-0 top-full z-40 mt-1 w-48 rounded-lg border border-theme-border bg-theme-elevated py-1 shadow-xl text-meta"
+              >
+                <div class="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-theme-muted">
+                  Sort by
+                </div>
+                <For each={REPO_SORT_OPTIONS}>
+                  {(option) => {
+                    const active = () => currentSortMode() === option.value;
+                    return (
+                      <button
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={active()}
+                        onClick={() => {
+                          settingsStore.updateSetting(
+                            "repoSortMode",
+                            option.value,
+                          );
+                          setSortMenuOpen(false);
+                        }}
+                        class={`flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-1.5 text-left transition-colors ${
+                          active()
+                            ? "bg-theme-accent-soft text-theme-accent font-medium"
+                            : "text-theme-text hover:bg-theme-hover"
+                        }`}
+                      >
+                        <span class="truncate">{option.label}</span>
+                        <Show when={active()}>
+                          <Check size={13} class="shrink-0" aria-hidden="true" />
+                        </Show>
+                      </button>
+                    );
+                  }}
+                </For>
+              </div>
+            </Show>
+          </div>
           <button
             type="button"
             onClick={() => void repoStore.refreshAll()}

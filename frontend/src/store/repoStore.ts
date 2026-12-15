@@ -8,6 +8,8 @@ import {
 import { WailsBridge } from "../services/wailsBridge";
 import { historyStore } from "./historyStore";
 import { createRepoDiffCache } from "./repoDiffCache";
+import { settingsStore } from "./settingsStore";
+import { sortRepositories } from "../utils/repoSort";
 
 export interface DiffSelection {
   filePath: string;
@@ -72,20 +74,17 @@ function createRepoStore() {
   const filteredRepositories = createMemo(() => {
     const query = searchQuery().toLowerCase().trim();
     const list = repositories();
+    const sortMode = settingsStore.settings().repoSortMode;
     if (!query) {
-      // Sort pinned to top
-      return [...list].sort(
-        (a, b) => (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0),
-      );
+      return sortRepositories(list, sortMode);
     }
-    return list
-      .filter(
-        (r) =>
-          r.name.toLowerCase().includes(query) ||
-          r.currentBranch.toLowerCase().includes(query) ||
-          r.path.toLowerCase().includes(query),
-      )
-      .sort((a, b) => (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0));
+    const matching = list.filter(
+      (r) =>
+        r.name.toLowerCase().includes(query) ||
+        r.currentBranch.toLowerCase().includes(query) ||
+        r.path.toLowerCase().includes(query),
+    );
+    return sortRepositories(matching, sortMode);
   });
 
   return {

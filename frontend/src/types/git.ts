@@ -30,6 +30,7 @@ export interface RepoStatus {
   aheadCount: number;
   behindCount: number;
   lastFetchedAt: string;
+  lastActivityUnix?: number;
   isDirty: boolean;
   changedFilesCount: number;
   hasConflicts: boolean;
