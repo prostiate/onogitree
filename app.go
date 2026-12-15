@@ -15,6 +15,7 @@ import (
 	"onogitree/backend/git"
 	"onogitree/backend/github"
 	"onogitree/backend/system"
+	"onogitree/backend/updater"
 	"onogitree/backend/workspace"
 )
 
@@ -29,6 +30,7 @@ type App struct {
 	pool         *batch.Pool
 	telemetry    *system.TelemetryService
 	githubClient *github.Client
+	updaterSvc   *updater.Service
 }
 
 // NewApp creates a new App application struct.
@@ -54,6 +56,7 @@ func NewApp() *App {
 		pool:         pool,
 		telemetry:    &telemetry,
 		githubClient: github.NewClient(runner, github.NewGHCommandRunner("")),
+		updaterSvc:   updater.NewService(appVersion, updater.DefaultRepo),
 	}
 }
 
@@ -61,6 +64,7 @@ func NewApp() *App {
 // so we can call the runtime methods.
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	updater.CleanupOldBinary()
 }
 
 // GetActiveWorkspace returns the active workspace with its configured repositories.

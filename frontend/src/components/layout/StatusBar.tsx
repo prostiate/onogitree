@@ -1,7 +1,15 @@
 import { Component, createSignal, onMount, onCleanup, Show } from "solid-js";
-import { Cpu, GitBranch, HardDrive, ShieldCheck, Terminal } from "../../icons";
+import {
+  Cpu,
+  Download,
+  GitBranch,
+  HardDrive,
+  ShieldCheck,
+  Terminal,
+} from "../../icons";
 import { WailsBridge } from "../../services/wailsBridge";
 import { repoStore } from "../../store/repoStore";
+import { updaterStore } from "../../store/updaterStore";
 import { ResourceStats, RepoStatus } from "../../types/git";
 
 interface StatusBarProps {
@@ -68,8 +76,19 @@ export const StatusBar: Component<StatusBarProps> = (props) => {
         </Show>
       </div>
 
-      {/* Right: Output Console toggle & Live Telemetry Metrics */}
+      {/* Right: Update pill, Output Console toggle & Live Telemetry Metrics */}
       <div class="flex items-center gap-2 sm:gap-4 text-[10.5px] flex-shrink-0">
+        <Show when={updaterStore.info()?.hasUpdate}>
+          <button
+            type="button"
+            onClick={() => updaterStore.openModal()}
+            class="flex items-center gap-1 rounded bg-theme-accent-soft px-2 py-0.5 font-semibold text-theme-accent hover:opacity-90 cursor-pointer"
+            title={`Update available: ${updaterStore.info()?.latestVersion} — click to view release notes & install`}
+          >
+            <Download class="w-3 h-3 flex-shrink-0" />
+            <span>Update {updaterStore.info()?.latestVersion}</span>
+          </button>
+        </Show>
         <Show when={props.onToggleConsole}>
           <button
             type="button"
@@ -88,13 +107,13 @@ export const StatusBar: Component<StatusBarProps> = (props) => {
         <button
           onClick={props.onDiagnosticsClick}
           class="flex items-center gap-1 text-gray-300 px-1.5 py-0.5 hover:bg-carbon-hover hover:text-white rounded transition-colors cursor-pointer"
-          title="Click to open Go Runtime Diagnostics"
+          title={`OS Process RSS (Go heap: ${stats().allocRamMb.toFixed(1)} MB) — Click to open Diagnostics`}
         >
           <HardDrive class="w-3 h-3 text-git-cyan flex-shrink-0" />
           <span>
             RAM:{" "}
             <strong class="text-git-emerald font-bold tabular-nums">
-              {stats().allocRamMb.toFixed(1)} MB
+              {(stats().processRssMb ?? stats().allocRamMb).toFixed(1)} MB
             </strong>
           </span>
         </button>

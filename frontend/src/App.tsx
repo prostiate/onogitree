@@ -19,6 +19,8 @@ import { BranchPicker } from "./components/modals/BranchPicker";
 import { DiagnosticsModal } from "./components/modals/DiagnosticsModal";
 import { ErrorDialog } from "./components/modals/ErrorDialog";
 import { ConfirmModal } from "./components/modals/ConfirmModal";
+import { UpdateModal } from "./components/modals/UpdateModal";
+import { updaterStore } from "./store/updaterStore";
 import { OpenRepoModal } from "./components/modals/OpenRepoModal";
 import { PullAllModal } from "./components/modals/PullAllModal";
 import { PushReviewModal } from "./components/modals/PushReviewModal";
@@ -225,6 +227,11 @@ export const App: Component = () => {
       if (document.visibilityState === "visible") pollRepos();
     }, 4000);
 
+    void updaterStore.loadVersion();
+    const updateCheckTimer = window.setTimeout(() => {
+      void updaterStore.checkForUpdate(true);
+    }, 4000);
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (
         e.defaultPrevented ||
@@ -375,6 +382,7 @@ export const App: Component = () => {
     onCleanup(() => {
       window.removeEventListener("focus", handleFocus);
       clearInterval(pollTimer);
+      clearTimeout(updateCheckTimer);
       window.removeEventListener("keydown", handleKeyDown, true);
       window.removeEventListener("mouseup", handleMouseUp);
       window.removeEventListener("mousemove", handleMouseMove);
@@ -483,6 +491,7 @@ export const App: Component = () => {
       />
       <ErrorDialog onOpenDiagnostics={() => setIsDiagnosticsOpen(true)} />
       <ConfirmModal />
+      <UpdateModal />
       <QuickOpenModal />
       <PullAllModal />
       <PushReviewModal />

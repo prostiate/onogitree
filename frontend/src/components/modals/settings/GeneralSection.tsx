@@ -1,6 +1,7 @@
-import { Component } from "solid-js";
-import { ShieldCheck } from "../../../icons";
+import { Component, Show } from "solid-js";
+import { Download, Loader2, RefreshCw, ShieldCheck } from "../../../icons";
 import { settingsStore } from "../../../store/settingsStore";
+import { updaterStore } from "../../../store/updaterStore";
 import { CustomSelect, SelectOption } from "../../common/CustomSelect";
 
 export const GeneralSection: Component = () => {
@@ -64,6 +65,56 @@ export const GeneralSection: Component = () => {
                 settingsStore.updateSetting("autoFetchInterval", val)
               }
             />
+          </div>
+        </div>
+
+        {/* Software Updates */}
+        <div class="bg-carbon-base border border-carbon-border rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <span class="font-semibold text-gray-200 block">
+              Software Updates
+            </span>
+            <span class="text-[11px] text-gray-400 font-mono">
+              Current version: {updaterStore.appVersion() || "dev"}
+              <Show when={updaterStore.info() && !updaterStore.info()?.hasUpdate}>
+                {" "}· Up to date
+              </Show>
+            </span>
+            <Show when={updaterStore.error()}>
+              {(err) => (
+                <span class="block text-[11px] text-theme-deleted mt-1">
+                  {err()}
+                </span>
+              )}
+            </Show>
+          </div>
+          <div class="flex items-center gap-2">
+            <Show when={updaterStore.info()?.hasUpdate}>
+              <button
+                type="button"
+                onClick={() => updaterStore.openModal()}
+                class="flex cursor-pointer items-center gap-1.5 rounded bg-theme-accent px-2.5 py-1.5 text-[11px] font-semibold text-theme-on-accent hover:opacity-90"
+              >
+                <Download class="w-3.5 h-3.5" />
+                <span>Install {updaterStore.info()?.latestVersion}</span>
+              </button>
+            </Show>
+            <button
+              type="button"
+              disabled={updaterStore.isChecking()}
+              onClick={() => void updaterStore.checkForUpdate(false)}
+              class="flex cursor-pointer items-center gap-1.5 rounded border border-carbon-border bg-carbon-elevated px-2.5 py-1.5 text-[11px] font-medium text-gray-200 hover:bg-carbon-hover disabled:opacity-50"
+            >
+              <Show
+                when={updaterStore.isChecking()}
+                fallback={<RefreshCw class="w-3.5 h-3.5" />}
+              >
+                <Loader2 class="w-3.5 h-3.5 animate-spin" />
+              </Show>
+              <span>
+                {updaterStore.isChecking() ? "Checking..." : "Check for Updates"}
+              </span>
+            </button>
           </div>
         </div>
 

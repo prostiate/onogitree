@@ -15,6 +15,9 @@ var assets embed.FS
 //go:embed build/appicon.png
 var appIcon []byte
 
+// appVersion can be overridden at build time via -ldflags "-X main.appVersion=vX.Y.Z".
+var appVersion = "v0.5.0"
+
 func main() {
 	app := NewApp()
 
