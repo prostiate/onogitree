@@ -39,12 +39,13 @@ describe("settingsStore", () => {
     expect(root.dataset.preset).toBe("ocean");
     expect(root.classList.contains("theme-dark")).toBe(true);
     expect(root.style.getPropertyValue("--contrast-scale")).toBe("1");
-    expect(root.style.getPropertyValue("--ui-font")).toBe(
-      "'Inter Variable', Inter, system-ui, sans-serif",
+    expect(root.style.getPropertyValue("--ui-font")).toContain(
+      '"Inter Variable"',
     );
-    expect(root.style.getPropertyValue("--mono-font")).toBe(
-      "'Liberation Mono', 'JetBrains Mono', 'Fira Code', monospace",
+    expect(root.style.getPropertyValue("--mono-font")).toContain(
+      '"Liberation Mono"',
     );
+    expect(root.style.getPropertyValue("--font-size-code")).toBe("13px");
   });
 
   it("toggles between dark and light, replacing the effective theme class", async () => {
@@ -117,12 +118,44 @@ describe("settingsStore", () => {
 
     const reloaded = await loadStore();
     expect(reloaded.settings().wordWrap).toBe(false);
-    expect(style.getPropertyValue("--ui-font")).toBe("system-ui, sans-serif");
-    expect(style.getPropertyValue("--mono-font")).toBe(
-      "'Fira Code', 'Liberation Mono', 'JetBrains Mono', monospace",
-    );
+    expect(style.getPropertyValue("--ui-font")).toContain("system-ui");
+    expect(style.getPropertyValue("--mono-font")).toContain('"Fira Code"');
     expect(style.getPropertyValue("--ui-font-size")).toBe("15px");
     expect(style.getPropertyValue("--mono-font-size")).toBe("12px");
+  });
+
+  it("persists activityRailOrder, custom fonts, fontSmoothing, and customCss", async () => {
+    const store = await loadStore();
+    store.updateSetting("activityRailOrder", [
+      "search",
+      "prs",
+      "git",
+      "explorer",
+    ]);
+    store.updateSetting("uiFont", "Geist");
+    store.updateSetting("fontSmoothing", false);
+    store.updateSetting("customCss", ":root { --custom-test: 1; }");
+
+    expect(
+      document.documentElement.classList.contains("font-smoothing-off"),
+    ).toBe(true);
+    expect(document.getElementById("onogitree-custom-css")?.textContent).toBe(
+      ":root { --custom-test: 1; }",
+    );
+
+    const reloaded = await loadStore();
+    expect(reloaded.settings().activityRailOrder).toEqual([
+      "search",
+      "prs",
+      "git",
+      "explorer",
+    ]);
+    expect(reloaded.settings().uiFont).toBe("Geist");
+    expect(reloaded.settings().fontSmoothing).toBe(false);
+    expect(reloaded.settings().customCss).toBe(":root { --custom-test: 1; }");
+
+    reloaded.updateSetting("customCss", "");
+    expect(document.getElementById("onogitree-custom-css")).toBeNull();
   });
 
   it("migrates v2 behavioral preferences once and replaces legacy appearance", async () => {

@@ -1,5 +1,5 @@
-import { Component, For } from "solid-js";
-import { Search } from "../../../icons";
+import { Component, For, Show } from "solid-js";
+import { ArrowLeft, Search } from "../../../icons";
 import { settingsStore, THEME_PRESETS } from "../../../store/settingsStore";
 
 export type SettingsSection =
@@ -23,57 +23,83 @@ interface SettingsSidebarProps {
   onSelectSection: (section: SettingsSection) => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
+  onBack?: () => void;
 }
 
 export const SettingsSidebar: Component<SettingsSidebarProps> = (props) => {
   const settings = () => settingsStore.settings();
 
   return (
-    <div class="w-56 bg-carbon-base border-r border-carbon-border flex flex-col flex-shrink-0 select-none">
+    <aside
+      aria-label="Settings navigation"
+      class="w-60 bg-theme-surface border-r border-theme-border flex flex-col flex-shrink-0 select-none"
+    >
+      {/* Back to Workspace button (T3 Code full-page style) */}
+      <Show when={props.onBack}>
+        {(onBack) => (
+          <div class="px-3 pt-3 pb-2 border-b border-theme-border">
+            <button
+              type="button"
+              onClick={() => onBack()()}
+              class="w-full inline-flex items-center gap-2 px-2.5 py-1.5 rounded-md text-row font-medium text-theme-text hover:bg-theme-hover transition-colors cursor-pointer"
+            >
+              <ArrowLeft class="w-4 h-4 text-theme-muted flex-shrink-0" />
+              <span>Back to Workspace</span>
+              <span class="ml-auto text-[11px] font-mono text-theme-muted">
+                Esc
+              </span>
+            </button>
+          </div>
+        )}
+      </Show>
+
       {/* Settings Search Bar */}
-      <div class="p-2.5 border-b border-carbon-border">
+      <div class="p-3 border-b border-theme-border">
         <div class="relative flex items-center">
-          <Search class="w-3.5 h-3.5 text-gray-400 absolute left-2.5 pointer-events-none" />
+          <Search class="w-3.5 h-3.5 text-theme-muted absolute left-2.5 pointer-events-none" />
           <input
             type="text"
+            aria-label="Search settings"
             placeholder="Search settings..."
             value={props.searchQuery}
             onInput={(e) => props.onSearchChange(e.currentTarget.value)}
-            class="w-full pl-8 pr-2.5 py-1.5 bg-carbon-elevated border border-carbon-border rounded text-gray-200 text-xs focus:outline-none focus:border-git-indigo font-mono placeholder-gray-500"
+            class="w-full pl-8 pr-2.5 py-1.5 bg-theme-canvas border border-theme-border rounded-md text-theme-text text-meta focus:outline-none focus:border-theme-accent placeholder:text-theme-muted/70"
           />
         </div>
       </div>
 
       {/* Category List */}
-      <div class="p-2 space-y-1 overflow-y-auto flex-1">
+      <nav class="p-2 space-y-0.5 overflow-y-auto flex-1">
         <For each={props.sections}>
           {(sec) => {
             const Icon = sec.icon;
             const isActive = () => props.activeSection === sec.id;
             return (
               <button
+                type="button"
+                aria-current={isActive() ? "page" : undefined}
                 onClick={() => props.onSelectSection(sec.id)}
-                class={`w-full flex items-center gap-2.5 px-3 py-2 rounded text-xs font-medium transition-colors text-left cursor-pointer ${
+                class={`w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-row font-medium transition-colors text-left cursor-pointer ${
                   isActive()
-                    ? "bg-git-indigo/15 text-git-indigo font-semibold border-l-2 border-git-indigo"
-                    : "text-gray-400 hover:text-gray-200 hover:bg-carbon-hover border-l-2 border-transparent"
+                    ? "bg-theme-accent-soft text-theme-accent font-semibold"
+                    : "text-theme-muted hover:text-theme-text hover:bg-theme-hover"
                 }`}
               >
                 <Icon class="w-4 h-4 flex-shrink-0" />
-                <span>{sec.label}</span>
+                <span class="truncate">{sec.label}</span>
               </button>
             );
           }}
         </For>
-      </div>
+      </nav>
 
-      {/* Active preset */}
-      <div class="p-2.5 border-t border-carbon-border bg-carbon-surface/60 text-[11px] text-gray-400 flex items-center justify-between">
-        <span>Theme:</span>
-        <span class="font-semibold text-gray-300 font-mono truncate max-w-[110px]">
+      {/* Active preset footer */}
+      <div class="px-3 py-2.5 border-t border-theme-border bg-theme-canvas/40 text-meta text-theme-muted flex items-center justify-between">
+        <span>Theme</span>
+        <span class="font-semibold text-theme-text font-mono truncate max-w-[130px]">
           {THEME_PRESETS[settings().themePreset].label}
         </span>
       </div>
-    </div>
+    </aside>
   );
 };

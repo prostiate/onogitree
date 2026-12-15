@@ -137,6 +137,19 @@ export const PrFilesDiffView: Component<{ pr: PullRequestDetail }> = (
         </div>
       </div>
       <div class="min-h-0 flex-1 space-y-3 overflow-auto p-3">
+        <Show when={prStore.activePRDiffError()}>
+          {(err) => (
+            <div
+              role="alert"
+              class="rounded border border-theme-modified/40 bg-theme-modified-bg px-3 py-2 text-meta text-theme-text"
+            >
+              <p class="font-semibold text-theme-modified">
+                Unified diff could not be loaded
+              </p>
+              <p class="mt-0.5 break-words text-theme-muted">{err()}</p>
+            </div>
+          )}
+        </Show>
         <Show
           when={paths().length}
           fallback={<p class="text-row text-theme-muted">No changed files.</p>}

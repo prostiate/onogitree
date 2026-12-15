@@ -13,6 +13,9 @@ export function createPrStore() {
   const list = createPrListState();
   const [activePR, setActivePR] = createSignal<PullRequestDetail | null>(null);
   const [activePRDiff, setActivePRDiff] = createSignal("");
+  const [activePRDiffError, setActivePRDiffError] = createSignal<string | null>(
+    null,
+  );
   const [refreshFailure, setRefreshFailure] = createSignal<string | null>(null);
   const viewedMutations = new Set<string>();
   const threadMutations = new Set<string>();
@@ -34,15 +37,24 @@ export function createPrStore() {
   async function openPR(repoPath: string, number: number) {
     const request = ++detailRequest;
     try {
-      const [detail, diff] = await Promise.all([
-        githubBridge.getPullRequestDetail(repoPath, number),
-        githubBridge.getPullRequestDiff(repoPath, number),
+      const detailPromise = githubBridge.getPullRequestDetail(repoPath, number);
+      const diffPromise = githubBridge
+        .getPullRequestDiff(repoPath, number)
+        .then((diff) => ({ diff, error: null as string | null }))
+        .catch((err: unknown) => ({
+          diff: "",
+          error: err instanceof Error ? err.message : String(err),
+        }));
+      const [detail, diffResult] = await Promise.all([
+        detailPromise,
+        diffPromise,
       ]);
       if (request !== detailRequest) return undefined;
       batch(() => {
         setRefreshFailure(null);
         setActivePR(detail);
-        setActivePRDiff(diff);
+        setActivePRDiff(diffResult.diff);
+        setActivePRDiffError(diffResult.error);
       });
       return detail;
     } catch (error) {
@@ -354,6 +366,7 @@ export function createPrStore() {
     ...listState,
     activePR,
     activePRDiff,
+    activePRDiffError,
     openPR,
     viewedProgress,
     pendingCommentsCount,

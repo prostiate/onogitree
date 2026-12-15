@@ -3,6 +3,7 @@ import { githubBridge } from "../services/githubBridge";
 import type {
   GHAuthStatus,
   PRFilter,
+  PRStateFilter,
   PullRequestSummary,
   RepoPRError,
 } from "../types/github";
@@ -12,12 +13,14 @@ type ListState = "idle" | "loading" | "auth-required" | "ready" | "error";
 export function createPrListState() {
   const [authStatus, setAuthStatus] = createSignal<GHAuthStatus | null>(null);
   const [prs, setPRs] = createSignal<PullRequestSummary[]>([]);
+  const [prState, setPrStateSignal] = createSignal<PRStateFilter>("open");
   const [prFilter, setPrFilter] = createSignal<PRFilter>("all");
   const [listState, setListState] = createSignal<ListState>("idle");
   const [listError, setListError] = createSignal<string | null>(null);
   const [repoErrors, setRepoErrors] = createSignal<RepoPRError[]>([]);
   let authRequest: Promise<GHAuthStatus> | undefined;
   let repoPaths: string[] = [];
+  let loadedState: PRStateFilter = "open";
   let listRequest = 0;
 
   const filteredPRs = createMemo(() => {
@@ -59,13 +62,19 @@ export function createPrListState() {
     return authRequest;
   }
 
-  async function loadPRs(paths: readonly string[]) {
+  async function loadPRs(
+    paths: readonly string[],
+    stateOverride?: PRStateFilter,
+  ) {
+    const state = stateOverride ?? prState();
     const nextPaths = [...new Set(paths)];
     const sameScope =
+      loadedState === state &&
       repoPaths.length === nextPaths.length &&
       repoPaths.every((path, index) => path === nextPaths[index]);
     const request = ++listRequest;
     repoPaths = nextPaths;
+    loadedState = state;
     batch(() => {
       if (!sameScope) setPRs([]);
       setRepoErrors([]);
@@ -76,7 +85,9 @@ export function createPrListState() {
       const status = await checkGHAuth();
       if (request !== listRequest || !status.authenticated) return;
       const result = nextPaths.length
-        ? await githubBridge.listOpenPRs(nextPaths)
+        ? state === "open"
+          ? await githubBridge.listOpenPRs(nextPaths)
+          : await githubBridge.listPRs(nextPaths, state)
         : { prs: [], repoErrors: [] };
       if (request !== listRequest || !authStatus()?.authenticated) return;
       batch(() => {
@@ -90,6 +101,14 @@ export function createPrListState() {
         setListError(error instanceof Error ? error.message : String(error));
         setListState("error");
       });
+    }
+  }
+
+  function setPrState(next: PRStateFilter) {
+    if (next === prState()) return;
+    setPrStateSignal(next);
+    if (repoPaths.length > 0) {
+      void loadPRs(repoPaths, next);
     }
   }
 
@@ -109,6 +128,8 @@ export function createPrListState() {
     authStatus,
     checkGHAuth,
     prs,
+    prState,
+    setPrState,
     prFilter,
     setPrFilter,
     filteredPRs,

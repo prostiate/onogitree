@@ -4,6 +4,7 @@ import type {
   GHAuthStatus,
   MergeMethod,
   PRComment,
+  PRStateFilter,
   PullRequestDetail,
   PullRequestListResult,
   ReviewEvent,
@@ -13,9 +14,15 @@ export const githubBridge = {
   checkGHAuth(): Promise<GHAuthStatus> {
     return App.CheckGHAuth();
   },
-  async listOpenPRs(repoPaths: string[]): Promise<PullRequestListResult> {
-    const result = await App.ListPullRequestsAcrossRepos(repoPaths, "open");
+  async listPRs(
+    repoPaths: string[],
+    state: PRStateFilter = "open",
+  ): Promise<PullRequestListResult> {
+    const result = await App.ListPullRequestsAcrossRepos(repoPaths, state);
     return { prs: result.prs ?? [], repoErrors: result.repoErrors ?? [] };
+  },
+  async listOpenPRs(repoPaths: string[]): Promise<PullRequestListResult> {
+    return this.listPRs(repoPaths, "open");
   },
   async getPullRequestDetail(
     repoPath: string,
