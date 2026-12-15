@@ -5,16 +5,30 @@ import {
   getEffectiveCombo,
   type KeybindingId,
 } from "../utils/keybindings";
+import {
+  DEFAULT_ACTIVITY_RAIL_ORDER,
+  DEFAULT_CODE_FONT_STACK,
+  DEFAULT_SANS_FONT_STACK,
+  applyCustomCss,
+  buildAppearanceFontStack,
+  normalizeActivityRailOrder,
+  type ActivityRailId,
+} from "../utils/appearanceFonts";
 
 export type ThemeAppearance = "dark" | "light" | "system";
 export type SidebarSide = "right" | "left";
-export type UiFontFamily = "Inter Variable" | "Inter" | "system-ui";
-export type MonoFontFamily = "Liberation Mono" | "JetBrains Mono" | "Fira Code";
+export type UiFontFamily = string;
+export type MonoFontFamily = string;
 
 const DARK_ACCENT = "#8cc6ef";
 const LIGHT_ACCENT = "#195680";
 
 export const THEME_PRESETS = {
+  "t3-code": {
+    label: "T3 Code",
+    dark: { canvas: "#17171a", accent: "#a78bfa" },
+    light: { canvas: "#f8f7f4", accent: "#6d28d9" },
+  },
   ocean: {
     label: "Ocean",
     dark: { canvas: "#211f1d", accent: DARK_ACCENT },
@@ -30,6 +44,16 @@ export const THEME_PRESETS = {
     dark: { canvas: "#29231e", accent: DARK_ACCENT },
     light: { canvas: "#f4edde", accent: LIGHT_ACCENT },
   },
+  grove: {
+    label: "Grove",
+    dark: { canvas: "#1b221e", accent: "#7fd4a8" },
+    light: { canvas: "#f1f5f1", accent: "#1e6b48" },
+  },
+  ember: {
+    label: "Ember",
+    dark: { canvas: "#241d1c", accent: "#f0a07a" },
+    light: { canvas: "#f7f1ec", accent: "#a3431c" },
+  },
   slate: {
     label: "Slate",
     dark: { canvas: "#232429", accent: DARK_ACCENT },
@@ -38,20 +62,6 @@ export const THEME_PRESETS = {
 } as const;
 
 export type ThemePresetId = keyof typeof THEME_PRESETS;
-
-const UI_FONT_STACKS: Record<UiFontFamily, string> = {
-  "Inter Variable": "'Inter Variable', Inter, system-ui, sans-serif",
-  Inter: "Inter, system-ui, sans-serif",
-  "system-ui": "system-ui, sans-serif",
-};
-
-const MONO_FONT_STACKS: Record<MonoFontFamily, string> = {
-  "Liberation Mono":
-    "'Liberation Mono', 'JetBrains Mono', 'Fira Code', monospace",
-  "JetBrains Mono":
-    "'JetBrains Mono', 'Liberation Mono', 'Fira Code', monospace",
-  "Fira Code": "'Fira Code', 'Liberation Mono', 'JetBrains Mono', monospace",
-};
 
 interface WorkflowSettings {
   autoFetchInterval: string;
@@ -69,12 +79,15 @@ export interface AppSettings extends WorkflowSettings {
   themeMode: ThemeAppearance;
   themePreset: ThemePresetId;
   sidebarSide: SidebarSide;
+  activityRailOrder: ActivityRailId[];
   uiFont: UiFontFamily;
   monoFont: MonoFontFamily;
   uiFontSize: number;
   monoFontSize: number;
+  fontSmoothing: boolean;
   contrastPercent: number;
   wordWrap: boolean;
+  customCss: string;
   keybindings: Record<string, string>;
 }
 
@@ -82,12 +95,15 @@ const DEFAULT_SETTINGS: AppSettings = {
   themeMode: "dark",
   themePreset: "ocean",
   sidebarSide: "right",
+  activityRailOrder: [...DEFAULT_ACTIVITY_RAIL_ORDER],
   uiFont: "Inter Variable",
   monoFont: "Liberation Mono",
   uiFontSize: 16,
   monoFontSize: 13,
+  fontSmoothing: true,
   contrastPercent: 100,
   wordWrap: true,
+  customCss: "",
   autoFetchInterval: "10m",
   workerConcurrency: 6,
   skipDirtyByDefault: true,
@@ -200,19 +216,27 @@ function loadSettings(): AppSettings {
         ? saved.themePreset
         : DEFAULT_SETTINGS.themePreset,
       sidebarSide: saved.sidebarSide === "left" ? "left" : "right",
-      uiFont: isKey(saved.uiFont, UI_FONT_STACKS)
-        ? saved.uiFont
-        : DEFAULT_SETTINGS.uiFont,
-      monoFont: isKey(saved.monoFont, MONO_FONT_STACKS)
-        ? saved.monoFont
-        : DEFAULT_SETTINGS.monoFont,
+      activityRailOrder: normalizeActivityRailOrder(saved.activityRailOrder),
+      uiFont:
+        typeof saved.uiFont === "string" && saved.uiFont.trim()
+          ? saved.uiFont.trim()
+          : DEFAULT_SETTINGS.uiFont,
+      monoFont:
+        typeof saved.monoFont === "string" && saved.monoFont.trim()
+          ? saved.monoFont.trim()
+          : DEFAULT_SETTINGS.monoFont,
       uiFontSize: positiveNumber(saved.uiFontSize, DEFAULT_SETTINGS.uiFontSize),
       monoFontSize: positiveNumber(
         saved.monoFontSize,
         DEFAULT_SETTINGS.monoFontSize,
       ),
+      fontSmoothing: readBoolean(
+        saved.fontSmoothing,
+        DEFAULT_SETTINGS.fontSmoothing,
+      ),
       contrastPercent: clampContrast(saved.contrastPercent),
       wordWrap: readBoolean(saved.wordWrap, DEFAULT_SETTINGS.wordWrap),
+      customCss: typeof saved.customCss === "string" ? saved.customCss : "",
       keybindings: readKeybindings(saved.keybindings),
     };
   }
@@ -248,19 +272,31 @@ function createSettingsStore() {
     root.classList.toggle("theme-light", mode === "light");
     root.dataset.preset = next.themePreset;
 
-    const uiFont = UI_FONT_STACKS[next.uiFont];
+    const uiFont = buildAppearanceFontStack(
+      next.uiFont,
+      DEFAULT_SANS_FONT_STACK,
+    );
+    const monoFont = buildAppearanceFontStack(
+      next.monoFont,
+      DEFAULT_CODE_FONT_STACK,
+    );
     root.style.setProperty("--ui-font", uiFont);
-    root.style.setProperty("--mono-font", MONO_FONT_STACKS[next.monoFont]);
+    root.style.setProperty("--font-sans", uiFont);
+    root.style.setProperty("--mono-font", monoFont);
+    root.style.setProperty("--font-mono", monoFont);
     root.style.setProperty("--ui-font-size", `${next.uiFontSize}px`);
     root.style.setProperty("--mono-font-size", `${next.monoFontSize}px`);
+    root.style.setProperty("--font-size-code", `${next.monoFontSize}px`);
     root.style.setProperty(
       "--contrast-scale",
       String(next.contrastPercent / 100),
     );
+    root.classList.toggle("font-smoothing-off", !next.fontSmoothing);
 
     // Keep the current stylesheet's typography working until it uses --ui-font.
     root.style.setProperty("--app-font-family", uiFont);
     root.style.fontSize = `${next.uiFontSize}px`;
+    applyCustomCss(next.customCss);
   }
 
   applyAppearance(settings());

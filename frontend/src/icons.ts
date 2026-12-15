@@ -7,6 +7,7 @@ export { default as AlertTriangle } from "lucide-solid/icons/triangle-alert";
 export { default as AlignJustify } from "lucide-solid/icons/align-justify";
 export { default as ArrowDown } from "lucide-solid/icons/arrow-down";
 export { default as ArrowDownToLine } from "lucide-solid/icons/arrow-down-to-line";
+export { default as ArrowLeft } from "lucide-solid/icons/arrow-left";
 export { default as ArrowLeftRight } from "lucide-solid/icons/arrow-left-right";
 export { default as ArrowRight } from "lucide-solid/icons/arrow-right";
 export { default as ArrowUpDown } from "lucide-solid/icons/arrow-up-down";

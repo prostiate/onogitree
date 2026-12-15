@@ -16,6 +16,7 @@ export type PullRequestDetail = Omit<
   pendingReview?: PRPendingReview;
 };
 
+export type PRStateFilter = "open" | "closed" | "merged" | "all";
 export type PRFilter = "all" | "review_requested" | "mine" | "drafts";
 export type ReviewEvent = "APPROVE" | "REQUEST_CHANGES" | "COMMENT";
 export type MergeMethod = "merge" | "squash" | "rebase";

@@ -214,6 +214,47 @@ func TestGetPullRequestDiffReturnsUnifiedDiff(t *testing.T) {
 	}
 }
 
+func TestGetPullRequestDiffFallsBackToFilesAPIOnLargePR(t *testing.T) {
+	dir := prReadRepo(t, "https://github.com/octo/tree.git")
+	calls := 0
+	client := NewClient(git.NewCommandRunner(""), prReadGHFunc(func(_ context.Context, gotDir string, args ...string) (string, error) {
+		calls++
+		if gotDir != dir {
+			return "", fmt.Errorf("unexpected dir: %s", gotDir)
+		}
+		if len(args) >= 2 && args[0] == "pr" && args[1] == "diff" {
+			return "", errors.New("gh command failed: exit status 1 (HTTP 406: diff exceeded maximum number of lines)")
+		}
+		if len(args) >= 3 && args[0] == "api" && args[1] == "--paginate" && args[2] == "repos/octo/tree/pulls/42/files" {
+			// Simulate two paginated JSON arrays concatenated by gh api --paginate.
+			return `[{"filename":"a.go","status":"modified","patch":"@@ -1,2 +1,2 @@\n-old\n+new"},{"filename":"added.go","status":"added","patch":"@@ -0,0 +1 @@\n+hello"}]` +
+				`[{"filename":"new.go","previous_filename":"old.go","status":"renamed","patch":"@@ -1 +1 @@\n-a\n+b"},{"filename":"removed.go","status":"removed","patch":"@@ -1 +0,0 @@\n-gone"},{"filename":"image.png","status":"added","patch":""}]`, nil
+		}
+		return "", fmt.Errorf("unexpected arguments: %v", args)
+	}))
+
+	got, err := client.GetPullRequestDiff(context.Background(), dir, 42)
+	if err != nil {
+		t.Fatalf("GetPullRequestDiff() unexpected error: %v", err)
+	}
+	if calls != 2 {
+		t.Fatalf("expected 2 gh calls (diff + api fallback), got %d", calls)
+	}
+	for _, wantSubstr := range []string{
+		"diff --git a/a.go b/a.go\n--- a/a.go\n+++ b/a.go\n@@ -1,2 +1,2 @@\n-old\n+new\n",
+		"diff --git a/added.go b/added.go\n--- /dev/null\n+++ b/added.go\n@@ -0,0 +1 @@\n+hello\n",
+		"diff --git a/old.go b/new.go\n--- a/old.go\n+++ b/new.go\n@@ -1 +1 @@\n-a\n+b\n",
+		"diff --git a/removed.go b/removed.go\n--- a/removed.go\n+++ /dev/null\n@@ -1 +0,0 @@\n-gone\n",
+	} {
+		if !strings.Contains(got, wantSubstr) {
+			t.Errorf("fallback diff missing expected section:\nwant:\n%s\ngot:\n%s", wantSubstr, got)
+		}
+	}
+	if strings.Contains(got, "image.png") {
+		t.Errorf("expected binary/empty-patch file to be omitted from reconstructed unified diff, got:\n%s", got)
+	}
+}
+
 func TestGetPullRequestDetailLoadsAllFilePages(t *testing.T) {
 	dir := prReadRepo(t, "https://github.com/octo/tree.git")
 	calls := 0

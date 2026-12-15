@@ -208,6 +208,7 @@ export const AppearanceSection: Component<AppearanceSectionProps> = (props) => {
           uiFontSize={settings().uiFontSize}
           monoFont={settings().monoFont}
           monoFontSize={settings().monoFontSize}
+          fontSmoothing={settings().fontSmoothing}
           wordWrap={settings().wordWrap}
           onUiFontChange={(font) => {
             settingsStore.updateSetting("uiFont", font);
@@ -223,6 +224,10 @@ export const AppearanceSection: Component<AppearanceSectionProps> = (props) => {
           onMonoFontSizeChange={(size) =>
             settingsStore.updateSetting("monoFontSize", size)
           }
+          onFontSmoothingChange={(enabled) => {
+            settingsStore.updateSetting("fontSmoothing", enabled);
+            props.onSavedToast();
+          }}
           onWordWrapChange={(enabled) => {
             settingsStore.updateSetting("wordWrap", enabled);
             props.onSavedToast();
@@ -281,6 +286,46 @@ export const AppearanceSection: Component<AppearanceSectionProps> = (props) => {
             }}
           </For>
         </div>
+      </section>
+      {/* Custom CSS */}
+      <section class="bg-theme-canvas border border-theme-border rounded-lg p-3.5 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <label
+              for="settings-custom-css"
+              class="text-section text-theme-text block"
+            >
+              Custom CSS
+            </label>
+            <span class="text-meta text-theme-muted">
+              Optional stylesheet overrides injected into the app window.
+            </span>
+          </div>
+          {settings().customCss.trim() && (
+            <button
+              type="button"
+              onClick={() => {
+                settingsStore.updateSetting("customCss", "");
+                props.onSavedToast();
+              }}
+              class="px-2 py-1 rounded border border-theme-border text-meta text-theme-muted hover:text-theme-text hover:bg-theme-hover cursor-pointer"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+        <textarea
+          id="settings-custom-css"
+          rows={4}
+          spellcheck={false}
+          value={settings().customCss}
+          placeholder="/* Example: :root { --theme-accent: #a78bfa; } */"
+          onInput={(e) =>
+            settingsStore.updateSetting("customCss", e.currentTarget.value)
+          }
+          onBlur={() => props.onSavedToast()}
+          class="w-full rounded border border-theme-border bg-theme-surface p-2.5 font-mono text-code text-theme-text placeholder:text-theme-muted/50 focus:border-theme-accent focus:outline-none select-text"
+        />
       </section>
     </div>
   );

@@ -41,6 +41,17 @@
     color-scheme: dark;
   }
 
+  :root[data-preset="t3-code"] {
+    --theme-canvas: #17171a;
+    --theme-surface: #1e1e23;
+    --theme-elevated: #27272e;
+    --theme-hover: #303039;
+    --theme-border: #3d3d48;
+    --theme-accent: #a78bfa;
+    --theme-on-accent: #181326;
+    --theme-accent-soft: #2e2648;
+  }
+
   :root[data-preset="carbon"] {
     --theme-canvas: #21201f;
     --theme-surface: #292827;
@@ -55,6 +66,28 @@
     --theme-elevated: #3a322a;
     --theme-hover: #413830;
     --theme-border: #50453a;
+  }
+
+  :root[data-preset="grove"] {
+    --theme-canvas: #1b221e;
+    --theme-surface: #222a25;
+    --theme-elevated: #2a342e;
+    --theme-hover: #323e37;
+    --theme-border: #415047;
+    --theme-accent: #7fd4a8;
+    --theme-on-accent: #102419;
+    --theme-accent-soft: #203b2e;
+  }
+
+  :root[data-preset="ember"] {
+    --theme-canvas: #241d1c;
+    --theme-surface: #2d2423;
+    --theme-elevated: #362c2a;
+    --theme-hover: #403431;
+    --theme-border: #52423e;
+    --theme-accent: #f0a07a;
+    --theme-on-accent: #29140b;
+    --theme-accent-soft: #472b20;
   }
 
   :root[data-preset="slate"] {
@@ -87,6 +120,17 @@
     color-scheme: light;
   }
 
+  html.theme-light[data-preset="t3-code"] {
+    --theme-canvas: #f8f7f4;
+    --theme-surface: #ffffff;
+    --theme-elevated: #efede8;
+    --theme-hover: #e7e4de;
+    --theme-border: #d7d3cb;
+    --theme-accent: #6d28d9;
+    --theme-on-accent: #ffffff;
+    --theme-accent-soft: #ede9fe;
+  }
+
   html.theme-light[data-preset="carbon"] {
     --theme-canvas: #f4f0ea;
     --theme-surface: #faf7f2;
@@ -101,6 +145,28 @@
     --theme-elevated: #ede2cf;
     --theme-hover: #e7dbc7;
     --theme-border: #d2c4af;
+  }
+
+  html.theme-light[data-preset="grove"] {
+    --theme-canvas: #f1f5f1;
+    --theme-surface: #f8faf8;
+    --theme-elevated: #e4ece5;
+    --theme-hover: #dae5dc;
+    --theme-border: #c5d4c7;
+    --theme-accent: #1e6b48;
+    --theme-on-accent: #ffffff;
+    --theme-accent-soft: #d7efe2;
+  }
+
+  html.theme-light[data-preset="ember"] {
+    --theme-canvas: #f7f1ec;
+    --theme-surface: #fcf8f5;
+    --theme-elevated: #eee3db;
+    --theme-hover: #e6d9cf;
+    --theme-border: #d5c3b6;
+    --theme-accent: #a3431c;
+    --theme-on-accent: #ffffff;
+    --theme-accent-soft: #f5dfd4;
   }
 
   html.theme-light[data-preset="slate"] {
@@ -121,6 +187,11 @@
 
   body {
     @apply antialiased overflow-hidden select-none;
+  }
+
+  html.font-smoothing-off body {
+    -webkit-font-smoothing: auto;
+    -moz-osx-font-smoothing: auto;
   }
 
   pre,

@@ -2,15 +2,36 @@ import { For, Match, Show, Switch, type Component } from "solid-js";
 import { RefreshCw } from "../../icons";
 import { prStore } from "../../store/prStore";
 import { workspaceStore } from "../../store/workspaceStore";
-import type { PRFilter, PullRequestSummary } from "../../types/github";
+import type {
+  PRFilter,
+  PRStateFilter,
+  PullRequestSummary,
+} from "../../types/github";
 import { RepoHistoryPill } from "../history/RepoHistoryPill";
 
+const stateTabs: readonly { value: PRStateFilter; label: string }[] = [
+  { value: "open", label: "Open" },
+  { value: "closed", label: "Closed" },
+  { value: "merged", label: "Merged" },
+  { value: "all", label: "All" },
+];
+
 const filters: readonly { value: PRFilter; label: string }[] = [
-  { value: "all", label: "All Open" },
+  { value: "all", label: "All" },
   { value: "review_requested", label: "Review Requested" },
   { value: "mine", label: "Created by Me" },
   { value: "drafts", label: "Drafts" },
 ];
+
+const prStateBadges: Readonly<
+  Record<string, { label: string; color: string }>
+> = {
+  MERGED: { label: "Merged", color: "bg-theme-accent-soft text-theme-accent" },
+  CLOSED: {
+    label: "Closed",
+    color: "bg-theme-deleted-bg text-theme-deleted",
+  },
+};
 
 const checkStatuses: Readonly<
   Record<string, { label: string; color: string }>
@@ -82,8 +103,32 @@ export const PrListPanel: Component = () => {
         <Show when={prStore.authStatus()?.authenticated}>
           <div
             role="group"
+            aria-label="Pull request state"
+            class="mt-1 grid grid-cols-4 gap-1 rounded-md border border-theme-border bg-theme-canvas p-0.5"
+          >
+            <For each={stateTabs}>
+              {(tab) => (
+                <button
+                  type="button"
+                  aria-pressed={prStore.prState() === tab.value}
+                  onClick={() => prStore.setPrState(tab.value)}
+                  class={`cursor-pointer rounded py-1 text-center text-[11px] font-medium transition-colors ${focusRing}`}
+                  classList={{
+                    "bg-theme-elevated text-theme-text shadow-sm":
+                      prStore.prState() === tab.value,
+                    "text-theme-muted hover:text-theme-text":
+                      prStore.prState() !== tab.value,
+                  }}
+                >
+                  {tab.label}
+                </button>
+              )}
+            </For>
+          </div>
+          <div
+            role="group"
             aria-label="Pull request filters"
-            class="mt-1 flex flex-wrap gap-1.5"
+            class="mt-1.5 flex flex-wrap gap-1.5"
           >
             <For each={filters}>
               {(filter) => (
@@ -186,18 +231,18 @@ export const PrListPanel: Component = () => {
             {workspaceStore.effectiveRepoPaths().length === 0
               ? "Open a repository to see its pull requests."
               : prStore.prFilter() === "all"
-                ? "No open pull requests in the selected repositories."
+                ? prStore.prState() === "all"
+                  ? "No pull requests in the selected repositories."
+                  : `No ${prStore.prState()} pull requests in the selected repositories.`
                 : "No pull requests match this filter."}
           </p>
         </Show>
 
-        <ul
-          aria-label="Open pull requests"
-          class="divide-y divide-theme-border"
-        >
+        <ul aria-label="Pull requests" class="divide-y divide-theme-border">
           <For each={prStore.filteredPRs()}>
             {(pr) => {
               const check = checkStatuses[pr.checkStatus] ?? noChecks;
+              const stateBadge = prStateBadges[pr.state];
               const decision = pr.isDraft
                 ? draft
                 : reviewDecisions[pr.reviewDecision];
@@ -232,6 +277,15 @@ export const PrListPanel: Component = () => {
                       <RepoHistoryPill path={pr.repoPath} name={pr.repo} />
                       <Show when={pr.author}>
                         <span class="max-w-full truncate">{pr.author}</span>
+                      </Show>
+                      <Show when={stateBadge}>
+                        {(badge) => (
+                          <span
+                            class={`rounded px-1.5 font-medium ${badge().color}`}
+                          >
+                            {badge().label}
+                          </span>
+                        )}
                       </Show>
                       <Show when={decision}>
                         {(status) => (

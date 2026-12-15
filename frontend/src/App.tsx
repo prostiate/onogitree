@@ -1,5 +1,6 @@
 import {
   Component,
+  Show,
   createEffect,
   createSignal,
   on,
@@ -24,7 +25,7 @@ import { updaterStore } from "./store/updaterStore";
 import { OpenRepoModal } from "./components/modals/OpenRepoModal";
 import { PullAllModal } from "./components/modals/PullAllModal";
 import { PushReviewModal } from "./components/modals/PushReviewModal";
-import { SettingsModal } from "./components/modals/SettingsModal";
+import { SettingsPage } from "./components/settings/SettingsPage";
 import { explorerStore } from "./store/explorerStore";
 import { prStore } from "./store/prStore";
 import { repoStore } from "./store/repoStore";
@@ -395,7 +396,7 @@ export const App: Component = () => {
 
       <TopToolbar
         onOpenRepoClick={() => setIsOpenRepoOpen(true)}
-        onSettingsClick={() => setIsSettingsOpen(true)}
+        onSettingsClick={() => setIsSettingsOpen((open) => !open)}
         isSidebarCollapsed={isSidebarCollapsed()}
         onToggleSidebar={toggleSidebar}
         isLayoutModified={isLayoutModified()}
@@ -414,50 +415,58 @@ export const App: Component = () => {
           isSidebarCollapsed={isSidebarCollapsed()}
           isSettingsOpen={isSettingsOpen()}
           openPrCount={prStore.prs().length}
-          onSelectActivity={handleSelectActivity}
-          onSettingsClick={() => setIsSettingsOpen(true)}
-        />
-
-        <div
-          class="flex flex-shrink-0 overflow-hidden"
-          classList={{
-            hidden: isSidebarCollapsed(),
-            "flex-row-reverse": sidebarSide() === "right",
-            "flex-row": sidebarSide() !== "right",
+          onSelectActivity={(activity) => {
+            if (isSettingsOpen()) setIsSettingsOpen(false);
+            handleSelectActivity(activity);
           }}
-        >
-          <WorkspaceSidebar
-            activeActivity={workspaceStore.activeActivity()}
-            width={sidebarWidth()}
-            changesViewHeight={changesViewHeight()}
-            isDraggingWidth={isDraggingSidebar()}
-            onStartVerticalResize={() => setIsDraggingVertical(true)}
-            onResetVerticalResize={() =>
-              setChangesViewHeight(DEFAULT_CHANGES_VIEW_HEIGHT)
-            }
-            onOpenRepoModal={() => setIsOpenRepoOpen(true)}
-            onFocusRepo={handleSelectHistory}
-            onBranchPickerOpen={(repo) => setBranchPickerRepo(repo)}
-          />
-
-          <div
-            onMouseDown={(e) => {
-              dragStartX = e.clientX;
-              dragStartWidth = sidebarWidth();
-              setIsDraggingSidebar(true);
-            }}
-            onDblClick={() => setSidebarWidth(DEFAULT_SIDEBAR_WIDTH)}
-            class="w-1 hover:w-1.5 bg-theme-border hover:bg-theme-accent cursor-col-resize transition-all z-10 flex-shrink-0"
-            title="Drag to resize sidebar width (Double-click to reset)"
-          />
-        </div>
-
-        <WorkspacePaneGroup
-          selectedRepo={selectedRepo()}
-          diffTabId={DIFF_TAB_ID}
-          onOpenRepo={() => setIsOpenRepoOpen(true)}
-          onBranchPickerOpen={setBranchPickerRepo}
+          onSettingsClick={() => setIsSettingsOpen((open) => !open)}
         />
+
+        <Show
+          when={!isSettingsOpen()}
+          fallback={<SettingsPage onClose={() => setIsSettingsOpen(false)} />}
+        >
+          <div
+            class="flex flex-shrink-0 overflow-hidden"
+            classList={{
+              hidden: isSidebarCollapsed(),
+              "flex-row-reverse": sidebarSide() === "right",
+              "flex-row": sidebarSide() !== "right",
+            }}
+          >
+            <WorkspaceSidebar
+              activeActivity={workspaceStore.activeActivity()}
+              width={sidebarWidth()}
+              changesViewHeight={changesViewHeight()}
+              isDraggingWidth={isDraggingSidebar()}
+              onStartVerticalResize={() => setIsDraggingVertical(true)}
+              onResetVerticalResize={() =>
+                setChangesViewHeight(DEFAULT_CHANGES_VIEW_HEIGHT)
+              }
+              onOpenRepoModal={() => setIsOpenRepoOpen(true)}
+              onFocusRepo={handleSelectHistory}
+              onBranchPickerOpen={(repo) => setBranchPickerRepo(repo)}
+            />
+
+            <div
+              onMouseDown={(e) => {
+                dragStartX = e.clientX;
+                dragStartWidth = sidebarWidth();
+                setIsDraggingSidebar(true);
+              }}
+              onDblClick={() => setSidebarWidth(DEFAULT_SIDEBAR_WIDTH)}
+              class="w-1 hover:w-1.5 bg-theme-border hover:bg-theme-accent cursor-col-resize transition-all z-10 flex-shrink-0"
+              title="Drag to resize sidebar width (Double-click to reset)"
+            />
+          </div>
+
+          <WorkspacePaneGroup
+            selectedRepo={selectedRepo()}
+            diffTabId={DIFF_TAB_ID}
+            onOpenRepo={() => setIsOpenRepoOpen(true)}
+            onBranchPickerOpen={setBranchPickerRepo}
+          />
+        </Show>
       </div>
 
       <OutputConsoleDrawer
@@ -480,10 +489,6 @@ export const App: Component = () => {
         repo={branchPickerRepo()}
         isOpen={branchPickerRepo() !== null}
         onClose={() => setBranchPickerRepo(null)}
-      />
-      <SettingsModal
-        isOpen={isSettingsOpen()}
-        onClose={() => setIsSettingsOpen(false)}
       />
       <DiagnosticsModal
         isOpen={isDiagnosticsOpen()}

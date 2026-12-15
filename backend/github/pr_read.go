@@ -333,19 +333,6 @@ func (pr *prDetailResponse) overview() ([]string, []string, []PRConversationEntr
 	return labels, reviewers, conversation
 }
 
-// GetPullRequestDiff returns the unified diff emitted by gh.
-func (c *Client) GetPullRequestDiff(ctx context.Context, repoPath string, number int) (string, error) {
-	owner, repo, err := c.resolvePRRepo(ctx, repoPath, number)
-	if err != nil {
-		return "", err
-	}
-	diff, err := c.ghRunner.RunGH(ctx, repoPath, "pr", "diff", strconv.Itoa(number), "--repo", githubHost+"/"+owner+"/"+repo, "--color", "never")
-	if err != nil {
-		return "", fmt.Errorf("get pull request diff: %w", err)
-	}
-	return diff, nil
-}
-
 func (c *Client) resolvePRRepo(ctx context.Context, repoPath string, number int) (string, string, error) {
 	if number <= 0 {
 		return "", "", errors.New("pull request number must be positive")
