@@ -2,6 +2,7 @@ import { Component, createSignal, Show } from "solid-js";
 import {
   Pin,
   GitBranch,
+  GitMerge,
   Radio,
   RefreshCw,
   X,
@@ -11,6 +12,7 @@ import {
 import type { RepoStatus } from "../../types/git";
 import { repoStore } from "../../store/repoStore";
 import { batchStore } from "../../store/batchStore";
+import { workspaceStore } from "../../store/workspaceStore";
 import { ContextMenu } from "../common/ContextMenu";
 import { buildRepoContextMenuItems } from "./repoContextMenu";
 
@@ -116,6 +118,24 @@ export const RepoRow: Component<RepoRowProps> = (props) => {
             Auth
           </span>
         </Show>
+        <button
+          type="button"
+          class={iconButton}
+          onClick={(e) => {
+            e.stopPropagation();
+            workspaceStore.openTab({
+              id: `branches:${props.repo.path}`,
+              kind: "branches",
+              title: `Branches: ${props.repo.name}`,
+              repoPath: props.repo.path,
+              repoName: props.repo.name,
+            });
+          }}
+          aria-label={`Branch audit for ${props.repo.name}`}
+          title="Branch Audit (merged into main/staging, created at, origin base)"
+        >
+          <GitMerge size={13} />
+        </button>
         <button
           type="button"
           class={iconButton}

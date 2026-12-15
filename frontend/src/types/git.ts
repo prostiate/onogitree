@@ -21,6 +21,29 @@ export interface BranchInfo {
   lastCommit?: string;
 }
 
+export interface BranchAuditEntry {
+  name: string;
+  isCurrent: boolean;
+  isRemote: boolean;
+  upstream?: string;
+  commitHash: string;
+  lastCommitAt: string;
+  lastCommitUnix: number;
+  subject: string;
+  createdAt?: string;
+  createdUnix?: number;
+  createdFrom?: string;
+  mergedIntoMain: boolean;
+  mergedIntoStaging: boolean;
+}
+
+export interface BranchAuditResult {
+  repoPath: string;
+  mainTarget?: string;
+  stagingTarget?: string;
+  branches: BranchAuditEntry[];
+}
+
 export interface RepoStatus {
   id: string;
   name: string;

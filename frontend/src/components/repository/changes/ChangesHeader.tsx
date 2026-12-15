@@ -325,7 +325,10 @@ export const ChangesHeader: Component<ChangesHeaderProps> = (props) => {
 
               <div class="flex items-center gap-1.5 flex-shrink-0">
                 {/* Branch Pill */}
-                <div class="flex items-center gap-1 px-2 py-0.5 bg-indigo-500/15 border border-indigo-500/30 rounded-full text-indigo-300 font-mono text-[10.5px] font-bold">
+                <div
+                  title={repo().currentBranch}
+                  class="flex items-center gap-1 px-2 py-0.5 bg-indigo-500/15 border border-indigo-500/30 rounded-full text-indigo-300 font-mono text-[10.5px] font-bold"
+                >
                   <GitBranch class="w-3 h-3 text-indigo-400" />
                   <span class="truncate max-w-[120px]">
                     {repo().currentBranch}

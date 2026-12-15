@@ -9,6 +9,7 @@ import {
   FolderOpen,
   GitBranch,
   GitCommitHorizontal,
+  GitMerge,
   Layers,
   Minus,
   Pin,
@@ -24,6 +25,7 @@ import type { RepoStatus } from "../../types/git";
 import { RepoActionsBridge } from "../../services/repoActionsBridge";
 import { repoStore } from "../../store/repoStore";
 import { historyStore } from "../../store/historyStore";
+import { workspaceStore } from "../../store/workspaceStore";
 import type { MenuItem } from "../common/ContextMenu";
 
 interface BuildRepoMenuOptions {
@@ -75,62 +77,22 @@ export function buildRepoContextMenuItems(
     : "Enable auto-fetch";
 
   const runPull = () =>
-    runRepoGitAction(
-      repoPath,
-      "Git Pull Failed",
-      "git pull",
-      () => RepoActionsBridge.pull(repoPath),
-      true,
-    );
-
+    runRepoGitAction(repoPath, "Git Pull Failed", "git pull", () => RepoActionsBridge.pull(repoPath), true);
   const runPullRebase = () =>
-    runRepoGitAction(
-      repoPath,
-      "Git Pull (Rebase) Failed",
-      "git pull --rebase",
-      () => RepoActionsBridge.pullRebase(repoPath),
-      true,
-    );
-
+    runRepoGitAction(repoPath, "Git Pull (Rebase) Failed", "git pull --rebase", () => RepoActionsBridge.pullRebase(repoPath), true);
   const runPush = () => {
     void repoStore.pushRepo(repoPath);
   };
-
   const runPushForce = () =>
-    confirmAction(
-      `Force push "${repo.currentBranch}" in ${repo.name} (--force-with-lease)?`,
-      () =>
-        runRepoGitAction(
-          repoPath,
-          "Git Force Push Failed",
-          "git push --force-with-lease",
-          () => RepoActionsBridge.pushForce(repoPath),
-          true,
-        ),
+    confirmAction(`Force push "${repo.currentBranch}" in ${repo.name} (--force-with-lease)?`, () =>
+      runRepoGitAction(repoPath, "Git Force Push Failed", "git push --force-with-lease", () => RepoActionsBridge.pushForce(repoPath), true),
     );
-
   const runFetch = () =>
-    runRepoGitAction(repoPath, "Git Fetch Failed", "git fetch", () =>
-      RepoActionsBridge.fetch(repoPath),
-    );
-
+    runRepoGitAction(repoPath, "Git Fetch Failed", "git fetch", () => RepoActionsBridge.fetch(repoPath));
   const runSync = () =>
-    runRepoGitAction(
-      repoPath,
-      "Git Sync Failed",
-      "git pull && git push",
-      () => RepoActionsBridge.sync(repoPath),
-      true,
-    );
-
+    runRepoGitAction(repoPath, "Git Sync Failed", "git pull && git push", () => RepoActionsBridge.sync(repoPath), true);
   const runSyncRebase = () =>
-    runRepoGitAction(
-      repoPath,
-      "Git Sync (Rebase) Failed",
-      "git pull --rebase && git push",
-      () => RepoActionsBridge.syncRebase(repoPath),
-      true,
-    );
+    runRepoGitAction(repoPath, "Git Sync (Rebase) Failed", "git pull --rebase && git push", () => RepoActionsBridge.syncRebase(repoPath), true);
 
   return [
     // VS Code scm/title 1_header
@@ -327,6 +289,19 @@ export function buildRepoContextMenuItems(
           label: "Create Branch...",
           icon: <Plus size={13} />,
           onClick: onBranchClick,
+        },
+        {
+          id: "branch-audit",
+          label: "Branch Audit (Merged / Origin)...",
+          icon: <GitMerge size={13} class="text-theme-accent" />,
+          onClick: () =>
+            workspaceStore.openTab({
+              id: `branches:${repoPath}`,
+              kind: "branches",
+              title: `Branches: ${repo.name}`,
+              repoPath,
+              repoName: repo.name,
+            }),
         },
         { id: "div-branch-pub", label: "", divider: true },
         {

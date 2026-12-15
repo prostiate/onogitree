@@ -20,6 +20,7 @@ import {
   type WorkspacePrTab,
   type WorkspaceTab,
 } from "../../store/workspaceStore";
+import type { WorkspaceBranchesTab } from "../../types/workspace";
 import type { RepoStatus } from "../../types/git";
 import { CommitDiffTabView } from "../history/CommitDiffTabView";
 import { DiffViewer } from "../repository/DiffViewer";
@@ -30,6 +31,11 @@ const PrDetailView = lazy(() => import("../pr/PrDetailView"));
 const CodeReaderView = lazy(() =>
   import("../explorer/CodeReaderView").then((module) => ({
     default: module.CodeReaderView,
+  })),
+);
+const BranchAuditView = lazy(() =>
+  import("../repository/BranchAuditView").then((module) => ({
+    default: module.BranchAuditView,
   })),
 );
 
@@ -181,6 +187,10 @@ export const WorkspacePaneGroup: Component<WorkspacePaneGroupProps> = (
     const activeDiffTab = (): WorkspaceDiffTab | undefined => {
       const tab = activeDynamicTab();
       return tab?.kind === "diff" ? tab : undefined;
+    };
+    const activeBranchesTab = (): WorkspaceBranchesTab | undefined => {
+      const tab = activeDynamicTab();
+      return tab?.kind === "branches" ? tab : undefined;
     };
 
     return (
@@ -339,6 +349,9 @@ export const WorkspacePaneGroup: Component<WorkspacePaneGroupProps> = (
                     </Match>
                     <Match when={activeFileTab()} keyed>
                       {(tab) => <CodeReaderView tab={tab} />}
+                    </Match>
+                    <Match when={activeBranchesTab()} keyed>
+                      {(tab) => <BranchAuditView tab={tab} />}
                     </Match>
                   </Switch>
                 }

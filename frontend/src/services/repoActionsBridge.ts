@@ -1,6 +1,25 @@
 import * as App from "../../wailsjs/go/main/App";
+import type { BranchAuditResult } from "../types/git";
 
 export const RepoActionsBridge = {
+  async auditBranches(repoPath: string): Promise<BranchAuditResult> {
+    const res = await App.AuditBranches(repoPath);
+    return {
+      repoPath: res?.repoPath ?? repoPath,
+      mainTarget: res?.mainTarget || undefined,
+      stagingTarget: res?.stagingTarget || undefined,
+      branches: res?.branches ?? [],
+    };
+  },
+
+  async deleteBranch(
+    repoPath: string,
+    branchName: string,
+    force = false,
+  ): Promise<void> {
+    await App.DeleteBranch(repoPath, branchName, force);
+  },
+
   async pull(repoPath: string): Promise<void> {
     await App.PullRepository(repoPath);
   },

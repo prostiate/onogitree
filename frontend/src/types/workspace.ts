@@ -36,11 +36,18 @@ export interface WorkspaceCommitDiffTab extends WorkspaceTabBase {
   subject: string;
 }
 
+export interface WorkspaceBranchesTab extends WorkspaceTabBase {
+  kind: "branches";
+  repoPath: string;
+  repoName: string;
+}
+
 export type WorkspaceTab =
   | WorkspacePrTab
   | WorkspaceFileTab
   | WorkspaceDiffTab
   | WorkspaceCommitDiffTab
+  | WorkspaceBranchesTab
   | (WorkspaceTabBase & {
       kind: "history";
     });

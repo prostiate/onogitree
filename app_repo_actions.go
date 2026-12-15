@@ -1,5 +1,18 @@
 package main
 
+import "onogitree/backend/git"
+
+// AuditBranches returns detailed branch metadata, reflog creation info, and
+// merge status against main and staging targets.
+func (a *App) AuditBranches(repoPath string) (*git.BranchAuditResult, error) {
+	return git.AuditBranches(a.ctx, a.runner, repoPath)
+}
+
+// DeleteBranch deletes a local branch (-d or -D when force is true).
+func (a *App) DeleteBranch(repoPath string, branchName string, force bool) error {
+	return a.branchSvc.DeleteBranch(a.ctx, repoPath, branchName, force)
+}
+
 // PullRepository pulls changes from the upstream branch of a repository.
 func (a *App) PullRepository(repoPath string) error {
 	return a.branchSvc.Pull(a.ctx, repoPath)
