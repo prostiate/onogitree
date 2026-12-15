@@ -11,13 +11,12 @@ interface ThemePresetGridProps {
 }
 
 const PRESET_DESCRIPTIONS: Record<ThemePresetId, string> = {
-  "t3-code": "Crisp neutral dark & violet accent",
-  ocean: "Warm charcoal & alabaster",
-  carbon: "Restrained graphite & pale stone",
-  "warm-sand": "Warm umber & sand paper",
-  grove: "Deep forest pine & soft sage",
-  ember: "Smoked terracotta & warm parchment",
-  slate: "Cool slate & soft gray paper",
+  "t3-code": "Crisp obsidian dark & cobalt blue accent",
+  "t3-chat": "Signature plum dark & magenta rose accent",
+  grove: "Deep forest green & soft emerald accent",
+  ocean: "Deep oceanic slate & azure blue accent",
+  ember: "Smoked charcoal & warm burnt-amber accent",
+  iris: "Midnight indigo & soft violet accent",
 };
 
 const PRESET_IDS = Object.keys(THEME_PRESETS) as ThemePresetId[];

@@ -20,44 +20,66 @@ export type SidebarSide = "right" | "left";
 export type UiFontFamily = string;
 export type MonoFontFamily = string;
 
-const DARK_ACCENT = "#8cc6ef";
-const LIGHT_ACCENT = "#195680";
-
 export const THEME_PRESETS = {
   "t3-code": {
     label: "T3 Code",
-    dark: { canvas: "#17171a", accent: "#a78bfa" },
-    light: { canvas: "#f8f7f4", accent: "#6d28d9" },
+    dark: { canvas: "#0a0a0a", accent: "#346bf1" },
+    light: { canvas: "#fcfcfc", accent: "#1b4ed8" },
   },
-  ocean: {
-    label: "Ocean",
-    dark: { canvas: "#211f1d", accent: DARK_ACCENT },
-    light: { canvas: "#f6f1e8", accent: LIGHT_ACCENT },
-  },
-  carbon: {
-    label: "Carbon",
-    dark: { canvas: "#21201f", accent: DARK_ACCENT },
-    light: { canvas: "#f4f0ea", accent: LIGHT_ACCENT },
-  },
-  "warm-sand": {
-    label: "Warm Sand",
-    dark: { canvas: "#29231e", accent: DARK_ACCENT },
-    light: { canvas: "#f4edde", accent: LIGHT_ACCENT },
+  "t3-chat": {
+    label: "T3 Chat",
+    dark: {
+      canvas: "oklch(0.228 0.020 307)",
+      accent: "oklch(0.560 0.195 358)",
+    },
+    light: {
+      canvas: "oklch(0.982 0.010 326)",
+      accent: "oklch(0.592 0.218 1)",
+    },
   },
   grove: {
     label: "Grove",
-    dark: { canvas: "#1b221e", accent: "#7fd4a8" },
-    light: { canvas: "#f1f5f1", accent: "#1e6b48" },
+    dark: {
+      canvas: "oklch(0.261 0.022 163)",
+      accent: "oklch(0.796 0.133 157)",
+    },
+    light: {
+      canvas: "oklch(0.972 0.005 157)",
+      accent: "oklch(0.523 0.112 158)",
+    },
+  },
+  ocean: {
+    label: "Ocean",
+    dark: {
+      canvas: "oklch(0.243 0.024 251)",
+      accent: "oklch(0.759 0.106 242)",
+    },
+    light: {
+      canvas: "oklch(0.974 0.003 242)",
+      accent: "oklch(0.537 0.120 247)",
+    },
   },
   ember: {
     label: "Ember",
-    dark: { canvas: "#241d1c", accent: "#f0a07a" },
-    light: { canvas: "#f7f1ec", accent: "#a3431c" },
+    dark: {
+      canvas: "oklch(0.246 0.019 42)",
+      accent: "oklch(0.762 0.124 52)",
+    },
+    light: {
+      canvas: "oklch(0.977 0.003 61)",
+      accent: "oklch(0.553 0.129 45)",
+    },
   },
-  slate: {
-    label: "Slate",
-    dark: { canvas: "#232429", accent: DARK_ACCENT },
-    light: { canvas: "#f1efe9", accent: LIGHT_ACCENT },
+  iris: {
+    label: "Iris",
+    dark: {
+      canvas: "oklch(0.226 0.031 294)",
+      accent: "oklch(0.745 0.138 294)",
+    },
+    light: {
+      canvas: "oklch(0.977 0.004 303)",
+      accent: "oklch(0.525 0.154 294)",
+    },
   },
 } as const;
 
@@ -93,7 +115,7 @@ export interface AppSettings extends WorkflowSettings {
 
 const DEFAULT_SETTINGS: AppSettings = {
   themeMode: "dark",
-  themePreset: "ocean",
+  themePreset: "t3-code",
   sidebarSide: "right",
   activityRailOrder: [...DEFAULT_ACTIVITY_RAIL_ORDER],
   uiFont: "Inter Variable",

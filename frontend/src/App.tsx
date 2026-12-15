@@ -396,7 +396,6 @@ export const App: Component = () => {
 
       <TopToolbar
         onOpenRepoClick={() => setIsOpenRepoOpen(true)}
-        onSettingsClick={() => setIsSettingsOpen((open) => !open)}
         isSidebarCollapsed={isSidebarCollapsed()}
         onToggleSidebar={toggleSidebar}
         isLayoutModified={isLayoutModified()}
