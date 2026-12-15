@@ -9,7 +9,7 @@ import {
   type Component,
 } from "solid-js";
 import { settingsStore } from "../../store/settingsStore";
-import { highlightCode } from "../../utils/syntaxHighlight";
+import { highlightLines } from "../../utils/syntaxHighlight";
 
 interface CodeReaderLinesProps {
   lines: readonly string[];
@@ -18,12 +18,9 @@ interface CodeReaderLinesProps {
   activeLine: number | undefined;
 }
 
-const CodeLine: Component<{ line: string; path: string }> = (props) => {
-  const highlighted = createMemo(() => highlightCode(props.line, props.path));
-  return (
-    <code class="block min-w-0 px-3 [tab-size:4]" innerHTML={highlighted()} />
-  );
-};
+const CodeLine: Component<{ html: string }> = (props) => (
+  <code class="block min-w-0 px-3 [tab-size:4]" innerHTML={props.html} />
+);
 
 export const CodeReaderLines: Component<CodeReaderLinesProps> = (props) => {
   let viewport: HTMLDivElement | undefined;
@@ -32,6 +29,9 @@ export const CodeReaderLines: Component<CodeReaderLinesProps> = (props) => {
   const font = () => settingsStore.settings().monoFont;
   const rowHeight = () => Math.ceil(fontSize() * 1.55);
   const matches = createMemo(() => new Set(props.matches));
+  const highlightedLines = createMemo(() =>
+    highlightLines(props.lines, props.path),
+  );
   const columns = () =>
     `${String(props.lines.length).length + 3}ch minmax(0, 1fr)`;
 
@@ -115,10 +115,7 @@ export const CodeReaderLines: Component<CodeReaderLinesProps> = (props) => {
                     {item.index + 1}
                   </span>
                   <div class="min-w-0 select-text">
-                    <CodeLine
-                      line={props.lines[item.index] ?? ""}
-                      path={props.path}
-                    />
+                    <CodeLine html={highlightedLines()[item.index] ?? ""} />
                   </div>
                 </div>
               );

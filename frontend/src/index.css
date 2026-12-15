@@ -436,13 +436,17 @@ html.theme-light {
 }
 
 .token.boolean,
-.token.number {
+.token.number,
+.token.unit,
+.token.hexcode,
+.token.color {
   color: var(--syntax-number);
 }
 
 .token.string,
 .token.char,
-.token.attr-value {
+.token.attr-value,
+.token.template-string {
   color: var(--syntax-string);
 }
 
@@ -454,7 +458,11 @@ html.theme-light {
 .token.class-name,
 .token.builtin,
 .token.maybe-class-name,
-.token.tag .token.class-name {
+.token.tag .token.class-name,
+.token.selector,
+.token.decorator,
+.token.annotation,
+.token.namespace {
   color: var(--syntax-type);
 }
 

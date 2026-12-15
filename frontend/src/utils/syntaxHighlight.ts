@@ -105,14 +105,167 @@ export function highlightCode(code: string, filePath: string): string {
   if (!code) return "";
 
   const lang = getLanguageForFile(filePath);
-  const grammar = Prism.languages[lang] || Prism.languages.javascript;
+  return highlightWithLanguage(code, lang);
+}
 
+const MAX_FULL_HIGHLIGHT_LINES = 6000;
+const MAX_FULL_HIGHLIGHT_CHARS = 400_000;
+
+/**
+ * Highlights an array of file lines as a complete document so multi-line
+ * constructs (Vue/Svelte/HTML <script> and <style> blocks, block comments,
+ * template strings) retain accurate syntax highlighting per virtualized line.
+ */
+export function highlightLines(
+  lines: readonly string[],
+  filePath: string,
+): string[] {
+  if (lines.length === 0) return [];
+
+  const lang = getLanguageForFile(filePath);
+  const totalChars = lines.reduce((sum, line) => sum + line.length + 1, 0);
+  if (
+    lines.length > MAX_FULL_HIGHLIGHT_LINES ||
+    totalChars > MAX_FULL_HIGHLIGHT_CHARS
+  ) {
+    return lines.map((line) => highlightWithLanguage(line, lang));
+  }
+
+  if (lang === "markup") {
+    return highlightMarkupDocument(lines);
+  }
+
+  const html = highlightWithLanguage(lines.join("\n"), lang);
+  const split = splitHighlightedHtmlByLines(html);
+  return normalizeLineCount(split, lines);
+}
+
+function highlightWithLanguage(code: string, lang: string): string {
+  if (!code) return "";
+  const grammar = Prism.languages[lang] || Prism.languages.javascript;
   try {
     return Prism.highlight(code, grammar, lang);
   } catch {
-    // Fallback: safe HTML escape
     return escapeHtml(code);
   }
+}
+
+interface MarkupSegment {
+  lang: string;
+  lines: string[];
+}
+
+const SCRIPT_OPEN_RE = /^\s*<script\b([^>]*)>/i;
+const SCRIPT_CLOSE_RE = /<\/script\s*>/i;
+const STYLE_OPEN_RE = /^\s*<style\b([^>]*)>/i;
+const STYLE_CLOSE_RE = /<\/style\s*>/i;
+const LANG_ATTR_RE = /\blang\s*=\s*["']?([a-z0-9_-]+)/i;
+
+function resolveEmbeddedLang(tagAttrs: string, kind: "script" | "style"): string {
+  const match = LANG_ATTR_RE.exec(tagAttrs);
+  const raw = match?.[1]?.toLowerCase() ?? "";
+  if (kind === "script") {
+    if (raw === "tsx") return "tsx";
+    if (raw === "jsx") return "jsx";
+    if (raw === "ts" || raw === "typescript") return "typescript";
+    return "javascript";
+  }
+  if (raw === "scss" || raw === "sass" || raw === "less") return "scss";
+  return "css";
+}
+
+function highlightMarkupDocument(lines: readonly string[]): string[] {
+  const segments: MarkupSegment[] = [];
+  let currentLang = "markup";
+  let embeddedKind: "script" | "style" | null = null;
+  let buffer: string[] = [];
+
+  const flush = (lang: string) => {
+    if (buffer.length === 0) return;
+    segments.push({ lang, lines: buffer });
+    buffer = [];
+  };
+
+  for (const line of lines) {
+    if (embeddedKind === null) {
+      const scriptMatch = SCRIPT_OPEN_RE.exec(line);
+      if (scriptMatch && !SCRIPT_CLOSE_RE.test(line)) {
+        buffer.push(line);
+        flush("markup");
+        embeddedKind = "script";
+        currentLang = resolveEmbeddedLang(scriptMatch[1] ?? "", "script");
+        continue;
+      }
+
+      const styleMatch = STYLE_OPEN_RE.exec(line);
+      if (styleMatch && !STYLE_CLOSE_RE.test(line)) {
+        buffer.push(line);
+        flush("markup");
+        embeddedKind = "style";
+        currentLang = resolveEmbeddedLang(styleMatch[1] ?? "", "style");
+        continue;
+      }
+
+      buffer.push(line);
+    } else if (
+      (embeddedKind === "script" && SCRIPT_CLOSE_RE.test(line)) ||
+      (embeddedKind === "style" && STYLE_CLOSE_RE.test(line))
+    ) {
+      flush(currentLang);
+      embeddedKind = null;
+      currentLang = "markup";
+      buffer.push(line);
+    } else {
+      buffer.push(line);
+    }
+  }
+  flush(currentLang);
+
+  const result: string[] = [];
+  for (const seg of segments) {
+    const html = highlightWithLanguage(seg.lines.join("\n"), seg.lang);
+    const split = normalizeLineCount(
+      splitHighlightedHtmlByLines(html),
+      seg.lines,
+    );
+    result.push(...split);
+  }
+  return result;
+}
+
+const SPAN_TAG_RE = /<span\b[^>]*>|<\/span>/g;
+
+/**
+ * Splits Prism-highlighted HTML on newline characters while keeping every line
+ * balanced with matching opening/closing <span> tags.
+ */
+function splitHighlightedHtmlByLines(html: string): string[] {
+  const rawLines = html.split("\n");
+  const openTags: string[] = [];
+
+  return rawLines.map((raw) => {
+    const prefix = openTags.join("");
+    let match: RegExpExecArray | null;
+    SPAN_TAG_RE.lastIndex = 0;
+    while ((match = SPAN_TAG_RE.exec(raw)) !== null) {
+      if (match[0] === "</span>") {
+        openTags.pop();
+      } else {
+        openTags.push(match[0]);
+      }
+    }
+    const suffix = "</span>".repeat(openTags.length);
+    if (!raw && openTags.length === 0) return "";
+    return `${prefix}${raw}${suffix}`;
+  });
+}
+
+function normalizeLineCount(
+  highlighted: string[],
+  source: readonly string[],
+): string[] {
+  if (highlighted.length === source.length) return highlighted;
+  return source.map((line, i) => highlighted[i] ?? escapeHtml(line));
 }
 
 function escapeHtml(text: string): string {
