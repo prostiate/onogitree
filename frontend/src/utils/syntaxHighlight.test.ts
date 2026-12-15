@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { highlightLines } from "./syntaxHighlight";
+import {
+  getLanguageForFile,
+  highlightCode,
+  highlightLines,
+} from "./syntaxHighlight";
 
 describe("highlightLines", () => {
   it('highlights TypeScript inside Vue <script setup lang="ts"> blocks, HTML in <template>, and CSS in <style>', () => {
@@ -64,5 +68,39 @@ describe("highlightLines", () => {
     expect(out).toHaveLength(3);
     expect(out[1]).toBe("");
     expect(out[2]).toContain("token keyword");
+  });
+
+  it("highlights Vue/Svelte diff hunk lines even when <script> tag is outside the hunk", () => {
+    const file = "apps/dashboard/app/components/documents/DocumentLines.vue";
+    expect(
+      highlightCode("function onQty(l: DocumentLineValue, qty: string) {", file),
+    ).toContain("token keyword");
+    expect(
+      highlightCode(
+        "const json = await readApi(client.api.products[':id'].$get());",
+        file,
+      ),
+    ).toContain("token string");
+    expect(highlightCode("  if (!json.success) return;", file)).toContain(
+      "token keyword",
+    );
+    expect(
+      highlightCode("  l.autoPrice = l.unitPrice = tierPrice(l);", file),
+    ).toContain("token function");
+    expect(
+      highlightCode('  <button class="primary" @click="save">Save</button>', file),
+    ).toContain("token tag");
+  });
+
+  it("supports additional common languages (php, ruby, java, kotlin, swift, c, cpp, csharp, graphql)", () => {
+    expect(getLanguageForFile("app/Models/User.php")).toBe("php");
+    expect(getLanguageForFile("src/Main.java")).toBe("java");
+    expect(getLanguageForFile("src/App.kt")).toBe("kotlin");
+    expect(getLanguageForFile("ios/App.swift")).toBe("swift");
+    expect(getLanguageForFile("schema.graphql")).toBe("graphql");
+    expect(getLanguageForFile("Makefile")).toBe("makefile");
+    expect(highlightCode("type Query { user(id: ID!): User }", "schema.graphql")).toContain(
+      "token keyword",
+    );
   });
 });

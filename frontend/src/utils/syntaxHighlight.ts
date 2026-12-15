@@ -1,6 +1,8 @@
 import Prism from "prismjs";
 
-// Load common Prism languages
+// Load common Prism languages (dependencies first: markup -> markup-templating -> php, c -> cpp)
+import "prismjs/components/prism-markup"; // html / xml / svg
+import "prismjs/components/prism-markup-templating";
 import "prismjs/components/prism-javascript";
 import "prismjs/components/prism-typescript";
 import "prismjs/components/prism-jsx";
@@ -8,7 +10,6 @@ import "prismjs/components/prism-tsx";
 import "prismjs/components/prism-json";
 import "prismjs/components/prism-css";
 import "prismjs/components/prism-scss";
-import "prismjs/components/prism-markup"; // html / xml / svg
 import "prismjs/components/prism-go";
 import "prismjs/components/prism-rust";
 import "prismjs/components/prism-python";
@@ -19,9 +20,20 @@ import "prismjs/components/prism-markdown";
 import "prismjs/components/prism-docker";
 import "prismjs/components/prism-toml";
 import "prismjs/components/prism-ini";
+import "prismjs/components/prism-c";
+import "prismjs/components/prism-cpp";
+import "prismjs/components/prism-csharp";
+import "prismjs/components/prism-java";
+import "prismjs/components/prism-kotlin";
+import "prismjs/components/prism-swift";
+import "prismjs/components/prism-php";
+import "prismjs/components/prism-ruby";
+import "prismjs/components/prism-graphql";
+import "prismjs/components/prism-makefile";
+import "prismjs/components/prism-diff";
 
 /**
- * Maps a file extension or filename to a registered Prism language ID
+ * Maps a file extension or filename to a registered Prism language ID.
  */
 export function getLanguageForFile(filePath: string): string {
   if (!filePath) return "javascript";
@@ -32,6 +44,7 @@ export function getLanguageForFile(filePath: string): string {
   // Special full filenames
   if (basename === "dockerfile" || basename.startsWith("dockerfile."))
     return "docker";
+  if (basename === "makefile" || basename.endsWith(".mk")) return "makefile";
   if (basename === ".gitignore" || basename === ".gitmodules") return "bash";
   if (basename.startsWith(".env")) return "ini";
 
@@ -53,8 +66,10 @@ export function getLanguageForFile(filePath: string): string {
       return "jsx";
     case "vue":
     case "svelte":
+    case "astro":
     case "html":
     case "htm":
+    case "xml":
     case "svg":
       return "markup";
     case "css":
@@ -93,18 +108,61 @@ export function getLanguageForFile(filePath: string): string {
     case "env":
     case "conf":
       return "ini";
+    case "c":
+    case "h":
+      return "c";
+    case "cpp":
+    case "cc":
+    case "cxx":
+    case "hpp":
+    case "hh":
+      return "cpp";
+    case "cs":
+      return "csharp";
+    case "java":
+      return "java";
+    case "kt":
+    case "kts":
+      return "kotlin";
+    case "swift":
+      return "swift";
+    case "php":
+      return "php";
+    case "rb":
+      return "ruby";
+    case "graphql":
+    case "gql":
+      return "graphql";
+    case "diff":
+    case "patch":
+      return "diff";
     default:
       return "javascript";
   }
 }
 
+const MARKUP_TAG_RE = /<\/?[a-zA-Z][\w:-]*(?:\s|\/?>|$)|<!--|-->/;
+const CSS_LINE_RE =
+  /^\s*(?:@(?:media|apply|tailwind|keyframes|layer|import)\b|[.#][a-zA-Z_-][\w-]*\s*\{|[a-z]+-[a-z-]+\s*:\s*[^=]+;?\s*$)/;
+
+function inferMarkupLineLanguage(line: string): string {
+  if (MARKUP_TAG_RE.test(line)) return "markup";
+  if (CSS_LINE_RE.test(line)) return "scss";
+  return "typescript";
+}
+
 /**
- * Highlights a code snippet with VS Code Dark+ compatible tokenization
+ * Highlights a code snippet with T3 Code / VS Code Dark+ compatible tokenization.
+ * For SFC/HTML files (.vue, .svelte, .astro, .html) in line-by-line diff views,
+ * infers TypeScript or SCSS when a diff hunk falls inside a <script> or <style> block.
  */
 export function highlightCode(code: string, filePath: string): string {
   if (!code) return "";
 
   const lang = getLanguageForFile(filePath);
+  if (lang === "markup") {
+    return highlightWithLanguage(code, inferMarkupLineLanguage(code));
+  }
   return highlightWithLanguage(code, lang);
 }
 
@@ -128,7 +186,12 @@ export function highlightLines(
     lines.length > MAX_FULL_HIGHLIGHT_LINES ||
     totalChars > MAX_FULL_HIGHLIGHT_CHARS
   ) {
-    return lines.map((line) => highlightWithLanguage(line, lang));
+    return lines.map((line) =>
+      highlightWithLanguage(
+        line,
+        lang === "markup" ? inferMarkupLineLanguage(line) : lang,
+      ),
+    );
   }
 
   if (lang === "markup") {
