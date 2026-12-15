@@ -10,6 +10,7 @@ import {
   HardDrive,
   Check,
   Sparkles,
+  Zap,
 } from "../../icons";
 import { WailsBridge } from "../../services/wailsBridge";
 import { settingsStore, THEME_PRESETS } from "../../store/settingsStore";
@@ -24,6 +25,7 @@ import { AppearanceSection } from "./settings/AppearanceSection";
 import { ConcurrencySection } from "./settings/ConcurrencySection";
 import { IntegrationsSection } from "./settings/IntegrationsSection";
 import { AISection } from "./settings/AISection";
+import { KeybindingsSection } from "./settings/KeybindingsSection";
 import { DiagnosticsSection } from "./settings/DiagnosticsSection";
 
 interface SettingsModalProps {
@@ -105,6 +107,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
   const sectionsList: SettingsSectionItem[] = [
     { id: "general", label: "General & Git", icon: Sliders },
     { id: "appearance", label: "Appearance & Themes", icon: Palette },
+    { id: "keybindings", label: "Keyboard Shortcuts", icon: Zap },
     { id: "concurrency", label: "Batch & Concurrency", icon: Cpu },
     { id: "integrations", label: "CLI & Auth", icon: Key },
     { id: "ai", label: "AI Commit Messages", icon: Sparkles },
@@ -123,6 +126,11 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
             q.includes("font") ||
             q.includes("preset") ||
             q.includes("density"))) ||
+        (s.id === "keybindings" &&
+          (q.includes("key") ||
+            q.includes("shortcut") ||
+            q.includes("hotkey") ||
+            q.includes("bind"))) ||
         (s.id === "general" &&
           (q.includes("fetch") || q.includes("git") || q.includes("interval"))),
     );
@@ -195,6 +203,10 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
 
                 <Show when={activeSection() === "appearance"}>
                   <AppearanceSection onSavedToast={triggerToast} />
+                </Show>
+
+                <Show when={activeSection() === "keybindings"}>
+                  <KeybindingsSection onSavedToast={triggerToast} />
                 </Show>
 
                 <Show when={activeSection() === "concurrency"}>

@@ -111,6 +111,8 @@ open build/bin/onogitree.app
 
 ## Keyboard Shortcuts
 
+All shortcuts have sensible defaults and can be customized (with live conflict detection and reset) in **Settings -> Keyboard Shortcuts** (`Ctrl/Cmd + ,`).
+
 | Shortcut | Action |
 | :--- | :--- |
 | **`Ctrl/Cmd + O`** | Open or scan a workspace folder |

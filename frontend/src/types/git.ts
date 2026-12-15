@@ -107,6 +107,7 @@ export interface ResourceStats {
   allocRamMb: number;
   totalAllocMb: number;
   sysRamMb: number;
+  processRssMb?: number;
   numGoroutine: number;
   numCpu: number;
   timestamp: number;

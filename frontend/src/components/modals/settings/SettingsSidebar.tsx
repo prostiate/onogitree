@@ -5,6 +5,7 @@ import { settingsStore, THEME_PRESETS } from "../../../store/settingsStore";
 export type SettingsSection =
   | "general"
   | "appearance"
+  | "keybindings"
   | "concurrency"
   | "integrations"
   | "ai"

@@ -6,7 +6,7 @@ import {
   Search,
   Settings,
 } from "../../icons";
-import type { SidebarSide } from "../../store/settingsStore";
+import { settingsStore, type SidebarSide } from "../../store/settingsStore";
 import type { WorkspaceActivity } from "../../store/workspaceStore";
 
 interface ActivityRailProps {
@@ -93,9 +93,11 @@ export const ActivityRail: Component<ActivityRailProps> = (props) => {
                   }
                   aria-pressed={isActive()}
                   title={
-                    showPrBadge()
-                      ? `${item.label} (${openPrCount()} open)`
-                      : item.label
+                    item.id === "search"
+                      ? `Search & Replace (${settingsStore.getShortcutLabel("searchWorkspace")})`
+                      : showPrBadge()
+                        ? `${item.label} (${openPrCount()} open)`
+                        : item.label
                   }
                   class={`relative w-8 h-8 rounded flex items-center justify-center transition-colors cursor-pointer ${
                     isActive()
@@ -134,7 +136,7 @@ export const ActivityRail: Component<ActivityRailProps> = (props) => {
             onClick={() => props.onSettingsClick()}
             aria-label="Settings"
             aria-pressed={Boolean(props.isSettingsOpen)}
-            title="Preferences & Settings"
+            title={`Preferences & Settings (${settingsStore.getShortcutLabel("openSettings")})`}
             class={`w-8 h-8 rounded flex items-center justify-center transition-colors cursor-pointer ${
               props.isSettingsOpen
                 ? "bg-theme-accent-soft text-theme-accent"

@@ -1,5 +1,10 @@
 import { createRoot, createSignal, onCleanup } from "solid-js";
 import { isRepoSortMode, type RepoSortMode } from "../utils/repoSort";
+import {
+  formatComboForDisplay,
+  getEffectiveCombo,
+  type KeybindingId,
+} from "../utils/keybindings";
 
 export type ThemeAppearance = "dark" | "light" | "system";
 export type SidebarSide = "right" | "left";
@@ -70,6 +75,7 @@ export interface AppSettings extends WorkflowSettings {
   monoFontSize: number;
   contrastPercent: number;
   wordWrap: boolean;
+  keybindings: Record<string, string>;
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -91,6 +97,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   uncommittedChangesViewMode: "tree",
   commitHistoryViewMode: "graph",
   repoSortMode: "last-modified",
+  keybindings: {},
 };
 
 const STORAGE_KEY = "onogitree_settings_v3";
@@ -171,6 +178,15 @@ function isKey<T extends string>(
   return typeof value === "string" && Object.hasOwn(options, value);
 }
 
+function readKeybindings(value: unknown): Record<string, string> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const result: Record<string, string> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof v === "string") result[k] = v;
+  }
+  return result;
+}
+
 function loadSettings(): AppSettings {
   const saved = readSettings(STORAGE_KEY);
   if (saved) {
@@ -197,6 +213,7 @@ function loadSettings(): AppSettings {
       ),
       contrastPercent: clampContrast(saved.contrastPercent),
       wordWrap: readBoolean(saved.wordWrap, DEFAULT_SETTINGS.wordWrap),
+      keybindings: readKeybindings(saved.keybindings),
     };
   }
 
@@ -296,6 +313,23 @@ function createSettingsStore() {
       updateSetting(
         "sidebarSide",
         settings().sidebarSide === "right" ? "left" : "right",
+      );
+    },
+    setKeybinding(id: KeybindingId, combo: string) {
+      const nextMap = { ...settings().keybindings, [id]: combo };
+      updateSetting("keybindings", nextMap);
+    },
+    resetKeybinding(id: KeybindingId) {
+      const nextMap = { ...settings().keybindings };
+      delete nextMap[id];
+      updateSetting("keybindings", nextMap);
+    },
+    resetAllKeybindings() {
+      updateSetting("keybindings", {});
+    },
+    getShortcutLabel(id: KeybindingId) {
+      return formatComboForDisplay(
+        getEffectiveCombo(id, settings().keybindings),
       );
     },
     resetSettings() {

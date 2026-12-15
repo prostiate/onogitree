@@ -244,21 +244,40 @@ export const DiagnosticsModal: Component<DiagnosticsModalProps> = (props) => {
                   {(s) => (
                     <div class="space-y-4">
                       {/* Metric Stat Cards Grid */}
-                      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 font-mono">
-                        <div class="bg-carbon-base border border-carbon-border/80 rounded-xl p-3.5 space-y-1">
+                      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono">
+                        <div
+                          class="bg-carbon-base border border-carbon-border/80 rounded-xl p-3.5 space-y-1"
+                          title="OS Resident Set Size (includes Go runtime + WebKit/WebView + GTK/UI libraries, matching btop/Task Manager)"
+                        >
+                          <div class="flex items-center gap-1.5 text-[10.5px] text-gray-400 font-sans">
+                            <HardDrive class="w-3.5 h-3.5 text-amber-400" />
+                            <span>OS Process RSS</span>
+                          </div>
+                          <span class="text-xl font-black text-amber-400 tabular-nums">
+                            {(s().processRssMb ?? s().sysRamMb).toFixed(1)} MB
+                          </span>
+                        </div>
+
+                        <div
+                          class="bg-carbon-base border border-carbon-border/80 rounded-xl p-3.5 space-y-1"
+                          title="Live Go heap objects (runtime.MemStats.Alloc)"
+                        >
                           <div class="flex items-center gap-1.5 text-[10.5px] text-gray-400 font-sans">
                             <HardDrive class="w-3.5 h-3.5 text-git-emerald" />
-                            <span>Active Heap Alloc RAM</span>
+                            <span>Go Heap Alloc</span>
                           </div>
                           <span class="text-xl font-black text-git-emerald tabular-nums">
                             {s().allocRamMb.toFixed(1)} MB
                           </span>
                         </div>
 
-                        <div class="bg-carbon-base border border-carbon-border/80 rounded-xl p-3.5 space-y-1">
+                        <div
+                          class="bg-carbon-base border border-carbon-border/80 rounded-xl p-3.5 space-y-1"
+                          title="Memory reserved by Go runtime (runtime.MemStats.Sys)"
+                        >
                           <div class="flex items-center gap-1.5 text-[10.5px] text-gray-400 font-sans">
                             <Zap class="w-3.5 h-3.5 text-git-cyan" />
-                            <span>Total Process Virtual RAM</span>
+                            <span>Go Runtime Sys</span>
                           </div>
                           <span class="text-xl font-black text-git-cyan tabular-nums">
                             {s().sysRamMb.toFixed(1)} MB

@@ -28,6 +28,8 @@ import { prStore } from "./store/prStore";
 import { repoStore } from "./store/repoStore";
 import { historyStore } from "./store/historyStore";
 import { settingsStore } from "./store/settingsStore";
+import { getEffectiveCombo, matchesShortcut } from "./utils/keybindings";
+import { batchStore } from "./store/batchStore";
 import { workspaceManagerStore } from "./store/workspaceManagerStore";
 import {
   workspaceStore,
@@ -227,43 +229,83 @@ export const App: Component = () => {
       if (
         e.defaultPrevented ||
         isSettingsOpen() ||
-        (e.target instanceof Element && e.target.closest('[role="dialog"]'))
-      )
+        (e.target instanceof Element &&
+          e.target.closest('[role="dialog"], [role="alertdialog"]'))
+      ) {
         return;
-      const isCmdOrCtrl = e.ctrlKey || e.metaKey;
-      if (isCmdOrCtrl && e.key.toLowerCase() === "b") {
+      }
+      const overrides = settingsStore.settings().keybindings;
+      const hit = (id: Parameters<typeof getEffectiveCombo>[0]) =>
+        matchesShortcut(e, getEffectiveCombo(id, overrides));
+
+      if (hit("toggleSidebar")) {
         e.preventDefault();
         toggleSidebar();
-      } else if (isCmdOrCtrl && e.key.toLowerCase() === "o") {
+      } else if (hit("openRepo")) {
         e.preventDefault();
         setIsOpenRepoOpen(true);
-      } else if (
-        isCmdOrCtrl &&
-        !e.altKey &&
-        !e.shiftKey &&
-        e.key.toLowerCase() === "p"
-      ) {
+      } else if (hit("toggleTheme")) {
+        e.preventDefault();
+        settingsStore.toggleThemeMode();
+      } else if (hit("quickOpen")) {
         e.preventDefault();
         if (!isLoadingApp()) explorerStore.setQuickOpenVisible(true);
-      } else if (isCmdOrCtrl && e.shiftKey && e.key.toLowerCase() === "f") {
+      } else if (hit("searchWorkspace")) {
         e.preventDefault();
         workspaceStore.setActiveActivity("search");
         setIsSidebarCollapsed(false);
-      } else if (isCmdOrCtrl && e.key === "`") {
+      } else if (hit("toggleConsole")) {
         e.preventDefault();
         setIsConsoleOpen((v) => !v);
-      } else if (
-        isCmdOrCtrl &&
-        !e.altKey &&
-        !e.shiftKey &&
-        e.key.toLowerCase() === "w"
-      ) {
+      } else if (hit("openSettings")) {
+        e.preventDefault();
+        setIsSettingsOpen(true);
+      } else if (hit("viewTimeline")) {
+        e.preventDefault();
+        handleSelectHistory();
+        historyStore.setHistoryMode("timeline");
+      } else if (hit("viewGrouped")) {
+        e.preventDefault();
+        handleSelectHistory();
+        historyStore.setHistoryMode("grouped");
+      } else if (hit("viewGraph")) {
+        e.preventDefault();
+        handleSelectHistory();
+        historyStore.setHistoryMode("graph");
+      } else if (hit("openBranchAudit")) {
+        const repo = selectedRepo();
+        if (repo) {
+          e.preventDefault();
+          workspaceStore.openTab({
+            id: `branches:${repo.path}`,
+            kind: "branches",
+            title: `Branches: ${repo.name}`,
+            repoPath: repo.path,
+            repoName: repo.name,
+          });
+        }
+      } else if (hit("switchBranch")) {
+        const repo = selectedRepo();
+        if (repo) {
+          e.preventDefault();
+          setBranchPickerRepo(repo);
+        }
+      } else if (hit("refreshAll")) {
+        e.preventDefault();
+        void repoStore.refreshAll();
+      } else if (hit("fetchAll")) {
+        e.preventDefault();
+        void batchStore.runFetchAll();
+      } else if (hit("pullAll")) {
+        e.preventDefault();
+        void batchStore.runPullAll(settingsStore.settings().skipDirtyByDefault);
+      } else if (hit("closeTab")) {
         const activeId = workspaceStore.activeTabId();
         if (activeId && activeId !== HISTORY_TAB_ID) {
           e.preventDefault();
           workspaceStore.closeTab(activeId);
         }
-      } else if (isCmdOrCtrl && (e.key === "Tab" || e.code === "Tab")) {
+      } else if (hit("nextTab") || hit("prevTab")) {
         e.preventDefault();
         e.stopPropagation();
         const tabs = workspaceStore.openTabs();
@@ -272,12 +314,12 @@ export const App: Component = () => {
             0,
             tabs.findIndex((t) => t.id === workspaceStore.activeTabId()),
           );
-          const step = e.shiftKey ? -1 : 1;
+          const step = hit("prevTab") ? -1 : 1;
           const next = tabs[(currentIdx + step + tabs.length) % tabs.length];
           if (next) workspaceStore.setActiveTab(next.id);
         }
       } else if (
-        isCmdOrCtrl &&
+        (e.ctrlKey || e.metaKey) &&
         !e.altKey &&
         !e.shiftKey &&
         /^[1-9]$/.test(e.key)
