@@ -9,6 +9,7 @@ interface DiffInlineRowProps {
   totalHunks: number;
   filePath: string;
   wordWrap?: boolean;
+  plainText?: boolean;
   leftGutter?: JSX.Element;
   rightGutter?: JSX.Element;
 }
@@ -22,16 +23,21 @@ export const DiffInlineRow: Component<DiffInlineRowProps> = (props) => {
         : "whitespace-pre-wrap [overflow-wrap:anywhere]"
     }`;
 
-  const highlightedContent = createMemo(() => {
+  const rawCode = () => {
     const rawLine = item().line;
     if (
       item().type === "addition" ||
       item().type === "deletion" ||
       item().type === "context"
     ) {
-      return highlightCode(rawLine.slice(1), props.filePath);
+      return rawLine.slice(1);
     }
-    return highlightCode(rawLine, props.filePath);
+    return rawLine;
+  };
+
+  const highlightedContent = createMemo(() => {
+    if (props.plainText) return "";
+    return highlightCode(rawCode(), props.filePath);
   });
 
   if (item().type === "hunk") {
@@ -60,7 +66,11 @@ export const DiffInlineRow: Component<DiffInlineRowProps> = (props) => {
         <span class="w-3 shrink-0 select-none mr-2 text-theme-added font-bold">
           +
         </span>
-        <pre class={codeClass()} innerHTML={highlightedContent()} />
+        {props.plainText ? (
+          <pre class={codeClass()}>{rawCode()}</pre>
+        ) : (
+          <pre class={codeClass()} innerHTML={highlightedContent()} />
+        )}
       </div>
     );
   }
@@ -77,7 +87,11 @@ export const DiffInlineRow: Component<DiffInlineRowProps> = (props) => {
         <span class="w-3 shrink-0 select-none mr-2 text-theme-deleted font-bold">
           -
         </span>
-        <pre class={codeClass()} innerHTML={highlightedContent()} />
+        {props.plainText ? (
+          <pre class={codeClass()}>{rawCode()}</pre>
+        ) : (
+          <pre class={codeClass()} innerHTML={highlightedContent()} />
+        )}
       </div>
     );
   }

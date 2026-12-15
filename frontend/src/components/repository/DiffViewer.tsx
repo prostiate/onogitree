@@ -19,6 +19,7 @@ import {
 import { repoStore, type DiffSelection } from "../../store/repoStore";
 import { settingsStore } from "../../store/settingsStore";
 import { parseUnifiedDiff } from "../../utils/unifiedDiff";
+import { getLargeDiffGuard } from "../../utils/largeDiffGuard";
 import { DiffFileAccordion } from "./diff/DiffFileAccordion";
 import { DiffHeader } from "./diff/DiffHeader";
 
@@ -127,13 +128,21 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
             target.filePath === "__ALL__" ? undefined : target.filePath,
           );
           const totalLines = parsed.reduce((sum, s) => sum + s.lines.length, 0);
-          // Auto-collapse files beyond the first 2 on large multi-file diffs so WebKit stays 60fps.
+          // Auto-collapse files beyond the first 2 on large multi-file diffs, plus any lockfile/large file.
           const autoCollapse =
             parsed.length > 6 || (parsed.length > 2 && totalLines > 500);
+          const initialCollapsed = new Set<string>(
+            autoCollapse ? parsed.slice(2).map((s) => s.id) : [],
+          );
+          if (parsed.length > 1) {
+            for (const section of parsed) {
+              if (getLargeDiffGuard(section.filePath, section.lines.length).isGuarded) {
+                initialCollapsed.add(section.id);
+              }
+            }
+          }
           batch(() => {
-            setCollapsedFileIds(
-              new Set(autoCollapse ? parsed.slice(2).map((s) => s.id) : []),
-            );
+            setCollapsedFileIds(initialCollapsed);
             setDiffContent(content);
             setIsLoadingDiff(false);
           });

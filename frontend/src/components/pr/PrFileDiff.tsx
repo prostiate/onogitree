@@ -1,12 +1,25 @@
-import { For, Show, createMemo, createSignal, type Component } from "solid-js";
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  on,
+  type Component,
+} from "solid-js";
 import { ChevronDown, ChevronRight, Plus } from "lucide-solid";
 import { prStore } from "../../store/prStore";
 import { settingsStore } from "../../store/settingsStore";
 import type { PRFile, PRReviewThread } from "../../types/github";
 import type { FileDiffSection } from "../../utils/unifiedDiff";
+import {
+  getLargeDiffGuard,
+  shouldSkipSyntaxHighlight,
+} from "../../utils/largeDiffGuard";
 import { FileIcon } from "../common/FileIcon";
 import { DiffInlineRow } from "../repository/diff/DiffInlineRow";
 import { DiffSplitRow } from "../repository/diff/DiffSplitRow";
+import { LargeDiffPlaceholder } from "../repository/diff/LargeDiffPlaceholder";
 import { PrInlineCommentThread } from "./PrInlineCommentThread";
 import { prCheckbox, prErrorText } from "./prControls";
 
@@ -33,8 +46,24 @@ export const PrFileDiff: Component<FileReviewProps> = (props) => {
   const [saving, setSaving] = createSignal(false);
   const [error, setError] = createSignal("");
   const [composer, setComposer] = createSignal<string>();
+  const [forceLoaded, setForceLoaded] = createSignal(false);
+  const [confirmingLoad, setConfirmingLoad] = createSignal(false);
   let composerTrigger: HTMLButtonElement | undefined;
+  const guard = createMemo(() =>
+    getLargeDiffGuard(props.file.path, props.section?.lines.length ?? 0),
+  );
+  const isBlocked = () => guard().isGuarded && !forceLoaded();
+  createEffect(
+    on(
+      () => props.expanded,
+      (expanded) => {
+        if (!expanded) setConfirmingLoad(false);
+      },
+      { defer: true },
+    ),
+  );
   const rows = createMemo(() => {
+    if (!props.expanded || isBlocked()) return [];
     let hunk = -1;
     return (props.section?.lines ?? [])
       .filter(
@@ -135,6 +164,11 @@ export const PrFileDiff: Component<FileReviewProps> = (props) => {
             {props.file.path}
           </span>
         </button>
+        <Show when={guard().isGuarded}>
+          <span class="shrink-0 rounded bg-theme-modified-bg px-1.5 py-0.5 text-[10px] font-medium text-theme-modified">
+            {guard().label} · {guard().lineCount.toLocaleString()} lines
+          </span>
+        </Show>
         <span
           class="shrink-0 font-mono text-meta tabular-nums text-theme-added"
           aria-label={`${props.file.additions} additions`}
@@ -169,15 +203,31 @@ export const PrFileDiff: Component<FileReviewProps> = (props) => {
       </Show>
       <Show when={props.expanded}>
         <Show
-          when={rows().length}
+          when={!isBlocked()}
           fallback={
-            <p class="px-3 py-2 text-meta text-theme-muted">
-              No textual diff available.
-            </p>
+            <LargeDiffPlaceholder
+              filePath={props.file.path}
+              guard={guard()}
+              confirming={confirmingLoad()}
+              onRequestLoad={() => setConfirmingLoad(true)}
+              onConfirmLoad={() => {
+                setForceLoaded(true);
+                setConfirmingLoad(false);
+              }}
+              onCancelConfirm={() => setConfirmingLoad(false)}
+            />
           }
         >
-          <div class="select-text">
-            <For each={rows()}>
+          <Show
+            when={rows().length}
+            fallback={
+              <p class="px-3 py-2 text-meta text-theme-muted">
+                No textual diff available.
+              </p>
+            }
+          >
+            <div class="select-text">
+              <For each={rows()}>
               {({ row, hunk }) => {
                 const lineOnSide = (side: Side) =>
                   side === "LEFT" ? row.oldLineNo : row.newLineNo;
@@ -216,6 +266,7 @@ export const PrFileDiff: Component<FileReviewProps> = (props) => {
                             hunkNum={hunk}
                             totalHunks={totalHunks()}
                             wordWrap={settingsStore.settings().wordWrap}
+                            plainText={shouldSkipSyntaxHighlight(rows().length)}
                             leftGutter={
                               props.canComment ? gutter("LEFT") : undefined
                             }
@@ -229,6 +280,7 @@ export const PrFileDiff: Component<FileReviewProps> = (props) => {
                           item={row}
                           filePath={props.file.path}
                           wordWrap={settingsStore.settings().wordWrap}
+                          plainText={shouldSkipSyntaxHighlight(rows().length)}
                           leftGutter={
                             props.canComment ? gutter("LEFT") : undefined
                           }
@@ -277,6 +329,7 @@ export const PrFileDiff: Component<FileReviewProps> = (props) => {
               }}
             </For>
           </div>
+          </Show>
         </Show>
         <Show when={anchors().unplaced.length}>
           <h3 class="px-3 py-2 text-meta font-semibold text-theme-muted">

@@ -7,6 +7,7 @@ interface DiffSplitRowProps {
   pair?: SplitDiffRow;
   filePath: string;
   wordWrap?: boolean;
+  plainText?: boolean;
   leftGutter?: JSX.Element;
   rightGutter?: JSX.Element;
 }
@@ -48,13 +49,13 @@ export const DiffSplitRow: Component<DiffSplitRowProps> = (props) => {
 
   const highlightedLeft = createMemo(() => {
     const l = leftLine();
-    if (!l) return "";
+    if (!l || props.plainText) return "";
     return highlightCode(l.line.slice(1), props.filePath);
   });
 
   const highlightedRight = createMemo(() => {
     const r = rightLine();
-    if (!r) return "";
+    if (!r || props.plainText) return "";
     // Avoid highlighting identical context lines twice.
     if (r === leftLine()) return highlightedLeft();
     return highlightCode(r.line.slice(1), props.filePath);
@@ -110,7 +111,11 @@ export const DiffSplitRow: Component<DiffSplitRowProps> = (props) => {
             " "
           )}
         </span>
-        <pre class={codeClass()} innerHTML={highlightedLeft()} />
+        {props.plainText ? (
+          <pre class={codeClass()}>{left ? left.line.slice(1) : ""}</pre>
+        ) : (
+          <pre class={codeClass()} innerHTML={highlightedLeft()} />
+        )}
       </div>
 
       {/* Right Column: New Version */}
@@ -134,7 +139,11 @@ export const DiffSplitRow: Component<DiffSplitRowProps> = (props) => {
             " "
           )}
         </span>
-        <pre class={codeClass()} innerHTML={highlightedRight()} />
+        {props.plainText ? (
+          <pre class={codeClass()}>{right ? right.line.slice(1) : ""}</pre>
+        ) : (
+          <pre class={codeClass()} innerHTML={highlightedRight()} />
+        )}
       </div>
     </div>
   );

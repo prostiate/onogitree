@@ -1,11 +1,24 @@
-import { Component, createMemo, For, Show } from "solid-js";
+import {
+  Component,
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  on,
+  Show,
+} from "solid-js";
 import { ChevronRight, ChevronDown } from "lucide-solid";
 import {
   pairSplitDiffRows,
   type FileDiffSection,
 } from "../../../utils/unifiedDiff";
+import {
+  getLargeDiffGuard,
+  shouldSkipSyntaxHighlight,
+} from "../../../utils/largeDiffGuard";
 import { DiffInlineRow } from "./DiffInlineRow";
 import { DiffSplitRow } from "./DiffSplitRow";
+import { LargeDiffPlaceholder } from "./LargeDiffPlaceholder";
 import { FileIcon } from "../../common/FileIcon";
 
 interface DiffFileAccordionProps {
@@ -39,7 +52,37 @@ function isNoiseHeader(line: string, type: string): boolean {
 }
 
 export const DiffFileAccordion: Component<DiffFileAccordionProps> = (props) => {
+  const [forceLoaded, setForceLoaded] = createSignal(false);
+  const [confirmingLoad, setConfirmingLoad] = createSignal(false);
+
+  const guard = createMemo(() =>
+    getLargeDiffGuard(props.section.filePath, props.section.lines.length),
+  );
+  const isBlocked = () => guard().isGuarded && !forceLoaded();
+
+  // Reset per-file confirmation when switching files or collapsing the accordion.
+  createEffect(
+    on(
+      () => props.section.id,
+      () => {
+        setForceLoaded(false);
+        setConfirmingLoad(false);
+      },
+      { defer: true },
+    ),
+  );
+  createEffect(
+    on(
+      () => props.isCollapsed,
+      (collapsed) => {
+        if (collapsed) setConfirmingLoad(false);
+      },
+      { defer: true },
+    ),
+  );
+
   const visibleLines = createMemo(() => {
+    if (props.isCollapsed || isBlocked()) return [];
     const cleaned = props.section.lines.filter(
       (l) => !isNoiseHeader(l.line, l.type),
     );
@@ -82,6 +125,9 @@ export const DiffFileAccordion: Component<DiffFileAccordionProps> = (props) => {
   const splitRows = createMemo(() =>
     props.viewLayout === "split" ? pairSplitDiffRows(visibleLines()) : [],
   );
+  const plainText = createMemo(() =>
+    shouldSkipSyntaxHighlight(visibleLines().length),
+  );
 
   return (
     <div
@@ -113,6 +159,11 @@ export const DiffFileAccordion: Component<DiffFileAccordionProps> = (props) => {
         </div>
 
         <div class="flex items-center gap-2 font-mono text-[11px] tabular-nums flex-shrink-0">
+          <Show when={guard().isGuarded}>
+            <span class="px-1.5 py-0.5 bg-theme-modified-bg text-theme-modified font-sans text-[10px] font-medium rounded">
+              {guard().label} · {guard().lineCount.toLocaleString()} lines
+            </span>
+          </Show>
           <Show when={props.section.additions > 0}>
             <span class="px-1.5 py-0.5 bg-theme-added-bg text-theme-added font-semibold rounded">
               +{props.section.additions}
@@ -129,29 +180,51 @@ export const DiffFileAccordion: Component<DiffFileAccordionProps> = (props) => {
       {/* File Diff Content */}
       <Show when={!props.isCollapsed}>
         <Show
-          when={props.viewLayout === "inline"}
+          when={!isBlocked()}
           fallback={
+            <LargeDiffPlaceholder
+              filePath={props.section.filePath}
+              guard={guard()}
+              confirming={confirmingLoad()}
+              onRequestLoad={() => setConfirmingLoad(true)}
+              onConfirmLoad={() => {
+                setForceLoaded(true);
+                setConfirmingLoad(false);
+              }}
+              onCancelConfirm={() => setConfirmingLoad(false)}
+            />
+          }
+        >
+          <Show
+            when={props.viewLayout === "inline"}
+            fallback={
+              <div>
+                <For each={splitRows()}>
+                  {(pair) => (
+                    <DiffSplitRow
+                      pair={pair}
+                      filePath={props.section.filePath}
+                      plainText={plainText()}
+                    />
+                  )}
+                </For>
+              </div>
+            }
+          >
             <div>
-              <For each={splitRows()}>
-                {(pair) => (
-                  <DiffSplitRow pair={pair} filePath={props.section.filePath} />
+              <For each={visibleLines()}>
+                {(item) => (
+                  <DiffInlineRow
+                    item={item}
+                    hunkNum={hunkMeta().indexById.get(item.id) ?? 0}
+                    totalHunks={hunkMeta().total}
+                    filePath={props.section.filePath}
+                    plainText={plainText()}
+                  />
                 )}
               </For>
             </div>
-          }
-        >
-          <div>
-            <For each={visibleLines()}>
-              {(item) => (
-                <DiffInlineRow
-                  item={item}
-                  hunkNum={hunkMeta().indexById.get(item.id) ?? 0}
-                  totalHunks={hunkMeta().total}
-                  filePath={props.section.filePath}
-                />
-              )}
-            </For>
-          </div>
+          </Show>
         </Show>
       </Show>
     </div>
