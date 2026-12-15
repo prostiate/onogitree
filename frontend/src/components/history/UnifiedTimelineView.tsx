@@ -1,4 +1,11 @@
-import { createEffect, For, onMount, Show, type Component } from "solid-js";
+import {
+  createEffect,
+  For,
+  onCleanup,
+  onMount,
+  Show,
+  type Component,
+} from "solid-js";
 import { createVirtualizer } from "@tanstack/solid-virtual";
 import type { MultiRepoCommit } from "../../types/git";
 import { HistoryCommitRow } from "./HistoryCommitRow";
@@ -29,12 +36,30 @@ export const UnifiedTimelineView: Component<UnifiedTimelineViewProps> = (
       return props.commits.length;
     },
     getScrollElement: () => viewport ?? null,
-    estimateSize: () => 60,
+    estimateSize: () => 64,
     getItemKey: (index) => {
       const commit = props.commits[index];
       return JSON.stringify([commit?.repoPath, commit?.hash]);
     },
     overscan: 8,
+  });
+
+  onMount(() => {
+    if (!viewport || typeof ResizeObserver === "undefined") return;
+    let rafId = 0;
+    let lastWidth = viewport.clientWidth;
+    const observer = new ResizeObserver((entries) => {
+      const nextWidth = entries[0]?.contentRect.width ?? 0;
+      if (Math.abs(nextWidth - lastWidth) < 1) return;
+      lastWidth = nextWidth;
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => virtualizer.measure());
+    });
+    observer.observe(viewport);
+    onCleanup(() => {
+      cancelAnimationFrame(rafId);
+      observer.disconnect();
+    });
   });
 
   createEffect(() => {
@@ -59,32 +84,28 @@ export const UnifiedTimelineView: Component<UnifiedTimelineViewProps> = (
         style={{ height: `${virtualizer.getTotalSize()}px` }}
       >
         <For each={virtualizer.getVirtualItems()}>
-          {(item) => {
-            let row!: HTMLDivElement;
-            // The virtualizer reads data-index and the mounted row's height.
-            onMount(() => virtualizer.measureElement(row));
-
-            return (
-              <div
-                data-index={item.index}
-                ref={row}
-                class="absolute left-0 top-0 w-full"
-                style={{ transform: `translateY(${item.start}px)` }}
-              >
-                <Show when={props.commits[item.index]}>
-                  {(commit) => (
-                    <HistoryCommitRow
-                      commit={commit()}
-                      showRepo
-                      selected={props.isSelected(commit())}
-                      onSelect={(trigger) => props.onSelect(commit(), trigger)}
-                      onContextMenu={props.onContextMenu}
-                    />
-                  )}
-                </Show>
-              </div>
-            );
-          }}
+          {(item) => (
+            <div
+              data-index={item.index}
+              ref={(el) => {
+                if (el) virtualizer.measureElement(el);
+              }}
+              class="absolute left-0 top-0 w-full"
+              style={{ transform: `translateY(${item.start}px)` }}
+            >
+              <Show when={props.commits[item.index]}>
+                {(commit) => (
+                  <HistoryCommitRow
+                    commit={commit()}
+                    showRepo
+                    selected={props.isSelected(commit())}
+                    onSelect={(trigger) => props.onSelect(commit(), trigger)}
+                    onContextMenu={props.onContextMenu}
+                  />
+                )}
+              </Show>
+            </div>
+          )}
         </For>
       </div>
     </div>
