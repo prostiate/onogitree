@@ -20,21 +20,22 @@
 
 | Area | What You Get |
 | :--- | :--- |
-| **Multi-Repo Workspaces** | VS Code-style **Workspace Switcher** with **Save Workspace As**, **New / Rename / Delete / Close Workspace**, Welcome screen, portable **`.onogitree-workspace`** export/import, checkboxes, live dirty/ahead/behind telemetry, and persisted UI layout across restarts. |
-| **Parallel Batch Git** | Non-blocking **Pull All**, **Fetch All**, and **Push All** using Go goroutine worker pools, plus a **Batch Push Review Modal** so nothing is pushed blind. |
+| **Multi-Repo Workspaces** | VS Code-style **Workspace Switcher** with **Save Workspace As**, **New / Rename / Delete / Close Workspace**, Welcome screen, portable **`.onogitree-workspace`** export/import, native multi-folder selection (`Ctrl/Shift+Click` on Linux, `Cmd/Shift+Click` on macOS), concurrent repo status polling, checkboxes, live dirty/ahead/behind telemetry, and persisted UI layout across restarts. |
+| **VS Code-Style Repo Context Menu** | Right-click any repository for **Pull**, **Push**, **Checkout to...**, **Fetch**, and full submenus for **Commit** (Undo Last Commit, Abort Rebase), **Changes** (Stage / Unstage / Discard All), **Pull, Push** (Sync, Sync Rebase, Pull Rebase, Push Force, Fetch Prune / All Remotes), **Branch** (Checkout, Create, Publish), **Stash** (Stash, Include Untracked, Staged, Apply, Pop, Drop All), and **Tags** (Push Tags). |
+| **Parallel Batch Git** | Non-blocking **Pull All**, **Fetch All**, and **Push All** using Go goroutine worker pools, chunked batch discards, read/write per-repo locking, and a **Batch Push Review Modal** so nothing is pushed blind. |
 | **Unified & Grouped History** | Consistent **Timeline** and **Grouped** commit views for single or multiple repos with `25 / 50 / 100` commit limit toggle, **Current / All branches** scope (excluding hidden tool refs, showing branch pills), searchable repo filter, double-click commit to open diff tab, and an inline **Commit Diff Inspector** with **Scroll to commit**, **Maximize**, and **Move to New Tab**. |
 | **VS Code-Style Tabs & Splits** | Unlimited 4-way recursive splits (**Left / Right / Up / Down** via drag-and-drop overlays or right-click on the split button), preview tabs (*italic* on single-click, double-click to pin), right-click tab menus, and `Ctrl+Tab` / `Ctrl+Shift+Tab` / `Ctrl+1..9` navigation. |
-| **Clean Diff Viewer** | Paired side-by-side and inline diff layouts, Dark+ / GitHub Light syntax highlighting, sticky file headers, **Move to top** button, in-diff search, **Collapse Unchanged**, merge commit diff support, and a collapsible resizable file tree (click again or **Show all** to clear single-file filter). |
+| **Clean Diff Viewer** | Paired side-by-side and inline diff layouts, Dark+ / GitHub Light syntax highlighting, single-pass parsing with virtualized rendering for large diffs, sticky file headers, **Move to top** button, in-diff search, **Collapse Unchanged**, merge commit diff support, and a collapsible resizable file tree (click again or **Show all** to clear single-file filter). |
 | **GitHub PR Review Hub** | Cross-repo PR list with live Activity Rail badge, CI status, conversation, GitHub-synced **Viewed** checkboxes, inline review comments, **Resolve / Unresolve** threads, Submit Review, local PR checkout, and **Merge / Squash / Rebase** (powered by your local `gh` CLI). |
 | **AI Commit Messages** | Uses your local authenticated `claude`, `codex`, or `agy` CLI subscriptions (zero API keys) with fast, low-cost default models (`claude-haiku-5-5`, `gpt-6-luna`, `gemini-4-hydrogen`), **Quick** & **In-Depth** modes, and fully configurable providers, models, diff cap, and prompts in **Settings -> AI**. |
-| **Code Explorer & Search/Replace** | Multi-repo file browser with per-repo **Expand 1 Level**, **Expand All**, and **Collapse All** controls, `Ctrl+P` Quick Open, and VS Code-style cross-repo **Search & Replace** (`Ctrl+Shift+F`, Case / Whole Word / Regex / Globs) with jump-to-line. |
+| **Code Explorer & Search/Replace** | Multi-repo file browser with per-repo **Expand 1 Level**, **Expand All**, and **Collapse All** controls, `Ctrl+P` Quick Open, and concurrent cross-repo **Search & Replace** (`Ctrl+Shift+F`, Case / Whole Word / Regex / Globs) with jump-to-line. |
 | **Themes & Output Console** | Warm Dark & Focus Light themes (`Ctrl+Shift+L`) with Ocean/Carbon/Warm Sand/Slate presets, plus a resizable bottom **Output Console** (`Ctrl+\``) streaming live Git command logs and runtime diagnostics. |
 
 ---
 
 ## Supported Platforms & How to Run
 
-OnoGitTree runs natively on **Linux**, **Windows 10 / 11**, and **macOS** (via Wails v2 using WebKitGTK on Linux, WebView2 on Windows, and WKWebView on macOS).
+OnoGitTree runs natively on **Linux (Ubuntu/Debian)**, **Windows 10 / 11 (x64 & ARM64)**, and **macOS (Apple Silicon & Intel)** via Wails v2 (WebKitGTK on Linux, WebView2 on Windows, WKWebView on macOS), with silent background CLI execution (no console window flashing on Windows) and OS-native config storage (`%AppData%\onogitree` on Windows, `~/.config/onogitree` on Linux and macOS).
 
 ### Common Prerequisites (All Platforms)
 - [Go 1.24+](https://go.dev/dl/)
@@ -73,18 +74,18 @@ Windows 11 includes Microsoft Edge WebView2 by default; on Windows 10 install th
 git clone https://github.com/prostiate/onogitree.git
 cd onogitree
 
-# 2. Build frontend & native Windows .exe
+# 2. Build frontend & native Windows .exe (-s skips duplicate frontend build)
 cd frontend
 pnpm install
 pnpm build
 cd ..
-wails build
+wails build -s
 
 # 3. Run
 .\build\bin\onogitree.exe
 ```
 
-*(For live development with HMR on Windows, run `wails dev` from the repository root.)*
+*(With Git Bash / Make installed, you can also run `make build-windows` or `make build-windows-arm64`. For live development with HMR, run `wails dev` from the repository root.)*
 
 ### macOS (Apple Silicon & Intel)
 
@@ -95,15 +96,15 @@ Requires Xcode Command Line Tools (`xcode-select --install`).
 git clone https://github.com/prostiate/onogitree.git
 cd onogitree
 
-# 2. Build frontend & native macOS .app bundle
+# 2. Build frontend & native macOS .app bundle (or run `make build-macos` for universal)
 cd frontend && pnpm install && pnpm build && cd ..
-wails build
+wails build -s
 
 # 3. Launch
 open build/bin/onogitree.app
 ```
 
-*(For live development with HMR on macOS, run `wails dev` from the repository root.)*
+*(For live development with HMR on macOS, run `make dev` or `wails dev` from the repository root.)*
 
 ---
 
