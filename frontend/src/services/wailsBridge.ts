@@ -248,6 +248,19 @@ export const WailsBridge = {
     return "";
   },
 
+  async selectMultipleDirectories(
+    title: string = "Select Repository Folders",
+  ): Promise<string[]> {
+    try {
+      const dirs = await App.SelectMultipleDirectories(title);
+      return Array.isArray(dirs) ? dirs : [];
+    } catch (err) {
+      console.error("SelectMultipleDirectories error:", err);
+      const single = await this.selectDirectory(title);
+      return single ? [single] : [];
+    }
+  },
+
   async discardFiles(repoPath: string, files: string[]): Promise<void> {
     try {
       await App.DiscardFiles(repoPath, files);

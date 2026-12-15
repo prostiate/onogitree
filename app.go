@@ -409,6 +409,17 @@ func (a *App) SelectDirectory(title string) (string, error) {
 	})
 }
 
+// SelectMultipleDirectories opens a multi-directory chooser (Ctrl/Shift+Click on Linux via
+// zenity/kdialog, falling back to single-directory dialog on other platforms).
+func (a *App) SelectMultipleDirectories(title string) ([]string, error) {
+	if title == "" {
+		title = "Select Repository Folders"
+	}
+	return system.SelectMultipleDirectories(a.ctx, title, func() (string, error) {
+		return a.SelectDirectory(title)
+	})
+}
+
 // CheckCLIAuth checks if GitHub (gh) and GitLab (glab) CLIs are authenticated on the host.
 func (a *App) CheckCLIAuth() map[string]bool {
 	status := map[string]bool{
