@@ -1,4 +1,4 @@
-import { ClipboardCopy, ExternalLink, Search, WrapText } from "lucide-solid";
+import { ClipboardCopy, ExternalLink, Search, WrapText } from "../../icons";
 import { createSignal, Show, type Component } from "solid-js";
 import { explorerBridge } from "../../services/explorerBridge";
 import { repoStore } from "../../store/repoStore";

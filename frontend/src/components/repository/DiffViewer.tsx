@@ -15,10 +15,13 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   RotateCcw,
-} from "lucide-solid";
+} from "../../icons";
 import { repoStore, type DiffSelection } from "../../store/repoStore";
 import { settingsStore } from "../../store/settingsStore";
-import { parseUnifiedDiff } from "../../utils/unifiedDiff";
+import {
+  parseUnifiedDiff,
+  type FileDiffSection,
+} from "../../utils/unifiedDiff";
 import { getLargeDiffGuard } from "../../utils/largeDiffGuard";
 import { DiffFileAccordion } from "./diff/DiffFileAccordion";
 import { DiffHeader } from "./diff/DiffHeader";
@@ -66,6 +69,10 @@ interface DiffViewerProps {
 
 export const DiffViewer: Component<DiffViewerProps> = (props) => {
   const [diffContent, setDiffContent] = createSignal<string>("");
+  // Parsed once per loaded diff; never re-derived from diffContent.
+  const [rawFileSections, setRawFileSections] = createSignal<FileDiffSection[]>(
+    [],
+  );
   const [isLoadingDiff, setIsLoadingDiff] = createSignal<boolean>(false);
   const [diffError, setDiffError] = createSignal<string | null>(null);
   const [copied, setCopied] = createSignal<boolean>(false);
@@ -108,6 +115,7 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
       const currentReq = ++requestId;
       setDiffError(null);
       setDiffContent("");
+      setRawFileSections([]);
       setCurrentHunkIndex(0);
       if (!target) {
         setIsLoadingDiff(false);
@@ -136,7 +144,10 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
           );
           if (parsed.length > 1) {
             for (const section of parsed) {
-              if (getLargeDiffGuard(section.filePath, section.lines.length).isGuarded) {
+              if (
+                getLargeDiffGuard(section.filePath, section.lines.length)
+                  .isGuarded
+              ) {
                 initialCollapsed.add(section.id);
               }
             }
@@ -144,6 +155,7 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
           batch(() => {
             setCollapsedFileIds(initialCollapsed);
             setDiffContent(content);
+            setRawFileSections(parsed);
             setIsLoadingDiff(false);
           });
         }
@@ -159,14 +171,6 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
       }
     }),
   );
-
-  const rawFileSections = createMemo(() => {
-    const path = selectedDiff()?.filePath;
-    return parseUnifiedDiff(
-      diffContent(),
-      path === "__ALL__" ? undefined : path,
-    );
-  });
 
   const renderedFiles = createMemo(() => {
     const q = (props.searchQuery ?? "").trim().toLowerCase();
@@ -349,17 +353,22 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
                     </div>
                   }
                 >
-                  <For each={renderedFiles()}>
-                    {(section) => (
-                      <DiffFileAccordion
-                        section={section}
-                        isCollapsed={collapsedFileIds().has(section.id)}
-                        viewLayout={viewLayout()}
-                        collapseUnchanged={collapseUnchanged()}
-                        onToggleCollapse={() => toggleFileCollapse(section.id)}
-                      />
-                    )}
-                  </For>
+                  <div class="space-y-3">
+                    <For each={renderedFiles()}>
+                      {(section) => (
+                        <DiffFileAccordion
+                          section={section}
+                          isCollapsed={collapsedFileIds().has(section.id)}
+                          viewLayout={viewLayout()}
+                          collapseUnchanged={collapseUnchanged()}
+                          onToggleCollapse={() =>
+                            toggleFileCollapse(section.id)
+                          }
+                          scrollElement={() => body}
+                        />
+                      )}
+                    </For>
+                  </div>
                 </Show>
               </Show>
             </Show>

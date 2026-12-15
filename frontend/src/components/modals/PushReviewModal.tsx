@@ -1,4 +1,11 @@
-import { Component, createSignal, createEffect, createMemo, For, Show } from "solid-js";
+import {
+  Component,
+  createSignal,
+  createEffect,
+  createMemo,
+  For,
+  Show,
+} from "solid-js";
 import {
   X,
   ArrowUpFromLine,
@@ -7,7 +14,7 @@ import {
   AlertCircle,
   RefreshCw,
   AlertTriangle,
-} from "lucide-solid";
+} from "../../icons";
 import { repoStore } from "../../store/repoStore";
 import { batchStore } from "../../store/batchStore";
 

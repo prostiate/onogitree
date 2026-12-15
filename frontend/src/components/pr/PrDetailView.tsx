@@ -1,5 +1,5 @@
 import { Tabs } from "@kobalte/core/tabs";
-import { ArrowRight, Check, CircleAlert, GitBranch } from "lucide-solid";
+import { ArrowRight, Check, CircleAlert, GitBranch } from "../../icons";
 import {
   Show,
   createSignal,

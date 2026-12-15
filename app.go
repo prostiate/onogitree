@@ -189,42 +189,30 @@ func (a *App) ToggleAutoFetchRepository(repoID string, enabled bool) error {
 
 // GetRepoStatus fetches the detailed Git status of a repository.
 func (a *App) GetRepoStatus(repoPath string) (*git.RepoStatus, error) {
-	out, err := a.runner.Run(a.ctx, repoPath, "status", "--porcelain=v2", "--branch")
-	if err != nil {
-		return nil, fmt.Errorf("failed to get status for %s: %w", repoPath, err)
-	}
-
-	status, err := a.parser.ParseStatus(repoPath, out)
-	if err != nil {
-		return nil, err
-	}
-
-	// Read last fetched relative time
-	if lastFetchOut, err := a.runner.Run(a.ctx, repoPath, "log", "-1", "--format=%cr", "FETCH_HEAD"); err == nil && len(lastFetchOut) > 0 {
-		status.LastFetchedAt = lastFetchOut
-	} else {
-		status.LastFetchedAt = "Never"
-	}
-
-	status.LastActivityUnix = git.ComputeLastActivityUnix(a.ctx, a.runner, repoPath, status.Files)
-
-	return status, nil
+	return git.GetRepoStatus(a.ctx, a.runner, a.parser, repoPath, false)
 }
 
-// RefreshAllRepositories scans and returns current statuses for all open repositories.
+// RefreshAllRepositories scans and returns current statuses for all open repositories concurrently.
 func (a *App) RefreshAllRepositories() ([]*git.RepoStatus, error) {
 	ws, err := a.GetActiveWorkspace()
 	if err != nil {
 		return nil, err
 	}
 
+	paths := make([]string, len(ws.Repos))
+	for i, r := range ws.Repos {
+		paths[i] = r.Path
+	}
+
+	raw := git.RefreshAllStatuses(a.ctx, a.runner, a.parser, paths, 8)
 	statuses := make([]*git.RepoStatus, 0, len(ws.Repos))
-	for _, r := range ws.Repos {
-		if s, err := a.GetRepoStatus(r.Path); err == nil {
-			s.IsPinned = r.IsPinned
-			s.AutoFetchEnabled = r.AutoFetch
-			statuses = append(statuses, s)
+	for i, s := range raw {
+		if s == nil {
+			continue
 		}
+		s.IsPinned = ws.Repos[i].IsPinned
+		s.AutoFetchEnabled = ws.Repos[i].AutoFetch
+		statuses = append(statuses, s)
 	}
 	return statuses, nil
 }
@@ -272,6 +260,7 @@ func (a *App) OpenPathInSystem(targetPath string) error {
 		cmd = exec.Command("open", targetPath)
 	case "windows":
 		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", targetPath)
+		system.ConfigureHiddenCommand(cmd)
 	default:
 		cmd = exec.Command("xdg-open", targetPath)
 	}
@@ -427,10 +416,14 @@ func (a *App) CheckCLIAuth() map[string]bool {
 		"glab": false,
 	}
 
-	if out, err := exec.Command("gh", "auth", "status").CombinedOutput(); err == nil || strings.Contains(string(out), "Logged in") {
+	ghCmd := exec.Command("gh", "auth", "status")
+	system.ConfigureHiddenCommand(ghCmd)
+	if out, err := ghCmd.CombinedOutput(); err == nil || strings.Contains(string(out), "Logged in") {
 		status["gh"] = true
 	}
-	if out, err := exec.Command("glab", "auth", "status").CombinedOutput(); err == nil || strings.Contains(string(out), "Logged in") {
+	glabCmd := exec.Command("glab", "auth", "status")
+	system.ConfigureHiddenCommand(glabCmd)
+	if out, err := glabCmd.CombinedOutput(); err == nil || strings.Contains(string(out), "Logged in") {
 		status["glab"] = true
 	}
 

@@ -1,5 +1,5 @@
 import { Component } from "solid-js";
-import { ShieldCheck } from "lucide-solid";
+import { ShieldCheck } from "../../../icons";
 import { settingsStore } from "../../../store/settingsStore";
 import { CustomSelect, SelectOption } from "../../common/CustomSelect";
 

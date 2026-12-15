@@ -1,5 +1,5 @@
 import { Component, For, Show } from "solid-js";
-import { Check } from "lucide-solid";
+import { Check } from "../../../icons";
 import {
   THEME_PRESETS,
   type ThemePresetId,

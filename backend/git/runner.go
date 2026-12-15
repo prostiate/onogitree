@@ -31,14 +31,22 @@ type Runner interface {
 	RunBatch(ctx context.Context, repoPath string, args ...string) (string, error)
 }
 
-// CommandRunner executes system Git CLI commands with mutex protection and timeout management.
+// QuietRunner is an optional extension for runners that support silent background polling
+// without flooding the interactive command console or disk log on success.
+type QuietRunner interface {
+	RunQuiet(ctx context.Context, repoPath string, args ...string) (string, error)
+}
+
+// CommandRunner executes system Git CLI commands with read/write lock protection and timeout management.
 type CommandRunner struct {
 	gitBinary string
 	locksMu   sync.Mutex
-	repoLocks map[string]*sync.Mutex
+	repoLocks map[string]*sync.RWMutex
 
-	logsMu sync.RWMutex
-	logs   []GitCommandLog
+	logsMu   sync.RWMutex
+	logs     [maxCommandLogs]GitCommandLog
+	logHead  int // index of next write
+	logCount int
 }
 
 const maxCommandLogs = 150
@@ -50,40 +58,95 @@ func NewCommandRunner(gitBinary string) *CommandRunner {
 	}
 	return &CommandRunner{
 		gitBinary: gitBinary,
-		repoLocks: make(map[string]*sync.Mutex),
-		logs:      make([]GitCommandLog, 0, maxCommandLogs),
+		repoLocks: make(map[string]*sync.RWMutex),
 	}
 }
 
-func (r *CommandRunner) getRepoLock(repoPath string) *sync.Mutex {
+func (r *CommandRunner) getRepoLock(repoPath string) *sync.RWMutex {
 	r.locksMu.Lock()
 	defer r.locksMu.Unlock()
 
 	lock, exists := r.repoLocks[repoPath]
 	if !exists {
-		lock = &sync.Mutex{}
+		lock = &sync.RWMutex{}
 		r.repoLocks[repoPath] = lock
 	}
 	return lock
 }
 
+// isReadOnlyGitCommand returns true when the Git invocation does not mutate
+// the repository index, working tree, refs, or config, allowing concurrent reads.
+func isReadOnlyGitCommand(args []string) bool {
+	if len(args) == 0 {
+		return false
+	}
+	// Skip leading global flags like --literal-pathspecs or -c key=val.
+	idx := 0
+	for idx < len(args) && strings.HasPrefix(args[idx], "-") {
+		if args[idx] == "--version" || args[idx] == "-v" {
+			return true
+		}
+		if args[idx] == "-c" || args[idx] == "-C" || args[idx] == "--git-dir" || args[idx] == "--work-tree" {
+			idx += 2
+			continue
+		}
+		idx++
+	}
+	if idx >= len(args) {
+		return false
+	}
+	switch args[idx] {
+	case "status", "log", "diff", "show", "ls-files", "rev-parse", "version", "check-ignore", "for-each-ref":
+		return true
+	case "branch":
+		for _, a := range args[idx+1:] {
+			if a == "-a" || a == "--all" || a == "-vv" || a == "--list" || a == "--show-current" || a == "-r" {
+				return true
+			}
+		}
+		return false
+	case "remote":
+		if idx+1 >= len(args) {
+			return true
+		}
+		switch args[idx+1] {
+		case "-v", "get-url", "show":
+			return true
+		}
+		return false
+	default:
+		return false
+	}
+}
+
 // Run executes a standard Git command on a repository.
 func (r *CommandRunner) Run(ctx context.Context, repoPath string, args ...string) (string, error) {
-	return r.execute(ctx, repoPath, false, args...)
+	return r.execute(ctx, repoPath, false, false, args...)
 }
 
 // RunBatch executes a Git command with non-interactive batch environment variables.
 func (r *CommandRunner) RunBatch(ctx context.Context, repoPath string, args ...string) (string, error) {
-	return r.execute(ctx, repoPath, true, args...)
+	return r.execute(ctx, repoPath, true, false, args...)
 }
 
-func (r *CommandRunner) execute(ctx context.Context, repoPath string, isBatch bool, args ...string) (string, error) {
+// RunQuiet executes a non-interactive background Git command without recording successful
+// poll noise into the command log buffer or disk log.
+func (r *CommandRunner) RunQuiet(ctx context.Context, repoPath string, args ...string) (string, error) {
+	return r.execute(ctx, repoPath, true, true, args...)
+}
+
+func (r *CommandRunner) execute(ctx context.Context, repoPath string, isBatch bool, quiet bool, args ...string) (string, error) {
 	startTime := time.Now()
 	cmdStr := fmt.Sprintf("git %s", strings.Join(args, " "))
 
 	lock := r.getRepoLock(repoPath)
-	lock.Lock()
-	defer lock.Unlock()
+	if isReadOnlyGitCommand(args) {
+		lock.RLock()
+		defer lock.RUnlock()
+	} else {
+		lock.Lock()
+		defer lock.Unlock()
+	}
 
 	// Default 30s timeout if context has no deadline
 	var cancel context.CancelFunc
@@ -93,6 +156,7 @@ func (r *CommandRunner) execute(ctx context.Context, repoPath string, isBatch bo
 	}
 
 	cmd := exec.CommandContext(ctx, r.gitBinary, args...)
+	system.ConfigureHiddenCommand(cmd)
 	if repoPath != "" {
 		cmd.Dir = repoPath
 	}
@@ -127,23 +191,23 @@ func (r *CommandRunner) execute(ctx context.Context, repoPath string, isBatch bo
 		}
 	}
 
-	// Record execution log in in-memory ring buffer
-	r.recordLog(GitCommandLog{
-		ID:         fmt.Sprintf("log-%d", time.Now().UnixNano()),
-		Timestamp:  startTime.Format(time.RFC3339),
-		RepoPath:   repoPath,
-		Command:    cmdStr,
-		DurationMs: duration,
-		Success:    finalErr == nil,
-		Stdout:     outStr,
-		Stderr:     errStr,
-		Error: func() string {
-			if finalErr != nil {
-				return finalErr.Error()
-			}
-			return ""
-		}(),
-	})
+	if !quiet || finalErr != nil {
+		errMsg := ""
+		if finalErr != nil {
+			errMsg = finalErr.Error()
+		}
+		r.recordLog(GitCommandLog{
+			ID:         fmt.Sprintf("log-%d", time.Now().UnixNano()),
+			Timestamp:  startTime.Format(time.RFC3339),
+			RepoPath:   repoPath,
+			Command:    cmdStr,
+			DurationMs: duration,
+			Success:    finalErr == nil,
+			Stdout:     outStr,
+			Stderr:     errStr,
+			Error:      errMsg,
+		})
+	}
 
 	if finalErr != nil {
 		return outStr, finalErr
@@ -153,7 +217,6 @@ func (r *CommandRunner) execute(ctx context.Context, repoPath string, isBatch bo
 }
 
 func (r *CommandRunner) recordLog(entry GitCommandLog) {
-	// 1. Write to persistent disk log file
 	fileLogger := system.GetDefaultLogger()
 	if entry.Success {
 		fileLogger.Log("INFO", entry.RepoPath, fmt.Sprintf("%s (%dms)", entry.Command, entry.DurationMs))
@@ -161,33 +224,36 @@ func (r *CommandRunner) recordLog(entry GitCommandLog) {
 		fileLogger.Log("ERROR", entry.RepoPath, fmt.Sprintf("%s (%dms) -> %s", entry.Command, entry.DurationMs, entry.Error))
 	}
 
-	// 2. In-memory ring buffer for UI console
 	r.logsMu.Lock()
-	defer r.logsMu.Unlock()
-
-	// Prepend newest log first
-	r.logs = append([]GitCommandLog{entry}, r.logs...)
-	if len(r.logs) > maxCommandLogs {
-		r.logs = r.logs[:maxCommandLogs]
+	r.logs[r.logHead] = entry
+	r.logHead = (r.logHead + 1) % maxCommandLogs
+	if r.logCount < maxCommandLogs {
+		r.logCount++
 	}
+	r.logsMu.Unlock()
 }
 
-// GetLogs returns the most recent Git command logs.
+// GetLogs returns the most recent Git command logs, newest first.
 func (r *CommandRunner) GetLogs(limit int) []GitCommandLog {
 	r.logsMu.RLock()
 	defer r.logsMu.RUnlock()
 
-	if limit <= 0 || limit > len(r.logs) {
-		limit = len(r.logs)
+	if limit <= 0 || limit > r.logCount {
+		limit = r.logCount
 	}
 	result := make([]GitCommandLog, limit)
-	copy(result, r.logs[:limit])
+	for i := range limit {
+		idx := (r.logHead - 1 - i + maxCommandLogs) % maxCommandLogs
+		result[i] = r.logs[idx]
+	}
 	return result
 }
 
 // ClearLogs clears all command history.
 func (r *CommandRunner) ClearLogs() {
 	r.logsMu.Lock()
-	defer r.logsMu.Unlock()
-	r.logs = make([]GitCommandLog, 0, maxCommandLogs)
+	r.logs = [maxCommandLogs]GitCommandLog{}
+	r.logHead = 0
+	r.logCount = 0
+	r.logsMu.Unlock()
 }

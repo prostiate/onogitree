@@ -60,3 +60,32 @@ func TestSearchAndReplaceWorkspace(t *testing.T) {
 		t.Fatalf("updated content = %q", string(updated))
 	}
 }
+
+func TestSearchWorkspace_ConcurrentDeterministicOrderAndCRLF(t *testing.T) {
+	repo := t.TempDir()
+	for _, name := range []string{"a.txt", "b.txt", "c.txt", "d.txt"} {
+		content := "first\r\nmatch_" + name + "\r\nmatch_again\r\n"
+		if err := os.WriteFile(filepath.Join(repo, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	res, err := SearchWorkspace(t.Context(), SearchRequest{
+		RepoPaths:     []string{repo},
+		Query:         "match_",
+		CaseSensitive: true,
+		MaxMatches:    5,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Truncated || len(res.Matches) != 5 {
+		t.Fatalf("got %d matches (truncated=%v), want 5 truncated matches", len(res.Matches), res.Truncated)
+	}
+	if res.Matches[0].RelPath != "a.txt" || res.Matches[0].Line != 2 || res.Matches[0].LineText != "match_a.txt" {
+		t.Fatalf("unexpected first match: %+v", res.Matches[0])
+	}
+	if res.Matches[2].RelPath != "b.txt" || res.Matches[4].RelPath != "c.txt" {
+		t.Fatalf("matches not in deterministic file order: %+v", res.Matches)
+	}
+}

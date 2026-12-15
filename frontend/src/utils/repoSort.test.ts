@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { RepoStatus } from "../types/git";
 import { sortRepositories } from "./repoSort";
 
-function makeRepo(overrides: Partial<RepoStatus> & { name: string }): RepoStatus {
+function makeRepo(
+  overrides: Partial<RepoStatus> & { name: string },
+): RepoStatus {
   return {
     id: overrides.name,
     path: `/repos/${overrides.name}`,
@@ -55,7 +57,12 @@ describe("sortRepositories", () => {
   it("sorts dirty-first by conflicts, dirty count, ahead/behind, then name", () => {
     const withConflict = [
       ...repos,
-      makeRepo({ name: "conflict-repo", hasConflicts: true, isDirty: true, changedFilesCount: 1 }),
+      makeRepo({
+        name: "conflict-repo",
+        hasConflicts: true,
+        isDirty: true,
+        changedFilesCount: 1,
+      }),
       makeRepo({ name: "ahead-repo", aheadCount: 3 }),
     ];
     const sorted = sortRepositories(withConflict, "dirty-first");

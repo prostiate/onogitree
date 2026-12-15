@@ -1,11 +1,5 @@
 import { Component, createSignal, Show } from "solid-js";
-import {
-  AlertTriangle,
-  X,
-  Copy,
-  Check,
-  Terminal,
-} from "lucide-solid";
+import { AlertTriangle, X, Copy, Check, Terminal } from "../../icons";
 import { repoStore, AppErrorDetail } from "../../store/repoStore";
 
 interface ErrorDialogProps {
@@ -25,19 +19,31 @@ export const ErrorDialog: Component<ErrorDialogProps> = (props) => {
 
   const parseGitLabHints = (text: string): string | null => {
     const lower = text.toLowerCase();
-    if (lower.includes("protected branch") || lower.includes("not allowed to push")) {
+    if (
+      lower.includes("protected branch") ||
+      lower.includes("not allowed to push")
+    ) {
       return "GitLab Protected Branch: You do not have permission to push directly to this protected branch. Create a feature branch and submit a Merge Request (MR).";
     }
-    if (lower.includes("permission denied (publickey)") || lower.includes("access denied")) {
+    if (
+      lower.includes("permission denied (publickey)") ||
+      lower.includes("access denied")
+    ) {
       return "SSH Authentication Error: Your SSH key is missing or not authorized on GitLab/GitHub. Verify ssh-add -l or test with ssh -T git@gitlab.com.";
     }
     if (lower.includes("pre-receive hook declined")) {
       return "GitLab Pre-Receive Hook Declined: The remote GitLab repository rejected this push (e.g., commit message rules, secret detection, or branch rules).";
     }
-    if (lower.includes("no upstream branch") || lower.includes("set-upstream")) {
+    if (
+      lower.includes("no upstream branch") ||
+      lower.includes("set-upstream")
+    ) {
       return "No Upstream Branch: The branch has not been pushed to remote before. OnoGitTree will configure --set-upstream origin automatically.";
     }
-    if (lower.includes("authentication failed") || lower.includes("invalid credentials")) {
+    if (
+      lower.includes("authentication failed") ||
+      lower.includes("invalid credentials")
+    ) {
       return "HTTPS Authentication Failed: Personal Access Token (PAT) or credentials are invalid/expired.";
     }
     return null;
@@ -46,7 +52,9 @@ export const ErrorDialog: Component<ErrorDialogProps> = (props) => {
   return (
     <Show when={error()}>
       {(err) => {
-        const hint = parseGitLabHints(err().message + " " + (err().stderr || ""));
+        const hint = parseGitLabHints(
+          err().message + " " + (err().stderr || ""),
+        );
 
         return (
           <div

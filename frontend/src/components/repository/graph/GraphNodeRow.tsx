@@ -1,5 +1,5 @@
 import { Component, Show } from "solid-js";
-import { FileDiff, ChevronRight } from "lucide-solid";
+import { FileDiff, ChevronRight } from "../../../icons";
 import { repoStore } from "../../../store/repoStore";
 import { CommitSummary } from "../../../types/git";
 import { RefBadgePills } from "../../common/RefBadgePills";
@@ -18,8 +18,7 @@ interface GraphNodeRowProps {
 
 export const GraphNodeRow: Component<GraphNodeRowProps> = (props) => {
   const commit = () => props.node.commit;
-  const isExpanded = () =>
-    repoStore.expandedCommitHashes().has(commit().hash);
+  const isExpanded = () => repoStore.expandedCommitHashes().has(commit().hash);
 
   return (
     <div

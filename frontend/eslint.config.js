@@ -36,6 +36,32 @@ export default [
         },
       ],
       "no-undef": "off",
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "lucide-solid",
+              message:
+                "Import icons from src/icons.ts so Vite and tsc skip the 1,700-module lucide-solid barrel.",
+            },
+          ],
+          patterns: [
+            {
+              group: ["lucide-solid/*"],
+              message:
+                "Re-export the icon from src/icons.ts and import it from there.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The icon entry point is the only place allowed to touch lucide-solid.
+    files: ["src/icons.ts"],
+    rules: {
+      "no-restricted-imports": "off",
     },
   },
 ];

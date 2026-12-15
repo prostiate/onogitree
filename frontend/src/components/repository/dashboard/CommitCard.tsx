@@ -1,5 +1,5 @@
 import { Component, Show } from "solid-js";
-import { User, Calendar, ChevronRight } from "lucide-solid";
+import { User, Calendar, ChevronRight } from "../../../icons";
 import { repoStore } from "../../../store/repoStore";
 import { CommitSummary } from "../../../types/git";
 import { CommitDetailsPanel } from "./CommitDetailsPanel";

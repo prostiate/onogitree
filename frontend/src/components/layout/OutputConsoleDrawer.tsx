@@ -19,9 +19,10 @@ import {
   Terminal,
   Trash2,
   X,
-} from "lucide-solid";
+} from "../../icons";
 import { WailsBridge } from "../../services/wailsBridge";
 import type { GitCommandLog } from "../../types/git";
+import { mergeStableById } from "../../utils/stableById";
 
 interface OutputConsoleDrawerProps {
   isOpen: boolean;
@@ -47,7 +48,7 @@ export const OutputConsoleDrawer: Component<OutputConsoleDrawerProps> = (
     setIsLoading(true);
     try {
       const items = await WailsBridge.getGitCommandLogs(150);
-      setLogs(items);
+      setLogs((prev) => mergeStableById(prev, items));
     } finally {
       setIsLoading(false);
     }

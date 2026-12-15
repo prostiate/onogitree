@@ -7,7 +7,7 @@ import {
   on,
   type Component,
 } from "solid-js";
-import { ChevronDown, ChevronRight, Plus } from "lucide-solid";
+import { ChevronDown, ChevronRight, Plus } from "../../icons";
 import { prStore } from "../../store/prStore";
 import { settingsStore } from "../../store/settingsStore";
 import type { PRFile, PRReviewThread } from "../../types/github";
@@ -228,43 +228,59 @@ export const PrFileDiff: Component<FileReviewProps> = (props) => {
           >
             <div class="select-text">
               <For each={rows()}>
-              {({ row, hunk }) => {
-                const lineOnSide = (side: Side) =>
-                  side === "LEFT" ? row.oldLineNo : row.newLineNo;
-                const gutter = (side: Side) => {
-                  const line = lineOnSide(side);
-                  if (line === undefined)
-                    return <span class="w-5 shrink-0" aria-hidden="true" />;
-                  const key = anchorKey({ side, line });
+                {({ row, hunk }) => {
+                  const lineOnSide = (side: Side) =>
+                    side === "LEFT" ? row.oldLineNo : row.newLineNo;
+                  const gutter = (side: Side) => {
+                    const line = lineOnSide(side);
+                    if (line === undefined)
+                      return <span class="w-5 shrink-0" aria-hidden="true" />;
+                    const key = anchorKey({ side, line });
+                    return (
+                      <button
+                        type="button"
+                        aria-label={`Comment on ${side === "LEFT" ? "old" : "new"} line ${line}`}
+                        title={`Comment on ${side === "LEFT" ? "old" : "new"} line ${line}`}
+                        aria-expanded={composer() === key}
+                        class="grid size-5 shrink-0 place-items-center self-start rounded text-theme-muted opacity-0 hover:bg-theme-accent-soft hover:text-theme-accent focus-visible:opacity-100 group-hover/line:opacity-100 aria-expanded:opacity-100"
+                        onClick={(event) => {
+                          composerTrigger = event.currentTarget;
+                          setComposer(composer() === key ? undefined : key);
+                        }}
+                      >
+                        <Plus class="size-3.5" aria-hidden="true" />
+                      </button>
+                    );
+                  };
                   return (
-                    <button
-                      type="button"
-                      aria-label={`Comment on ${side === "LEFT" ? "old" : "new"} line ${line}`}
-                      title={`Comment on ${side === "LEFT" ? "old" : "new"} line ${line}`}
-                      aria-expanded={composer() === key}
-                      class="grid size-5 shrink-0 place-items-center self-start rounded text-theme-muted opacity-0 hover:bg-theme-accent-soft hover:text-theme-accent focus-visible:opacity-100 group-hover/line:opacity-100 aria-expanded:opacity-100"
-                      onClick={(event) => {
-                        composerTrigger = event.currentTarget;
-                        setComposer(composer() === key ? undefined : key);
-                      }}
-                    >
-                      <Plus class="size-3.5" aria-hidden="true" />
-                    </button>
-                  );
-                };
-                return (
-                  <>
-                    <div class="group/line">
-                      <Show
-                        when={
-                          settingsStore.settings().diffViewLayout === "split"
-                        }
-                        fallback={
-                          <DiffInlineRow
+                    <>
+                      <div class="group/line">
+                        <Show
+                          when={
+                            settingsStore.settings().diffViewLayout === "split"
+                          }
+                          fallback={
+                            <DiffInlineRow
+                              item={row}
+                              filePath={props.file.path}
+                              hunkNum={hunk}
+                              totalHunks={totalHunks()}
+                              wordWrap={settingsStore.settings().wordWrap}
+                              plainText={shouldSkipSyntaxHighlight(
+                                rows().length,
+                              )}
+                              leftGutter={
+                                props.canComment ? gutter("LEFT") : undefined
+                              }
+                              rightGutter={
+                                props.canComment ? gutter("RIGHT") : undefined
+                              }
+                            />
+                          }
+                        >
+                          <DiffSplitRow
                             item={row}
                             filePath={props.file.path}
-                            hunkNum={hunk}
-                            totalHunks={totalHunks()}
                             wordWrap={settingsStore.settings().wordWrap}
                             plainText={shouldSkipSyntaxHighlight(rows().length)}
                             leftGutter={
@@ -274,61 +290,49 @@ export const PrFileDiff: Component<FileReviewProps> = (props) => {
                               props.canComment ? gutter("RIGHT") : undefined
                             }
                           />
-                        }
-                      >
-                        <DiffSplitRow
-                          item={row}
-                          filePath={props.file.path}
-                          wordWrap={settingsStore.settings().wordWrap}
-                          plainText={shouldSkipSyntaxHighlight(rows().length)}
-                          leftGutter={
-                            props.canComment ? gutter("LEFT") : undefined
-                          }
-                          rightGutter={
-                            props.canComment ? gutter("RIGHT") : undefined
-                          }
-                        />
-                      </Show>
-                    </div>
-                    <For each={sides}>
-                      {(side) => (
-                        <Show when={lineOnSide(side)} keyed>
-                          {(line) => {
-                            const key = anchorKey({ side, line });
-                            return (
-                              <>
-                                <For each={anchors().byLine.get(key)}>
-                                  {renderThread}
-                                </For>
-                                <Show
-                                  when={composer() === key && props.canComment}
-                                >
-                                  <PrInlineCommentThread
-                                    target={{
-                                      path: props.file.path,
-                                      line,
-                                      side,
-                                    }}
-                                    pendingIds={props.pendingIds}
-                                    canComment
-                                    onCancel={() => {
-                                      if (composer() !== key) return;
-                                      setComposer(undefined);
-                                      composerTrigger?.focus();
-                                    }}
-                                  />
-                                </Show>
-                              </>
-                            );
-                          }}
                         </Show>
-                      )}
-                    </For>
-                  </>
-                );
-              }}
-            </For>
-          </div>
+                      </div>
+                      <For each={sides}>
+                        {(side) => (
+                          <Show when={lineOnSide(side)} keyed>
+                            {(line) => {
+                              const key = anchorKey({ side, line });
+                              return (
+                                <>
+                                  <For each={anchors().byLine.get(key)}>
+                                    {renderThread}
+                                  </For>
+                                  <Show
+                                    when={
+                                      composer() === key && props.canComment
+                                    }
+                                  >
+                                    <PrInlineCommentThread
+                                      target={{
+                                        path: props.file.path,
+                                        line,
+                                        side,
+                                      }}
+                                      pendingIds={props.pendingIds}
+                                      canComment
+                                      onCancel={() => {
+                                        if (composer() !== key) return;
+                                        setComposer(undefined);
+                                        composerTrigger?.focus();
+                                      }}
+                                    />
+                                  </Show>
+                                </>
+                              );
+                            }}
+                          </Show>
+                        )}
+                      </For>
+                    </>
+                  );
+                }}
+              </For>
+            </div>
           </Show>
         </Show>
         <Show when={anchors().unplaced.length}>

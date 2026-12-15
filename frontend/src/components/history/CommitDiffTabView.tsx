@@ -16,7 +16,7 @@ import {
   List,
   PanelLeft,
   Search,
-} from "lucide-solid";
+} from "../../icons";
 import { WailsBridge } from "../../services/wailsBridge";
 import { settingsStore } from "../../store/settingsStore";
 import type { WorkspaceCommitDiffTab } from "../../store/workspaceStore";

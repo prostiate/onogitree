@@ -6,7 +6,7 @@ import {
   PanelLeft,
   PanelRight,
   RotateCcw,
-} from "lucide-solid";
+} from "../../../icons";
 import {
   settingsStore,
   type SidebarSide,

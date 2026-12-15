@@ -161,7 +161,10 @@ const STYLE_OPEN_RE = /^\s*<style\b([^>]*)>/i;
 const STYLE_CLOSE_RE = /<\/style\s*>/i;
 const LANG_ATTR_RE = /\blang\s*=\s*["']?([a-z0-9_-]+)/i;
 
-function resolveEmbeddedLang(tagAttrs: string, kind: "script" | "style"): string {
+function resolveEmbeddedLang(
+  tagAttrs: string,
+  kind: "script" | "style",
+): string {
   const match = LANG_ATTR_RE.exec(tagAttrs);
   const raw = match?.[1]?.toLowerCase() ?? "";
   if (kind === "script") {

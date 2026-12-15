@@ -1,5 +1,5 @@
 import { createMemo, Show, type Component } from "solid-js";
-import { GitBranch } from "lucide-solid";
+import { GitBranch } from "../../icons";
 import type { MultiRepoCommit } from "../../types/git";
 import { RefBadgePills } from "../common/RefBadgePills";
 import { RepoHistoryPill } from "./RepoHistoryPill";

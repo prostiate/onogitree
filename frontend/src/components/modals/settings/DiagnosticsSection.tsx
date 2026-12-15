@@ -8,7 +8,7 @@ import {
   HardDrive,
   Cpu,
   Zap,
-} from "lucide-solid";
+} from "../../../icons";
 import { repoStore } from "../../../store/repoStore";
 import { WailsBridge } from "../../../services/wailsBridge";
 import { ResourceStats, LogFileInfo } from "../../../types/git";
@@ -18,7 +18,9 @@ interface DiagnosticsSectionProps {
   onSavedToast: () => void;
 }
 
-export const DiagnosticsSection: Component<DiagnosticsSectionProps> = (props) => {
+export const DiagnosticsSection: Component<DiagnosticsSectionProps> = (
+  props,
+) => {
   const [logInfo, setLogInfo] = createSignal<LogFileInfo | null>(null);
   const [copiedLogPath, setCopiedLogPath] = createSignal(false);
   const [clearedLog, setClearedLog] = createSignal(false);
@@ -84,7 +86,8 @@ export const DiagnosticsSection: Component<DiagnosticsSectionProps> = (props) =>
           Diagnostics & Log Files
         </h3>
         <p class="text-[11.5px] text-gray-400">
-          Persistent Git logs, Go runtime memory allocations and performance stats.
+          Persistent Git logs, Go runtime memory allocations and performance
+          stats.
         </p>
       </div>
 
@@ -105,7 +108,8 @@ export const DiagnosticsSection: Component<DiagnosticsSectionProps> = (props) =>
         </div>
 
         <p class="text-[11px] text-gray-400">
-          All Git commands, timestamps, execution durations, stdout, and stderr error traces are saved to disk:
+          All Git commands, timestamps, execution durations, stdout, and stderr
+          error traces are saved to disk:
         </p>
 
         <div class="flex items-center gap-2 font-mono text-xs bg-theme-canvas border border-theme-border rounded-lg p-2.5">
@@ -206,7 +210,8 @@ export const DiagnosticsSection: Component<DiagnosticsSectionProps> = (props) =>
                     In-Memory Diffs & Commits Cache
                   </span>
                   <span class="text-[11px] text-gray-400 block">
-                    Fast client-side cache for instantaneous diff and log navigation.
+                    Fast client-side cache for instantaneous diff and log
+                    navigation.
                   </span>
                 </div>
                 <button

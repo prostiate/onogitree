@@ -7,7 +7,7 @@ import {
   Maximize2,
   Minimize2,
   X,
-} from "lucide-solid";
+} from "../../icons";
 import { historyStore } from "../../store/historyStore";
 import { settingsStore } from "../../store/settingsStore";
 import type { MultiRepoCommit } from "../../types/git";

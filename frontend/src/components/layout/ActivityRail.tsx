@@ -5,7 +5,7 @@ import {
   GitPullRequest,
   Search,
   Settings,
-} from "lucide-solid";
+} from "../../icons";
 import type { SidebarSide } from "../../store/settingsStore";
 import type { WorkspaceActivity } from "../../store/workspaceStore";
 

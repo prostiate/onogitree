@@ -10,7 +10,7 @@ import {
   Plus,
   Minus,
   FileDiff,
-} from "lucide-solid";
+} from "../../../icons";
 import { repoStore } from "../../../store/repoStore";
 import { settingsStore } from "../../../store/settingsStore";
 import { RepoStatus, FileStatus } from "../../../types/git";

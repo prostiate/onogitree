@@ -9,7 +9,7 @@ import {
   FolderTree,
   List,
   ExternalLink,
-} from "lucide-solid";
+} from "../../../icons";
 import { repoStore } from "../../../store/repoStore";
 import { settingsStore } from "../../../store/settingsStore";
 import { CommitSummary, CommitFileChange } from "../../../types/git";

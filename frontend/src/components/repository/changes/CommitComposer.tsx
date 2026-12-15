@@ -6,7 +6,7 @@ import {
   LoaderCircle,
   RefreshCw,
   Sparkles,
-} from "lucide-solid";
+} from "../../../icons";
 import { aiBridge } from "../../../services/aiBridge";
 import { aiSettingsStore } from "../../../store/aiSettingsStore";
 import { repoStore } from "../../../store/repoStore";

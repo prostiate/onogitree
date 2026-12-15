@@ -10,7 +10,7 @@ import {
   HardDrive,
   Check,
   Sparkles,
-} from "lucide-solid";
+} from "../../icons";
 import { WailsBridge } from "../../services/wailsBridge";
 import { settingsStore, THEME_PRESETS } from "../../store/settingsStore";
 import { ResourceStats } from "../../types/git";

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { highlightLines } from "./syntaxHighlight";
 
 describe("highlightLines", () => {
-  it("highlights TypeScript inside Vue <script setup lang=\"ts\"> blocks, HTML in <template>, and CSS in <style>", () => {
+  it('highlights TypeScript inside Vue <script setup lang="ts"> blocks, HTML in <template>, and CSS in <style>', () => {
     const lines = [
       '<script setup lang="ts">',
       "// comment line",
@@ -17,7 +17,10 @@ describe("highlightLines", () => {
       "</style>",
     ];
 
-    const out = highlightLines(lines, "apps/dashboard/app/pages/forgot-password.vue");
+    const out = highlightLines(
+      lines,
+      "apps/dashboard/app/pages/forgot-password.vue",
+    );
     expect(out).toHaveLength(lines.length);
 
     // Line 1: markup tag

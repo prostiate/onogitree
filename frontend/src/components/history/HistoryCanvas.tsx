@@ -7,7 +7,7 @@ import {
   type Component,
   type JSX,
 } from "solid-js";
-import { Columns2, Copy, ExternalLink } from "lucide-solid";
+import { Columns2, Copy, ExternalLink } from "../../icons";
 import { historyStore } from "../../store/historyStore";
 import { repoStore } from "../../store/repoStore";
 import {
@@ -73,7 +73,10 @@ export const HistoryCanvas: Component<HistoryCanvasProps> = (props) => {
     });
   };
 
-  const openCommitContextMenu = (commit: MultiRepoCommit, event: MouseEvent) => {
+  const openCommitContextMenu = (
+    commit: MultiRepoCommit,
+    event: MouseEvent,
+  ) => {
     setContextMenu({ x: event.clientX, y: event.clientY, commit });
   };
 
@@ -109,7 +112,9 @@ export const HistoryCanvas: Component<HistoryCanvasProps> = (props) => {
     ];
   });
 
-  const groupPaths = createMemo(() => Object.keys(historyStore.groupedCommits()));
+  const groupPaths = createMemo(() =>
+    Object.keys(historyStore.groupedCommits()),
+  );
   const allGroupsCollapsed = createMemo(() => {
     const paths = groupPaths();
     if (paths.length === 0) return false;

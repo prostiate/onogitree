@@ -7,7 +7,7 @@ import {
   Show,
 } from "solid-js";
 import { Switch } from "@kobalte/core/switch";
-import { LoaderCircle, RefreshCw, RotateCcw } from "lucide-solid";
+import { LoaderCircle, RefreshCw, RotateCcw } from "../../../icons";
 import { aiSettingsStore } from "../../../store/aiSettingsStore";
 import {
   AI_PROVIDER_IDS,

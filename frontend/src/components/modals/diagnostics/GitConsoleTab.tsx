@@ -15,7 +15,7 @@ import {
   Search,
   Terminal,
   Trash2,
-} from "lucide-solid";
+} from "../../../icons";
 import type { GitCommandLog } from "../../../types/git";
 
 interface GitConsoleTabProps {

@@ -6,7 +6,7 @@ import {
   onCleanup,
   onMount,
 } from "solid-js";
-import { ChevronDown, Check } from "lucide-solid";
+import { ChevronDown, Check } from "../../icons";
 
 export interface SelectOption {
   value: string;

@@ -1,5 +1,5 @@
 import { Component, For } from "solid-js";
-import { Search } from "lucide-solid";
+import { Search } from "../../../icons";
 import { settingsStore, THEME_PRESETS } from "../../../store/settingsStore";
 
 export type SettingsSection =

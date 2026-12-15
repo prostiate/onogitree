@@ -7,7 +7,7 @@ import {
   ChevronsUpDown,
   Search,
   X,
-} from "lucide-solid";
+} from "../../../icons";
 import { repoStore } from "../../../store/repoStore";
 import { settingsStore } from "../../../store/settingsStore";
 import { RepoStatus, CommitSummary } from "../../../types/git";

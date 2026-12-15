@@ -1,13 +1,12 @@
-import { Component, createSignal, createEffect, createMemo, For, Show } from "solid-js";
 import {
-  X,
-  GitBranch,
-  Search,
-  Check,
-  Plus,
-  Loader2,
-  Globe,
-} from "lucide-solid";
+  Component,
+  createSignal,
+  createEffect,
+  createMemo,
+  For,
+  Show,
+} from "solid-js";
+import { X, GitBranch, Search, Check, Plus, Loader2, Globe } from "../../icons";
 import { WailsBridge } from "../../services/wailsBridge";
 import { repoStore } from "../../store/repoStore";
 import { BranchInfo, RepoStatus } from "../../types/git";

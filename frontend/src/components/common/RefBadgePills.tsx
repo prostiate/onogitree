@@ -1,5 +1,5 @@
 import { Component, For, Show } from "solid-js";
-import { CircleDot, Tag, Cloud, GitBranch } from "lucide-solid";
+import { CircleDot, Tag, Cloud, GitBranch } from "../../icons";
 
 interface RefBadgePillsProps {
   refs?: string;

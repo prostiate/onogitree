@@ -1,5 +1,5 @@
 import { Component, JSX } from "solid-js";
-import { FileText } from "lucide-solid";
+import { FileText } from "../../icons";
 
 interface FileIconProps {
   filePath: string;

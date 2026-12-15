@@ -7,10 +7,14 @@ import {
   on,
   Show,
 } from "solid-js";
-import { ChevronRight, ChevronDown } from "lucide-solid";
+import { ChevronRight, ChevronDown } from "../../../icons";
 import {
   pairSplitDiffRows,
+  reuseSplitRows,
+  splitRowKey,
   type FileDiffSection,
+  type ParsedLine,
+  type SplitDiffRow,
 } from "../../../utils/unifiedDiff";
 import {
   getLargeDiffGuard,
@@ -19,6 +23,7 @@ import {
 import { DiffInlineRow } from "./DiffInlineRow";
 import { DiffSplitRow } from "./DiffSplitRow";
 import { LargeDiffPlaceholder } from "./LargeDiffPlaceholder";
+import { VirtualDiffRows } from "./VirtualDiffRows";
 import { FileIcon } from "../../common/FileIcon";
 
 interface DiffFileAccordionProps {
@@ -27,7 +32,19 @@ interface DiffFileAccordionProps {
   viewLayout: "inline" | "split";
   collapseUnchanged?: boolean;
   onToggleCollapse: () => void;
+  /** Shared diff scroller; when set, long sections render only visible rows. */
+  scrollElement?: () => HTMLElement | undefined;
 }
+
+/** Sections with more rows than this are virtualized. */
+const VIRTUALIZE_ROW_THRESHOLD = 150;
+/** Typical row height (20px line + 4px padding); rows are measured after mount. */
+const ESTIMATED_ROW_HEIGHT = 24;
+
+const isSplitHunk = (row: SplitDiffRow) =>
+  row.kind === "single" && row.line.type === "hunk";
+const isInlineHunk = (line: ParsedLine) => line.type === "hunk";
+const inlineRowKey = (line: ParsedLine) => line.id;
 
 const NOISE_HEADER_PREFIXES = [
   "diff --git ",
@@ -122,11 +139,36 @@ export const DiffFileAccordion: Component<DiffFileAccordionProps> = (props) => {
     }
     return { indexById, total };
   });
-  const splitRows = createMemo(() =>
-    props.viewLayout === "split" ? pairSplitDiffRows(visibleLines()) : [],
+  const splitRows = createMemo<SplitDiffRow[]>(
+    (prev) =>
+      props.viewLayout === "split"
+        ? reuseSplitRows(prev, pairSplitDiffRows(visibleLines()))
+        : [],
+    [],
   );
   const plainText = createMemo(() =>
     shouldSkipSyntaxHighlight(visibleLines().length),
+  );
+
+  const virtualize = (rowCount: number) =>
+    rowCount > VIRTUALIZE_ROW_THRESHOLD && !!props.scrollElement?.();
+  const scrollElement = () => props.scrollElement?.();
+
+  const renderSplitRow = (pair: SplitDiffRow) => (
+    <DiffSplitRow
+      pair={pair}
+      filePath={props.section.filePath}
+      plainText={plainText()}
+    />
+  );
+  const renderInlineRow = (item: ParsedLine) => (
+    <DiffInlineRow
+      item={item}
+      hunkNum={hunkMeta().indexById.get(item.id) ?? 0}
+      totalHunks={hunkMeta().total}
+      filePath={props.section.filePath}
+      plainText={plainText()}
+    />
   );
 
   return (
@@ -198,32 +240,44 @@ export const DiffFileAccordion: Component<DiffFileAccordionProps> = (props) => {
           <Show
             when={props.viewLayout === "inline"}
             fallback={
-              <div>
-                <For each={splitRows()}>
-                  {(pair) => (
-                    <DiffSplitRow
-                      pair={pair}
-                      filePath={props.section.filePath}
-                      plainText={plainText()}
-                    />
-                  )}
-                </For>
-              </div>
+              <Show
+                when={virtualize(splitRows().length)}
+                fallback={
+                  <div>
+                    <For each={splitRows()}>{renderSplitRow}</For>
+                  </div>
+                }
+              >
+                <VirtualDiffRows
+                  rows={splitRows()}
+                  scrollElement={scrollElement}
+                  rowKey={splitRowKey}
+                  isPinned={isSplitHunk}
+                  estimateSize={ESTIMATED_ROW_HEIGHT}
+                >
+                  {renderSplitRow}
+                </VirtualDiffRows>
+              </Show>
             }
           >
-            <div>
-              <For each={visibleLines()}>
-                {(item) => (
-                  <DiffInlineRow
-                    item={item}
-                    hunkNum={hunkMeta().indexById.get(item.id) ?? 0}
-                    totalHunks={hunkMeta().total}
-                    filePath={props.section.filePath}
-                    plainText={plainText()}
-                  />
-                )}
-              </For>
-            </div>
+            <Show
+              when={virtualize(visibleLines().length)}
+              fallback={
+                <div>
+                  <For each={visibleLines()}>{renderInlineRow}</For>
+                </div>
+              }
+            >
+              <VirtualDiffRows
+                rows={visibleLines()}
+                scrollElement={scrollElement}
+                rowKey={inlineRowKey}
+                isPinned={isInlineHunk}
+                estimateSize={ESTIMATED_ROW_HEIGHT}
+              >
+                {renderInlineRow}
+              </VirtualDiffRows>
+            </Show>
           </Show>
         </Show>
       </Show>

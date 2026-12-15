@@ -31,18 +31,35 @@ func ParseMultiPathOutput(output string, sep string) []string {
 	return out
 }
 
-// SelectMultipleDirectories opens a multi-directory chooser on Linux via zenity
-// or kdialog (supporting Ctrl+Click / Shift+Click), falling back cleanly to the
-// provided single-directory Wails dialog on Windows, macOS, or when neither
-// helper is installed.
+// buildZenityMultiDirEnv disables XDG Desktop Portal delegation for Zenity.
+// On KDE Plasma (and GTK4 portals), xdg-desktop-portal-kde intercepts
+// `zenity --directory --multiple` and opens a single-folder tree dialog
+// (KDirSelectDialog) that ignores Ctrl+Click / Shift+Click multi-selection.
+func buildZenityMultiDirEnv(base []string) []string {
+	out := make([]string, 0, len(base)+2)
+	for _, kv := range base {
+		if strings.HasPrefix(kv, "GTK_USE_PORTAL=") || strings.HasPrefix(kv, "GDK_DEBUG=") {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return append(out, "GTK_USE_PORTAL=0", "GDK_DEBUG=no-portals")
+}
+
+// SelectMultipleDirectories opens a native multi-directory chooser:
+// - Linux: zenity with portal bypass (so KDE Plasma / GTK4 allow Ctrl+Click & Shift+Click),
+//   falling back to kdialog or the Wails single-directory dialog.
+// - macOS: native Finder sheet via osascript `choose folder with multiple selections allowed`.
+// - Windows: falls back to the Wails native single-directory dialog.
 func SelectMultipleDirectories(
 	ctx context.Context,
 	title string,
 	fallback func() (string, error),
 ) ([]string, error) {
-	if runtime.GOOS == "linux" {
+	switch runtime.GOOS {
+	case "linux":
 		if zenityPath, err := exec.LookPath("zenity"); err == nil {
-			out, runErr := exec.CommandContext(
+			cmd := exec.CommandContext(
 				ctx,
 				zenityPath,
 				"--file-selection",
@@ -50,7 +67,9 @@ func SelectMultipleDirectories(
 				"--multiple",
 				"--separator=\n",
 				"--title="+title,
-			).Output()
+			)
+			cmd.Env = buildZenityMultiDirEnv(cmd.Environ())
+			out, runErr := cmd.Output()
 			if runErr == nil {
 				return ParseMultiPathOutput(string(out), "\n"), nil
 			}
@@ -74,6 +93,27 @@ func SelectMultipleDirectories(
 			}
 			var exitErr *exec.ExitError
 			if errors.As(runErr, &exitErr) && exitErr.ExitCode() == 1 {
+				return nil, nil
+			}
+		}
+	case "darwin":
+		if osaPath, err := exec.LookPath("osascript"); err == nil {
+			script := `on run argv
+set promptText to item 1 of argv
+set chosen to choose folder with prompt promptText with multiple selections allowed
+set outText to ""
+repeat with f in chosen
+set outText to outText & POSIX path of f & linefeed
+end repeat
+return outText
+end run`
+			out, runErr := exec.CommandContext(ctx, osaPath, "-e", script, title).Output()
+			if runErr == nil {
+				return ParseMultiPathOutput(string(out), "\n"), nil
+			}
+			// Exit code 1 with user canceled (-128): do not open fallback dialog.
+			var exitErr *exec.ExitError
+			if errors.As(runErr, &exitErr) && strings.Contains(string(exitErr.Stderr), "-128") {
 				return nil, nil
 			}
 		}

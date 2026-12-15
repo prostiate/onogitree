@@ -1,11 +1,13 @@
 import { Component, Show } from "solid-js";
-import { Github, Gitlab, Check, X, Key } from "lucide-solid";
+import { Github, Gitlab, Check, X, Key } from "../../../icons";
 
 interface IntegrationsSectionProps {
   cliAuth: { gh: boolean; glab: boolean };
 }
 
-export const IntegrationsSection: Component<IntegrationsSectionProps> = (props) => {
+export const IntegrationsSection: Component<IntegrationsSectionProps> = (
+  props,
+) => {
   return (
     <div class="space-y-6 select-none">
       <div>
@@ -13,7 +15,8 @@ export const IntegrationsSection: Component<IntegrationsSectionProps> = (props) 
           CLI & Provider Authentication
         </h3>
         <p class="text-[11.5px] text-gray-400">
-          OnoGitTree automatically leverages system CLI credentials for zero-setup private repository operations.
+          OnoGitTree automatically leverages system CLI credentials for
+          zero-setup private repository operations.
         </p>
       </div>
 
@@ -90,7 +93,10 @@ export const IntegrationsSection: Component<IntegrationsSectionProps> = (props) 
         <div class="bg-carbon-base border border-carbon-border rounded-xl p-4 flex items-center gap-3 text-[11px] text-gray-400">
           <Key class="w-4 h-4 text-git-indigo flex-shrink-0" />
           <span>
-            Standard Git SSH keys (<code class="text-git-indigo">~/.ssh/id_*</code>) and Git Credential Helpers are automatically supported for all HTTPS push/pull operations.
+            Standard Git SSH keys (
+            <code class="text-git-indigo">~/.ssh/id_*</code>) and Git Credential
+            Helpers are automatically supported for all HTTPS push/pull
+            operations.
           </span>
         </div>
       </div>

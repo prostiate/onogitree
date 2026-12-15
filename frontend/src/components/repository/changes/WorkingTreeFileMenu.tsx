@@ -6,7 +6,7 @@ import {
   Trash2,
   EyeOff,
   Copy,
-} from "lucide-solid";
+} from "../../../icons";
 import type { Component } from "solid-js";
 import { repoStore } from "../../../store/repoStore";
 import type { FileStatus } from "../../../types/git";

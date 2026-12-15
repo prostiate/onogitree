@@ -19,11 +19,12 @@ import {
   Zap,
   Copy,
   Check,
-} from "lucide-solid";
+} from "../../icons";
 import { WailsBridge } from "../../services/wailsBridge";
 import { repoStore } from "../../store/repoStore";
 import { ResourceStats, GitCommandLog } from "../../types/git";
 import { GitConsoleTab } from "./diagnostics/GitConsoleTab";
+import { mergeStableById } from "../../utils/stableById";
 
 interface DiagnosticsModalProps {
   isOpen: boolean;
@@ -50,7 +51,7 @@ export const DiagnosticsModal: Component<DiagnosticsModalProps> = (props) => {
         WailsBridge.getGitCommandLogs(100),
       ]);
       setStats(resStats);
-      setLogs(resLogs);
+      setLogs((prev) => mergeStableById(prev, resLogs));
     } catch (err) {
       console.error("Failed to fetch diagnostics:", err);
     } finally {
@@ -60,9 +61,6 @@ export const DiagnosticsModal: Component<DiagnosticsModalProps> = (props) => {
 
   onMount(() => {
     void fetchData();
-  });
-
-  onMount(() => {
     timer = window.setInterval(() => {
       if (props.isOpen) {
         void fetchData();

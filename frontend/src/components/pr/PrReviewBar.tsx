@@ -1,5 +1,5 @@
 import { Popover } from "@kobalte/core/popover";
-import { ClipboardCheck } from "lucide-solid";
+import { ClipboardCheck } from "../../icons";
 import { For, Show, createSignal, type Component } from "solid-js";
 import { prStore } from "../../store/prStore";
 import type { ReviewEvent } from "../../types/github";

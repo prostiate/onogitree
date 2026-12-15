@@ -1,5 +1,5 @@
 import { Component, createSignal, createMemo, Show } from "solid-js";
-import { X, ArrowDownToLine, AlertTriangle, CheckCircle2 } from "lucide-solid";
+import { X, ArrowDownToLine, AlertTriangle, CheckCircle2 } from "../../icons";
 import { repoStore } from "../../store/repoStore";
 import { batchStore } from "../../store/batchStore";
 
@@ -7,9 +7,7 @@ export const PullAllModal: Component = () => {
   const [skipDirty, setSkipDirty] = createSignal<boolean>(true);
 
   const repos = () => repoStore.repositories();
-  const dirtyCount = createMemo(
-    () => repos().filter((r) => r.isDirty).length,
-  );
+  const dirtyCount = createMemo(() => repos().filter((r) => r.isDirty).length);
   const cleanCount = createMemo(() => repos().length - dirtyCount());
 
   return (

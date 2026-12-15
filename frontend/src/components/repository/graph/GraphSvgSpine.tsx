@@ -68,10 +68,7 @@ export const GraphSvgSpine: Component<GraphSvgSpineProps> = (props) => {
 
         {/* Top vertical connector from previous commit */}
         <Show
-          when={
-            props.node.hasTopLine &&
-            (props.index > 0 || props.hasOutgoing)
-          }
+          when={props.node.hasTopLine && (props.index > 0 || props.hasOutgoing)}
         >
           <line
             x1={nodeX()}
@@ -81,9 +78,7 @@ export const GraphSvgSpine: Component<GraphSvgSpineProps> = (props) => {
             stroke={props.node.color}
             stroke-width="2.5"
             stroke-dasharray={
-              props.index === 0 && props.hasOutgoing
-                ? "3,2.5"
-                : undefined
+              props.index === 0 && props.hasOutgoing ? "3,2.5" : undefined
             }
             stroke-linecap="round"
           />

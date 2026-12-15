@@ -1,10 +1,4 @@
-import {
-  Component,
-  createMemo,
-  createSignal,
-  onMount,
-  Show,
-} from "solid-js";
+import { Component, createMemo, createSignal, onMount, Show } from "solid-js";
 import {
   X,
   FolderPlus,
@@ -14,7 +8,7 @@ import {
   History,
   Github,
   Gitlab,
-} from "lucide-solid";
+} from "../../icons";
 import { WailsBridge } from "../../services/wailsBridge";
 import { repoStore } from "../../store/repoStore";
 import type { DiscoveredRepo } from "../../types/git";

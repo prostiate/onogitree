@@ -7,7 +7,7 @@ import {
   Plus,
   Minus,
   FileDiff,
-} from "lucide-solid";
+} from "../../../icons";
 import { repoStore } from "../../../store/repoStore";
 import { RepoStatus, FileStatus } from "../../../types/git";
 import { buildGenericTree, GenericTreeNode } from "../../../utils/fileTree";
@@ -72,7 +72,12 @@ export const OutgoingGraphNode: Component<OutgoingGraphNodeProps> = (props) => {
 
   const isSelected = (path: string, staged: boolean) => {
     const diff = repoStore.selectedFileDiff();
-    return !!diff && diff.staged === staged && !diff.commitHash && diff.filePath === path;
+    return (
+      !!diff &&
+      diff.staged === staged &&
+      !diff.commitHash &&
+      diff.filePath === path
+    );
   };
 
   return (
@@ -166,9 +171,7 @@ export const OutgoingGraphNode: Component<OutgoingGraphNodeProps> = (props) => {
         <Show when={isExpanded()}>
           <div class="mt-2.5 pt-2 border-t border-sky-200 dark:border-gray-800/80 space-y-2">
             <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 px-1 font-mono">
-              <span>
-                WORKING TREE FILES ({files().length})
-              </span>
+              <span>WORKING TREE FILES ({files().length})</span>
               <div class="flex items-center gap-2">
                 {/* Expand / Collapse All Folders Button */}
                 <Show when={allFolderIds().length > 0}>
@@ -189,7 +192,9 @@ export const OutgoingGraphNode: Component<OutgoingGraphNodeProps> = (props) => {
                     >
                       <ChevronsDownUp class="w-3 h-3 text-theme-muted" />
                     </Show>
-                    <span>{isAllExpanded() ? "Collapse all" : "Expand all"}</span>
+                    <span>
+                      {isAllExpanded() ? "Collapse all" : "Expand all"}
+                    </span>
                   </button>
                 </Show>
 
@@ -236,11 +241,13 @@ export const OutgoingGraphNode: Component<OutgoingGraphNodeProps> = (props) => {
                   >
                     <div class="flex items-center gap-2 min-w-0">
                       <FileTypeBadge filePath={file.path} />
-                      <span class={`truncate ${
-                        isSelected(file.path, file.staged)
-                          ? "text-sky-600 dark:text-sky-300 font-bold"
-                          : "text-gray-800 dark:text-gray-200 group-hover:text-sky-600 dark:group-hover:text-sky-300"
-                      }`}>
+                      <span
+                        class={`truncate ${
+                          isSelected(file.path, file.staged)
+                            ? "text-sky-600 dark:text-sky-300 font-bold"
+                            : "text-gray-800 dark:text-gray-200 group-hover:text-sky-600 dark:group-hover:text-sky-300"
+                        }`}
+                      >
                         {node.name}
                       </span>
                     </div>

@@ -10,7 +10,7 @@ import {
   FolderOpen,
   Trash2,
   Copy,
-} from "lucide-solid";
+} from "../../icons";
 import type { RepoStatus } from "../../types/git";
 import { repoStore } from "../../store/repoStore";
 import { batchStore } from "../../store/batchStore";

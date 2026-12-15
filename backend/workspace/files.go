@@ -17,6 +17,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"onogitree/backend/system"
 )
 
 type FileEntry struct {
@@ -149,6 +151,7 @@ func ignoredExplorerEntries(ctx context.Context, repoPath string, entries []File
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", "check-ignore", "-z", "--stdin")
+	system.ConfigureHiddenCommand(cmd)
 	cmd.Dir = repoPath
 	cmd.Env = append(cmd.Environ(), "LC_ALL=C", "GIT_TERMINAL_PROMPT=0", "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
 	cmd.Stdin = strings.NewReader(paths.String())

@@ -19,7 +19,7 @@ import {
   ExternalLink,
   Trash2,
   X,
-} from "lucide-solid";
+} from "../../../icons";
 import { repoStore, DiffSelection } from "../../../store/repoStore";
 import { settingsStore } from "../../../store/settingsStore";
 import { RepoStatus } from "../../../types/git";
@@ -321,9 +321,7 @@ export const DiffHeader: Component<DiffHeaderProps> = (props) => {
               </button>
 
               <Show
-                when={
-                  props.diff.filePath && props.diff.filePath !== "__ALL__"
-                }
+                when={props.diff.filePath && props.diff.filePath !== "__ALL__"}
               >
                 <button
                   onClick={() => {

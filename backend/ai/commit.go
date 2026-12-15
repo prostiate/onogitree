@@ -7,11 +7,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"onogitree/backend/git"
+	"onogitree/backend/system"
 )
 
 // CLIRunner runs an AI provider with the prompt on standard input.
@@ -24,6 +26,7 @@ type CommandRunner struct{}
 
 func (CommandRunner) Run(ctx context.Context, dir, binary string, args []string, stdin string) (string, error) {
 	cmd := exec.CommandContext(ctx, binary, args...)
+	system.ConfigureHiddenCommand(cmd)
 	cmd.Dir = dir
 	cmd.Stdin = strings.NewReader(stdin)
 	cmd.WaitDelay = time.Second
@@ -43,6 +46,14 @@ func DetectProviders() []ProviderStatus {
 		path, err := exec.LookPath(providers[i].ID)
 		if err != nil && home != "" {
 			path, err = exec.LookPath(filepath.Join(home, ".local", "bin", providers[i].ID))
+		}
+		if err != nil && runtime.GOOS == "darwin" {
+			for _, dir := range []string{"/opt/homebrew/bin", "/usr/local/bin"} {
+				if p, lErr := exec.LookPath(filepath.Join(dir, providers[i].ID)); lErr == nil {
+					path, err = p, nil
+					break
+				}
+			}
 		}
 		if err == nil {
 			providers[i].Installed = true

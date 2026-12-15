@@ -1,5 +1,5 @@
 import { Component, createSignal, For, Show } from "solid-js";
-import { FolderOpen, FolderPlus, Plus, Trash2, X } from "lucide-solid";
+import { FolderOpen, FolderPlus, Plus, Trash2, X } from "../../../icons";
 
 interface OpenLocalFolderTabProps {
   queuedPaths: readonly string[];
@@ -78,7 +78,8 @@ export const OpenLocalFolderTab: Component<OpenLocalFolderTabProps> = (
             <FolderPlus class="w-5 h-5 opacity-60" aria-hidden="true" />
             <p class="text-xs">No folders queued yet.</p>
             <p class="text-[11px]">
-              Click <span class="text-theme-text font-medium">Browse Folders...</span>{" "}
+              Click{" "}
+              <span class="text-theme-text font-medium">Browse Folders...</span>{" "}
               to select multiple repositories at once.
             </p>
           </div>

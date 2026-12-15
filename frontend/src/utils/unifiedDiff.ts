@@ -155,3 +155,31 @@ export function pairSplitDiffRows(
   }
   return rows;
 }
+
+/** Stable identity for a split row, derived from the ids of the lines it shows. */
+export function splitRowKey(row: SplitDiffRow): string {
+  return row.kind === "single"
+    ? `s${row.line.id}`
+    : `p${row.left?.id ?? ""}:${row.right?.id ?? ""}`;
+}
+
+function sameSplitRow(a: SplitDiffRow, b: SplitDiffRow): boolean {
+  if (a.kind === "single") return b.kind === "single" && a.line === b.line;
+  return b.kind === "pair" && a.left === b.left && a.right === b.right;
+}
+
+/**
+ * Reuses row objects from the previous pairing when they show the same lines,
+ * so keyed lists keep their DOM nodes across recomputations.
+ */
+export function reuseSplitRows(
+  prev: readonly SplitDiffRow[],
+  next: SplitDiffRow[],
+): SplitDiffRow[] {
+  if (prev.length === 0) return next;
+  const known = new Map(prev.map((row) => [splitRowKey(row), row]));
+  return next.map((row) => {
+    const old = known.get(splitRowKey(row));
+    return old && sameSplitRow(old, row) ? old : row;
+  });
+}

@@ -103,3 +103,41 @@ func TestGetFileDiffDistinguishesCleanAndUntrackedFiles(t *testing.T) {
 		}
 	})
 }
+
+type recordingBranchRunner struct {
+	calls [][]string
+}
+
+func (r *recordingBranchRunner) Run(_ context.Context, _ string, args ...string) (string, error) {
+	r.calls = append(r.calls, append([]string(nil), args...))
+	return "", nil
+}
+
+func (r *recordingBranchRunner) RunBatch(ctx context.Context, repoPath string, args ...string) (string, error) {
+	return r.Run(ctx, repoPath, args...)
+}
+
+func TestDiscardFiles_BatchesGitInvocations(t *testing.T) {
+	runner := &recordingBranchRunner{}
+	svc := NewBranchService(runner, NewPorcelainParser())
+
+	files := []string{"a.txt", "b.txt", "c.txt", "d.txt", "e.txt"}
+	if err := svc.DiscardFiles(context.Background(), "/tmp/repo", files...); err != nil {
+		t.Fatalf("DiscardFiles failed: %v", err)
+	}
+	if len(runner.calls) != 2 {
+		t.Fatalf("expected 2 batched git calls (restore + clean), got %d: %v", len(runner.calls), runner.calls)
+	}
+}
+
+func TestChunkFilePaths_RespectsWindowsArgByteBudget(t *testing.T) {
+	longPath := strings.Repeat("dir/", 25) + "file.txt" // ~108 bytes
+	files := make([]string, 100)
+	for i := range files {
+		files[i] = longPath
+	}
+	chunks := chunkFilePaths(files, 100, 1000)
+	if len(chunks) < 10 {
+		t.Fatalf("expected >= 10 chunks under 1000-byte budget, got %d", len(chunks))
+	}
+}

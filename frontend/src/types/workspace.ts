@@ -1,4 +1,5 @@
-export type WorkspaceActivity = "git" | "prs" | "explorer" | "search" | "settings";
+export type WorkspaceActivity =
+  "git" | "prs" | "explorer" | "search" | "settings";
 
 interface WorkspaceTabBase {
   id: string;

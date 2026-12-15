@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	_ "modernc.org/sqlite"
+	"onogitree/backend/system"
 )
 
 // RepositoryRecord represents a persistent repository row.
@@ -35,11 +36,10 @@ type Store struct {
 // NewStore initializes an embedded SQLite database at dbPath.
 func NewStore(dbPath string) (*Store, error) {
 	if dbPath == "" {
-		homeDir, err := os.UserHomeDir()
+		configDir, err := system.AppConfigDir()
 		if err != nil {
-			return nil, fmt.Errorf("failed to get user home dir: %w", err)
+			return nil, fmt.Errorf("failed to resolve config dir: %w", err)
 		}
-		configDir := filepath.Join(homeDir, ".config", "onogitree")
 		if err := os.MkdirAll(configDir, 0755); err != nil {
 			return nil, fmt.Errorf("failed to create config dir: %w", err)
 		}

@@ -1,5 +1,5 @@
 import { Dialog } from "@kobalte/core/dialog";
-import { Search, X } from "lucide-solid";
+import { Search, X } from "../../icons";
 import {
   createEffect,
   createMemo,

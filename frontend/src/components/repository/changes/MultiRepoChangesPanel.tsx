@@ -12,7 +12,7 @@ import {
   ChevronsUpDown,
   FolderTree,
   List,
-} from "lucide-solid";
+} from "../../../icons";
 import { repoStore } from "../../../store/repoStore";
 import { settingsStore } from "../../../store/settingsStore";
 import { workspaceStore } from "../../../store/workspaceStore";

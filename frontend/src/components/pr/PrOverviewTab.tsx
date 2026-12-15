@@ -1,5 +1,5 @@
 import { For, Show, createSignal, type Component } from "solid-js";
-import { Check, CircleAlert, Clock3, Minus } from "lucide-solid";
+import { Check, CircleAlert, Clock3, Minus } from "../../icons";
 import { prStore } from "../../store/prStore";
 import type { PullRequestDetail } from "../../types/github";
 import { prDate, prErrorText, prField, prPrimary } from "./prControls";

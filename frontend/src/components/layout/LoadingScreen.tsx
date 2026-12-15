@@ -1,5 +1,5 @@
 import { Component, Show } from "solid-js";
-import { GitBranch, HardDrive, ShieldCheck } from "lucide-solid";
+import { GitBranch, HardDrive, ShieldCheck } from "../../icons";
 
 interface LoadingScreenProps {
   isVisible: boolean;

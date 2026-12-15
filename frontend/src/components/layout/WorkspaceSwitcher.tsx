@@ -18,7 +18,7 @@ import {
   Save,
   Trash2,
   Upload,
-} from "lucide-solid";
+} from "../../icons";
 import { repoStore } from "../../store/repoStore";
 import { workspaceManagerStore } from "../../store/workspaceManagerStore";
 

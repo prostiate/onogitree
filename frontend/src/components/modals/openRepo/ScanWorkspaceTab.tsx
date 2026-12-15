@@ -1,5 +1,5 @@
 import { Component, createMemo, createSignal, For, Show } from "solid-js";
-import { Check, FolderOpen, Loader2, Search, X } from "lucide-solid";
+import { Check, FolderOpen, Loader2, Search, X } from "../../../icons";
 import type { DiscoveredRepo } from "../../../types/git";
 import { toggleRangeSelection } from "../../../utils/multiSelect";
 
@@ -100,7 +100,11 @@ export const ScanWorkspaceTab: Component<ScanWorkspaceTabProps> = (props) => {
           value={props.scanPath}
           onInput={(e) => props.onScanPathChange(e.currentTarget.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !props.isScanning && props.scanPath.trim()) {
+            if (
+              e.key === "Enter" &&
+              !props.isScanning &&
+              props.scanPath.trim()
+            ) {
               props.onScan();
             }
           }}

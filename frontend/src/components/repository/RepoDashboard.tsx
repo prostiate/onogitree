@@ -1,5 +1,5 @@
 import { Component, createSignal, createMemo, Show } from "solid-js";
-import { GitBranch, Copy, GitCommit, FileDiff } from "lucide-solid";
+import { GitBranch, Copy, GitCommit, FileDiff } from "../../icons";
 import { repoStore } from "../../store/repoStore";
 import { RepoStatus, CommitSummary } from "../../types/git";
 import { ContextMenu, MenuItem } from "../common/ContextMenu";

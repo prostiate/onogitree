@@ -8,6 +8,7 @@ import {
 import { WailsBridge } from "../services/wailsBridge";
 import { historyStore } from "./historyStore";
 import { createRepoDiffCache } from "./repoDiffCache";
+import { reconcileRepoStatuses } from "./repoStatusReconcile";
 import { settingsStore } from "./settingsStore";
 import { sortRepositories } from "../utils/repoSort";
 
@@ -416,16 +417,16 @@ function createRepoStore() {
         setIsLoading(true);
       }
       try {
-        this.invalidateDiffCache(false);
         const statuses = await WailsBridge.refreshAll();
-        setRepositories((prev) => {
-          if (JSON.stringify(prev) === JSON.stringify(statuses)) {
-            return prev;
-          }
-          return statuses;
-        });
+        const { list, changedPaths } = reconcileRepoStatuses(
+          repositories(),
+          statuses,
+        );
+        setRepositories(list);
+        // Polls only invalidate and reload when something actually changed.
+        if (!quiet || changedPaths.size > 0) this.invalidateDiffCache(false);
         const sel = selectedRepo();
-        if (sel) {
+        if (sel && (!quiet || changedPaths.has(sel.path))) {
           await this.loadRecentCommits(sel.path, commitLimit());
         }
       } catch (err) {

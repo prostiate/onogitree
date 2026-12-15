@@ -17,7 +17,7 @@ import {
   RefreshCw,
   ChevronsDownUp,
   ChevronsUpDown,
-} from "lucide-solid";
+} from "../../../icons";
 import { repoStore } from "../../../store/repoStore";
 import { CommitDetail, CommitFileChange } from "../../../types/git";
 import { buildGenericTree, GenericTreeNode } from "../../../utils/fileTree";

@@ -1,5 +1,5 @@
 import { createEffect, For, Show, type Component } from "solid-js";
-import { ChevronRight } from "lucide-solid";
+import { ChevronRight } from "../../icons";
 import type { MultiRepoCommit } from "../../types/git";
 import { HistoryCommitRow } from "./HistoryCommitRow";
 import { RepoHistoryPill } from "./RepoHistoryPill";
@@ -66,7 +66,9 @@ export const GroupedHistoryView: Component<GroupedHistoryViewProps> = (
                         <HistoryCommitRow
                           commit={commit}
                           selected={props.isSelected(commit)}
-                          onSelect={(trigger) => props.onSelect(commit, trigger)}
+                          onSelect={(trigger) =>
+                            props.onSelect(commit, trigger)
+                          }
                           onContextMenu={props.onContextMenu}
                         />
                       )}

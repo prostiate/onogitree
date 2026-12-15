@@ -1,5 +1,5 @@
 import { Component, Show } from "solid-js";
-import { AlertTriangle, Eye } from "lucide-solid";
+import { AlertTriangle, Eye } from "../../../icons";
 import type { LargeDiffGuardInfo } from "../../../utils/largeDiffGuard";
 
 interface LargeDiffPlaceholderProps {

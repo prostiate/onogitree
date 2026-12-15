@@ -14,7 +14,7 @@ import {
   Plus,
   Minus,
   RefreshCw,
-} from "lucide-solid";
+} from "../../../icons";
 import { repoStore } from "../../../store/repoStore";
 import { RepoStatus } from "../../../types/git";
 

@@ -12,6 +12,7 @@ import (
 type FileLogger struct {
 	mu      sync.Mutex
 	logPath string
+	file    *os.File
 }
 
 var (
@@ -22,11 +23,11 @@ var (
 // GetDefaultLogger initializes or returns the singleton FileLogger.
 func GetDefaultLogger() *FileLogger {
 	once.Do(func() {
-		homeDir, err := os.UserHomeDir()
+		configDir, err := AppConfigDir()
 		if err != nil {
-			homeDir = "."
+			configDir = filepath.Join(".", ".config", "onogitree")
 		}
-		logDir := filepath.Join(homeDir, ".config", "onogitree", "logs")
+		logDir := filepath.Join(configDir, "logs")
 		_ = os.MkdirAll(logDir, 0755)
 		logPath := filepath.Join(logDir, "onogitree.log")
 		defaultLogger = &FileLogger{logPath: logPath}
@@ -39,11 +40,13 @@ func (l *FileLogger) Log(level string, repoPath string, msg string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	f, err := os.OpenFile(l.logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
-	if err != nil {
-		return
+	if l.file == nil {
+		f, err := os.OpenFile(l.logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+		if err != nil {
+			return
+		}
+		l.file = f
 	}
-	defer f.Close()
 
 	timestamp := time.Now().Format("2006-01-02 15:04:05")
 	repoTag := ""
@@ -51,7 +54,10 @@ func (l *FileLogger) Log(level string, repoPath string, msg string) {
 		repoTag = fmt.Sprintf(" [%s]", filepath.Base(repoPath))
 	}
 	logLine := fmt.Sprintf("[%s] [%s]%s %s\n", timestamp, level, repoTag, msg)
-	_, _ = f.WriteString(logLine)
+	if _, err := l.file.WriteString(logLine); err != nil {
+		_ = l.file.Close()
+		l.file = nil
+	}
 }
 
 // GetLogPath returns the absolute path to the onogitree.log file.
@@ -77,5 +83,9 @@ func (l *FileLogger) GetLogSize() int64 {
 func (l *FileLogger) Clear() error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if l.file != nil {
+		_ = l.file.Close()
+		l.file = nil
+	}
 	return os.Truncate(l.logPath, 0)
 }

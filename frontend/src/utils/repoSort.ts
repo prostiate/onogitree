@@ -1,10 +1,7 @@
 import type { RepoStatus } from "../types/git";
 
 export type RepoSortMode =
-  | "last-modified"
-  | "dirty-first"
-  | "name-asc"
-  | "name-desc";
+  "last-modified" | "dirty-first" | "name-asc" | "name-desc";
 
 export interface RepoSortOption {
   value: RepoSortMode;

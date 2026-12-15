@@ -155,11 +155,7 @@ export function createExplorerStore(
         for (const key of Object.keys(state)) {
           if (!key.startsWith(prefix)) continue;
           const sub = key.slice(prefix.length);
-          if (
-            relDir === "" ||
-            sub === relDir ||
-            sub.startsWith(`${relDir}/`)
-          ) {
+          if (relDir === "" || sub === relDir || sub.startsWith(`${relDir}/`)) {
             state[key] = false;
           }
         }

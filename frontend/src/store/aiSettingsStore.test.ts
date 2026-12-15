@@ -11,6 +11,31 @@ vi.mock("../services/aiBridge", () => ({
 
 const storageKey = "onogitree_ai_settings_v1";
 
+// Minimal in-memory Storage so this suite runs in the fast node environment.
+class MemoryStorage implements Storage {
+  private items = new Map<string, string>();
+  get length() {
+    return this.items.size;
+  }
+  clear() {
+    this.items.clear();
+  }
+  getItem(key: string) {
+    return this.items.get(key) ?? null;
+  }
+  key(index: number) {
+    return [...this.items.keys()][index] ?? null;
+  }
+  removeItem(key: string) {
+    this.items.delete(key);
+  }
+  setItem(key: string, value: string) {
+    this.items.set(key, String(value));
+  }
+}
+
+vi.stubGlobal("localStorage", new MemoryStorage());
+
 describe("AI settings", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -92,11 +117,9 @@ describe("AI settings", () => {
     const store = createAISettingsStore();
     expect(store.settings().enabled).toBe(true);
 
-    const write = vi
-      .spyOn(Storage.prototype, "setItem")
-      .mockImplementation(() => {
-        throw new Error("Storage unavailable");
-      });
+    const write = vi.spyOn(localStorage, "setItem").mockImplementation(() => {
+      throw new Error("Storage unavailable");
+    });
     try {
       store.updateSetting("enabled", false);
       expect(store.settings().enabled).toBe(false);

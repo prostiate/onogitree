@@ -210,11 +210,16 @@ export const App: Component = () => {
       }
     })();
 
-    const handleFocus = () => void repoStore.refreshAll(true);
+    // Skip a poll while the previous one is still running (slow repos or many repos).
+    let pollInFlight = false;
+    const pollRepos = () => {
+      if (pollInFlight || repoStore.isLoading()) return;
+      pollInFlight = true;
+      void repoStore.refreshAll(true).finally(() => (pollInFlight = false));
+    };
+    const handleFocus = pollRepos;
     const pollTimer = setInterval(() => {
-      if (document.visibilityState === "visible" && !repoStore.isLoading()) {
-        void repoStore.refreshAll(true);
-      }
+      if (document.visibilityState === "visible") pollRepos();
     }, 4000);
 
     const handleKeyDown = (e: KeyboardEvent) => {

@@ -11,10 +11,12 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 
 	"onogitree/backend/git"
+	"onogitree/backend/system"
 )
 
 const (
@@ -45,10 +47,30 @@ func NewGHCommandRunner(ghPath string) *GHCommandRunner {
 }
 
 func resolveGHBinary() string {
+	if runtime.GOOS == "windows" {
+		if path, err := exec.LookPath("gh"); err == nil {
+			return path
+		}
+		if pf := os.Getenv("ProgramFiles"); pf != "" {
+			candidate := filepath.Join(pf, "GitHub CLI", "gh.exe")
+			if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+				return candidate
+			}
+		}
+		return "gh"
+	}
+
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
 		localBin := filepath.Join(home, ".local", "bin", "gh")
 		if info, statErr := os.Stat(localBin); statErr == nil && !info.IsDir() {
 			return localBin
+		}
+	}
+	if runtime.GOOS == "darwin" {
+		for _, candidate := range []string{"/opt/homebrew/bin/gh", "/usr/local/bin/gh"} {
+			if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+				return candidate
+			}
 		}
 	}
 	return "gh"
@@ -60,6 +82,7 @@ func (r *GHCommandRunner) RunGH(ctx context.Context, dir string, args ...string)
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, r.ghPath, args...)
+	system.ConfigureHiddenCommand(cmd)
 	cmd.Dir = dir
 	cmd.WaitDelay = time.Second
 	cmd.Env = append(cmd.Environ(),

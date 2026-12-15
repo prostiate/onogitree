@@ -1,5 +1,5 @@
 import { For, Match, Show, Switch, type Component } from "solid-js";
-import { RefreshCw } from "lucide-solid";
+import { RefreshCw } from "../../icons";
 import { prStore } from "../../store/prStore";
 import { workspaceStore } from "../../store/workspaceStore";
 import type { PRFilter, PullRequestSummary } from "../../types/github";

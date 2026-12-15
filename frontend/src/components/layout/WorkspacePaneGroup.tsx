@@ -203,7 +203,9 @@ export const WorkspacePaneGroup: Component<WorkspacePaneGroupProps> = (
               onSelectHistory={() =>
                 workspaceStore.openTabInPane(paneId, HISTORY_TAB)
               }
-              onSelectTab={(id) => workspaceStore.setActiveTabInPane(paneId, id)}
+              onSelectTab={(id) =>
+                workspaceStore.setActiveTabInPane(paneId, id)
+              }
               onPinTab={(id) => workspaceStore.pinTabInPane(paneId, id)}
               onCloseTab={(id) => handleCloseTab(paneId, id)}
               onCloseOtherTabs={(id) =>
@@ -232,9 +234,7 @@ export const WorkspacePaneGroup: Component<WorkspacePaneGroupProps> = (
               role="tabpanel"
               onDragOver={(e) => {
                 if (
-                  !e.dataTransfer?.types.includes(
-                    "application/x-onogitree-tab",
-                  )
+                  !e.dataTransfer?.types.includes("application/x-onogitree-tab")
                 ) {
                   return;
                 }

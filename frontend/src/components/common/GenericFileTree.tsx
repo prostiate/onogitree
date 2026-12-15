@@ -1,5 +1,5 @@
 import { For, Show, JSX } from "solid-js";
-import { ChevronRight, ChevronDown, Folder, FolderOpen } from "lucide-solid";
+import { ChevronRight, ChevronDown, Folder, FolderOpen } from "../../icons";
 import { GenericTreeNode } from "../../utils/fileTree";
 
 interface GenericFileTreeProps<T extends { path: string }> {
@@ -18,14 +18,15 @@ export function GenericFileTreeNode<T extends { path: string }>(props: {
   depth: number;
 }): JSX.Element {
   const isFolder = () => props.node.isFolder;
-  const isFolderExpanded = () =>
-    props.isExpanded(props.node.id, props.depth);
+  const isFolderExpanded = () => props.isExpanded(props.node.id, props.depth);
 
   return (
     <Show
       when={isFolder()}
       fallback={
-        props.node.item ? props.renderItem(props.node.item, props.node, props.depth) : null
+        props.node.item
+          ? props.renderItem(props.node.item, props.node, props.depth)
+          : null
       }
     >
       <div class="select-none">

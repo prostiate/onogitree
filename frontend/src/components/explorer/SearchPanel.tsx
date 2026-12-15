@@ -1,10 +1,4 @@
-import {
-  Component,
-  createMemo,
-  createSignal,
-  For,
-  Show,
-} from "solid-js";
+import { Component, createMemo, createSignal, For, Show } from "solid-js";
 import {
   CaseSensitive,
   ChevronDown,
@@ -17,7 +11,7 @@ import {
   Replace,
   ReplaceAll,
   WholeWord,
-} from "lucide-solid";
+} from "../../icons";
 import { explorerBridge } from "../../services/explorerBridge";
 import { explorerStore } from "../../store/explorerStore";
 import { workspaceStore } from "../../store/workspaceStore";
@@ -184,7 +178,9 @@ export const SearchPanel: Component = () => {
             <button
               type="button"
               onClick={toggleAllCollapsed}
-              title={allCollapsed() ? "Expand all results" : "Collapse all results"}
+              title={
+                allCollapsed() ? "Expand all results" : "Collapse all results"
+              }
               aria-label={
                 allCollapsed() ? "Expand all results" : "Collapse all results"
               }

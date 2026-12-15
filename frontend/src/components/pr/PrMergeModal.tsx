@@ -1,5 +1,5 @@
 import { Dialog } from "@kobalte/core/dialog";
-import { GitMerge } from "lucide-solid";
+import { GitMerge } from "../../icons";
 import { For, Show, createSignal, type Component } from "solid-js";
 import { prStore } from "../../store/prStore";
 import type { MergeMethod, PullRequestDetail } from "../../types/github";

@@ -1,8 +1,12 @@
 package git
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io"
+	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -98,18 +102,87 @@ func (s *BranchService) Commit(ctx context.Context, repoPath string, message str
 	return err
 }
 
+const (
+	discardBatchMaxFiles    = 100
+	discardBatchMaxBytes    = 8192 // Stay well below Windows 32KB CreateProcess command-line limit
+	maxUntrackedDiffBytes   = 1 << 20 // 1 MiB
+	maxUntrackedDiffPreview = 50
+)
+
+func chunkFilePaths(files []string, maxFiles, maxBytes int) [][]string {
+	var chunks [][]string
+	start := 0
+	bytesUsed := 0
+	for i, f := range files {
+		argLen := len(f) + 3 // account for quoting/separator overhead
+		if i > start && (i-start >= maxFiles || bytesUsed+argLen > maxBytes) {
+			chunks = append(chunks, files[start:i])
+			start = i
+			bytesUsed = 0
+		}
+		bytesUsed += argLen
+	}
+	if start < len(files) {
+		chunks = append(chunks, files[start:])
+	}
+	return chunks
+}
+
 // DiscardFiles discards uncommitted modifications or deletes untracked files.
+// Files are batched into chunked git invocations (respecting Windows CreateProcess arg limits)
+// instead of spawning 2N processes.
 func (s *BranchService) DiscardFiles(ctx context.Context, repoPath string, files ...string) error {
 	if len(files) == 0 {
 		return nil
 	}
-	for _, f := range files {
-		// Restore tracked changes
-		_, _ = s.runner.Run(ctx, repoPath, "restore", "--staged", "--worktree", f)
-		// Clean untracked if still exists
-		_, _ = s.runner.Run(ctx, repoPath, "clean", "-fd", f)
+	for _, chunk := range chunkFilePaths(files, discardBatchMaxFiles, discardBatchMaxBytes) {
+		restoreArgs := make([]string, 0, 4+len(chunk))
+		restoreArgs = append(restoreArgs, "restore", "--staged", "--worktree", "--")
+		restoreArgs = append(restoreArgs, chunk...)
+		_, _ = s.runner.Run(ctx, repoPath, restoreArgs...)
+
+		cleanArgs := make([]string, 0, 3+len(chunk))
+		cleanArgs = append(cleanArgs, "clean", "-fd", "--")
+		cleanArgs = append(cleanArgs, chunk...)
+		_, _ = s.runner.Run(ctx, repoPath, cleanArgs...)
 	}
 	return nil
+}
+
+func buildUntrackedFileDiff(root *os.Root, relPath string) string {
+	f, err := root.Open(filepath.FromSlash(relPath))
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() > maxUntrackedDiffBytes {
+		return ""
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxUntrackedDiffBytes+1))
+	if err != nil || len(data) > maxUntrackedDiffBytes {
+		return ""
+	}
+	cleanPath := filepath.ToSlash(relPath)
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "diff --git a/%s b/%s\nnew file mode 100644\n", cleanPath, cleanPath)
+	if bytes.IndexByte(data, 0) >= 0 {
+		fmt.Fprintf(&sb, "Binary files /dev/null and b/%s differ\n", cleanPath)
+		return sb.String()
+	}
+	fmt.Fprintf(&sb, "--- /dev/null\n+++ b/%s\n", cleanPath)
+	if len(data) == 0 {
+		return sb.String()
+	}
+	text := strings.TrimSuffix(string(data), "\n")
+	lines := strings.Split(text, "\n")
+	fmt.Fprintf(&sb, "@@ -0,0 +1,%d @@\n", len(lines))
+	for _, line := range lines {
+		sb.WriteByte('+')
+		sb.WriteString(strings.TrimSuffix(line, "\r"))
+		sb.WriteByte('\n')
+	}
+	return sb.String()
 }
 
 // GetFileDiff returns unified diff output for a specified file, or all files if filePath is empty or "__ALL__".
@@ -125,18 +198,21 @@ func (s *BranchService) GetFileDiff(ctx context.Context, repoPath string, filePa
 		var sb strings.Builder
 		sb.WriteString(out)
 		if untracked, uErr := s.runner.Run(ctx, repoPath, "ls-files", "--others", "--exclude-standard", "-z"); uErr == nil && untracked != "" {
-			count := 0
-			for _, uPath := range strings.Split(strings.TrimSuffix(untracked, "\x00"), "\x00") {
-				if uPath == "" || count >= 50 {
-					continue
-				}
-				uDiff, _ := s.runner.Run(ctx, repoPath, "diff", "--no-index", "/dev/null", uPath)
-				if strings.TrimSpace(uDiff) != "" {
-					if sb.Len() > 0 && !strings.HasSuffix(sb.String(), "\n") {
-						sb.WriteByte('\n')
+			if root, rErr := os.OpenRoot(repoPath); rErr == nil {
+				defer root.Close()
+				count := 0
+				for uPath := range strings.SplitSeq(strings.TrimSuffix(untracked, "\x00"), "\x00") {
+					if uPath == "" || count >= maxUntrackedDiffPreview {
+						continue
 					}
-					sb.WriteString(uDiff)
-					count++
+					uDiff := buildUntrackedFileDiff(root, uPath)
+					if uDiff != "" {
+						if sb.Len() > 0 && !strings.HasSuffix(sb.String(), "\n") {
+							sb.WriteByte('\n')
+						}
+						sb.WriteString(uDiff)
+						count++
+					}
 				}
 			}
 		}
@@ -158,9 +234,12 @@ func (s *BranchService) GetFileDiff(ctx context.Context, repoPath string, filePa
 	if tracked != "" {
 		return "", nil
 	}
-	// For untracked files, show diff against /dev/null
-	out, _ = s.runner.Run(ctx, repoPath, "diff", "--no-index", "/dev/null", filePath)
-	return out, nil
+	// For untracked files, generate unified diff directly in Go (cross-platform, no /dev/null dependency)
+	if root, rErr := os.OpenRoot(repoPath); rErr == nil {
+		defer root.Close()
+		return buildUntrackedFileDiff(root, filePath), nil
+	}
+	return "", nil
 }
 
 // GetRecentCommits returns the most recent commits on HEAD. If limit <= 0, defaults to 25.

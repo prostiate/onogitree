@@ -8,7 +8,7 @@ import {
   FolderPlus,
   GitFork,
   Search,
-} from "lucide-solid";
+} from "../../icons";
 import { createEffect, For, on, Show, type Component } from "solid-js";
 import { explorerFileTabId, explorerStore } from "../../store/explorerStore";
 import { repoStore } from "../../store/repoStore";

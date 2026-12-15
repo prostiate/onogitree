@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, FileWarning, X } from "lucide-solid";
+import { ArrowDown, ArrowUp, FileWarning, X } from "../../icons";
 import {
   createEffect,
   createMemo,

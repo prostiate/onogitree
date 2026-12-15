@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { pairSplitDiffRows, parseUnifiedDiff } from "./unifiedDiff";
+import {
+  pairSplitDiffRows,
+  parseUnifiedDiff,
+  reuseSplitRows,
+  splitRowKey,
+} from "./unifiedDiff";
 
 describe("parseUnifiedDiff", () => {
   it("preserves paths and assigns lines only inside the hunk", () => {
@@ -107,5 +112,36 @@ describe("parseUnifiedDiff", () => {
       left: undefined,
       right: { type: "addition", line: "+new3" },
     });
+  });
+});
+
+describe("split row identity", () => {
+  const [file] = parseUnifiedDiff(
+    [
+      "diff --git a/a.ts b/a.ts",
+      "@@ -1,2 +1,2 @@",
+      " keep",
+      "-old",
+      "+new",
+    ].join("\n"),
+  );
+
+  it("derives unique keys from the paired line ids", () => {
+    const keys = pairSplitDiffRows(file.lines).map(splitRowKey);
+    expect(keys).toEqual(["s0", "s1", "p2:2", "p3:4"]);
+  });
+
+  it("reuses previous row objects when the same lines are paired again", () => {
+    const prev = pairSplitDiffRows(file.lines);
+    const next = reuseSplitRows(prev, pairSplitDiffRows(file.lines));
+    next.forEach((row, i) => expect(row).toBe(prev[i]));
+  });
+
+  it("keeps new rows whose lines changed even when ids collide", () => {
+    const prev = pairSplitDiffRows(file.lines);
+    const marker = { id: 0, line: "changed", type: "header" as const };
+    const next = reuseSplitRows(prev, [{ kind: "single", line: marker }]);
+    expect(next[0]).not.toBe(prev[0]);
+    expect(next[0]).toEqual({ kind: "single", line: marker });
   });
 });

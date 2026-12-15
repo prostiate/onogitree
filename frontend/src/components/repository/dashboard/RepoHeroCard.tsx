@@ -1,5 +1,5 @@
 import { Component, Show } from "solid-js";
-import { GitBranch, RefreshCw, ArrowUpFromLine, Folder } from "lucide-solid";
+import { GitBranch, RefreshCw, ArrowUpFromLine, Folder } from "../../../icons";
 import { repoStore } from "../../../store/repoStore";
 import { RepoStatus } from "../../../types/git";
 
@@ -91,9 +91,7 @@ export const RepoHeroCard: Component<RepoHeroCardProps> = (props) => {
               isRefreshing() ? "animate-spin" : ""
             }`}
           />
-          <span>
-            {isRefreshing() ? "Refreshing..." : "Refresh"}
-          </span>
+          <span>{isRefreshing() ? "Refreshing..." : "Refresh"}</span>
         </button>
       </div>
     </div>

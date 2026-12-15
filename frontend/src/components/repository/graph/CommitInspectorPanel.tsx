@@ -6,7 +6,7 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   RefreshCw,
-} from "lucide-solid";
+} from "../../../icons";
 import { repoStore } from "../../../store/repoStore";
 import { CommitSummary, CommitFileChange } from "../../../types/git";
 import { buildGenericTree, GenericTreeNode } from "../../../utils/fileTree";
@@ -171,11 +171,7 @@ export const CommitInspectorPanel: Component<CommitInspectorPanelProps> = (
                   renderItem={(file, node, depth) => (
                     <div
                       onClick={() =>
-                        repoStore.selectFileForDiff(
-                          file.path,
-                          false,
-                          d().hash,
-                        )
+                        repoStore.selectFileForDiff(file.path, false, d().hash)
                       }
                       class="group flex items-center justify-between px-3 py-1.5 hover:bg-[#F7F5F0] dark:hover:bg-[#161B26] text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white cursor-pointer text-xs font-mono transition-colors"
                       style={{ "padding-left": `${depth * 14 + 20}px` }}

@@ -1,5 +1,5 @@
 import { Component, For } from "solid-js";
-import { WrapText } from "lucide-solid";
+import { WrapText } from "../../../icons";
 import type {
   MonoFontFamily,
   UiFontFamily,

@@ -1,5 +1,5 @@
 import { For, Show, type Component } from "solid-js";
-import { FolderGit2, Layers, Plus, Upload } from "lucide-solid";
+import { FolderGit2, Layers, Plus, Upload } from "../../icons";
 import { workspaceManagerStore } from "../../store/workspaceManagerStore";
 import type { RepoStatus } from "../../types/git";
 import { HistoryCanvas } from "../history/HistoryCanvas";

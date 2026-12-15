@@ -7,7 +7,7 @@ import {
   onMount,
   Show,
 } from "solid-js";
-import { Check, ChevronDown, Search } from "lucide-solid";
+import { Check, ChevronDown, Search } from "../../icons";
 
 export interface SearchableOption {
   value: string;

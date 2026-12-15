@@ -1,5 +1,5 @@
 import { For, Show, createSignal, onMount, type Component } from "solid-js";
-import { Trash2 } from "lucide-solid";
+import { Trash2 } from "../../icons";
 import { prStore } from "../../store/prStore";
 import type {
   InlineCommentDraft,

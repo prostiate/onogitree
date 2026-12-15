@@ -8,7 +8,7 @@ import {
   History,
   Rows2,
   X,
-} from "lucide-solid";
+} from "../../icons";
 import type { WorkspaceTab } from "../../store/workspaceStore";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 
@@ -218,7 +218,9 @@ export const WorkspaceTabBar: Component<WorkspaceTabBarProps> = (props) => {
   return (
     <div
       class={`h-9 bg-theme-surface border-b border-theme-border flex items-stretch flex-shrink-0 select-none ${
-        isDragOver() ? "ring-1 ring-inset ring-theme-accent bg-theme-accent-soft/40" : ""
+        isDragOver()
+          ? "ring-1 ring-inset ring-theme-accent bg-theme-accent-soft/40"
+          : ""
       }`}
       onDragOver={(e) => {
         if (!props.onDropTab) return;
@@ -292,97 +294,108 @@ export const WorkspaceTabBar: Component<WorkspaceTabBarProps> = (props) => {
 
         {/* Dynamic closable tabs (PRs, diffs, commit diffs, code files) */}
         <For each={dynamicTabs()}>
-        {(tab) => {
-          const isActive = () => props.activeTabId === tab.id;
+          {(tab) => {
+            const isActive = () => props.activeTabId === tab.id;
 
-          return (
-            <div
-              draggable={true}
-              onDragStart={(e) => {
-                e.dataTransfer?.setData(
-                  "application/x-onogitree-tab",
-                  JSON.stringify({ paneId: props.paneId, tabId: tab.id }),
-                );
-                if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
-              }}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                setContextMenu({
-                  x: e.clientX,
-                  y: e.clientY,
-                  tabId: tab.id,
-                  tab,
-                });
-              }}
-              onAuxClick={(e) => {
-                if (e.button === 1) {
-                  e.preventDefault();
-                  props.onCloseTab(tab.id);
-                }
-              }}
-              class={`group relative flex items-center border-r border-theme-border flex-shrink-0 max-w-[220px] ${
-                isActive()
-                  ? "bg-theme-canvas text-theme-text"
-                  : "text-theme-muted hover:text-theme-text hover:bg-theme-hover/70"
-              }`}
-            >
-              <button
-                ref={(el) => tabRefs.set(tab.id, el)}
-                type="button"
-                role="tab"
-                aria-selected={isActive()}
-                aria-controls="workspace-tabpanel"
-                tabIndex={isActive() ? 0 : -1}
-                onClick={() => props.onSelectTab(tab.id)}
-                onDblClick={() => props.onPinTab?.(tab.id)}
-                onKeyDown={(e) => handleTabKeyDown(e, tab.id)}
-                title={tab.isPreview ? `${tab.title} (Preview — double-click to keep open)` : tab.title}
-                class="h-full pl-3 pr-1.5 flex items-center gap-1.5 text-meta font-medium cursor-pointer min-w-0 transition-colors"
-              >
-                <span
-                  class={isActive() ? "text-theme-accent" : "text-theme-muted"}
-                >
-                  {renderTabIcon(tab.kind)}
-                </span>
-                <span
-                  class="truncate"
-                  classList={{ italic: Boolean(tab.isPreview) }}
-                >
-                  {tab.title}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  closeWithFocus(tab.id);
+            return (
+              <div
+                draggable={true}
+                onDragStart={(e) => {
+                  e.dataTransfer?.setData(
+                    "application/x-onogitree-tab",
+                    JSON.stringify({ paneId: props.paneId, tabId: tab.id }),
+                  );
+                  if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
                 }}
-                aria-label={`Close ${tab.title}`}
-                title={`Close ${tab.title}`}
-                class={`mr-1.5 p-0.5 rounded hover:bg-theme-hover text-theme-muted hover:text-theme-text transition-opacity cursor-pointer flex-shrink-0 ${
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setContextMenu({
+                    x: e.clientX,
+                    y: e.clientY,
+                    tabId: tab.id,
+                    tab,
+                  });
+                }}
+                onAuxClick={(e) => {
+                  if (e.button === 1) {
+                    e.preventDefault();
+                    props.onCloseTab(tab.id);
+                  }
+                }}
+                class={`group relative flex items-center border-r border-theme-border flex-shrink-0 max-w-[220px] ${
                   isActive()
-                    ? "opacity-80 hover:opacity-100"
-                    : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
+                    ? "bg-theme-canvas text-theme-text"
+                    : "text-theme-muted hover:text-theme-text hover:bg-theme-hover/70"
                 }`}
               >
-                <X class="w-3 h-3" />
-              </button>
+                <button
+                  ref={(el) => tabRefs.set(tab.id, el)}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive()}
+                  aria-controls="workspace-tabpanel"
+                  tabIndex={isActive() ? 0 : -1}
+                  onClick={() => props.onSelectTab(tab.id)}
+                  onDblClick={() => props.onPinTab?.(tab.id)}
+                  onKeyDown={(e) => handleTabKeyDown(e, tab.id)}
+                  title={
+                    tab.isPreview
+                      ? `${tab.title} (Preview — double-click to keep open)`
+                      : tab.title
+                  }
+                  class="h-full pl-3 pr-1.5 flex items-center gap-1.5 text-meta font-medium cursor-pointer min-w-0 transition-colors"
+                >
+                  <span
+                    class={
+                      isActive() ? "text-theme-accent" : "text-theme-muted"
+                    }
+                  >
+                    {renderTabIcon(tab.kind)}
+                  </span>
+                  <span
+                    class="truncate"
+                    classList={{ italic: Boolean(tab.isPreview) }}
+                  >
+                    {tab.title}
+                  </span>
+                </button>
 
-              <Show when={isActive()}>
-                <span
-                  aria-hidden="true"
-                  class="absolute inset-x-0 bottom-0 h-0.5 bg-theme-accent pointer-events-none"
-                />
-              </Show>
-            </div>
-          );
-        }}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    closeWithFocus(tab.id);
+                  }}
+                  aria-label={`Close ${tab.title}`}
+                  title={`Close ${tab.title}`}
+                  class={`mr-1.5 p-0.5 rounded hover:bg-theme-hover text-theme-muted hover:text-theme-text transition-opacity cursor-pointer flex-shrink-0 ${
+                    isActive()
+                      ? "opacity-80 hover:opacity-100"
+                      : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
+                  }`}
+                >
+                  <X class="w-3 h-3" />
+                </button>
+
+                <Show when={isActive()}>
+                  <span
+                    aria-hidden="true"
+                    class="absolute inset-x-0 bottom-0 h-0.5 bg-theme-accent pointer-events-none"
+                  />
+                </Show>
+              </div>
+            );
+          }}
         </For>
       </div>
 
       {/* Pane controls: Split Right (up to 4 panes) & Close Pane */}
-      <Show when={(props.canSplit && props.onSplitPane) || (props.canClosePane && props.onClosePane)}>
+      <Show
+        when={
+          (props.canSplit && props.onSplitPane) ||
+          (props.canClosePane && props.onClosePane)
+        }
+      >
         <div class="flex items-center gap-0.5 px-1.5 border-l border-theme-border flex-shrink-0">
           <Show when={props.canSplit && props.onSplitPane}>
             <button

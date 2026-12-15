@@ -11,7 +11,8 @@ export const ConcurrencySection: Component = () => {
           Batch Operations & Worker Concurrency
         </h3>
         <p class="text-[11.5px] text-gray-400">
-          Configure high-performance parallel Git workers and thread safety safeguards.
+          Configure high-performance parallel Git workers and thread safety
+          safeguards.
         </p>
       </div>
 
@@ -27,8 +28,8 @@ export const ConcurrencySection: Component = () => {
             </span>
           </div>
           <p class="text-[11px] text-gray-400">
-            Number of simultaneous goroutines used during batch fetch, batch pull, and
-            workspace scanning. Recommended: 4–8 workers.
+            Number of simultaneous goroutines used during batch fetch, batch
+            pull, and workspace scanning. Recommended: 4–8 workers.
           </p>
           <input
             type="range"
@@ -70,8 +71,8 @@ export const ConcurrencySection: Component = () => {
                 Safely Skip Dirty Repositories in Batch Pull by Default
               </span>
               <span class="text-[11px] text-gray-400 block">
-                Prevents accidental merge conflicts or dirty tree overwrites when
-                pulling across 50+ repositories at once.
+                Prevents accidental merge conflicts or dirty tree overwrites
+                when pulling across 50+ repositories at once.
               </span>
             </div>
           </label>

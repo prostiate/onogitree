@@ -1,5 +1,5 @@
 import { Component, createSignal, onMount, onCleanup, Show } from "solid-js";
-import { Cpu, GitBranch, HardDrive, ShieldCheck, Terminal } from "lucide-solid";
+import { Cpu, GitBranch, HardDrive, ShieldCheck, Terminal } from "../../icons";
 import { WailsBridge } from "../../services/wailsBridge";
 import { repoStore } from "../../store/repoStore";
 import { ResourceStats, RepoStatus } from "../../types/git";

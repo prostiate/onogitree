@@ -1,5 +1,5 @@
 import { For, Show, type Component } from "solid-js";
-import { Minus, Plus } from "lucide-solid";
+import { Minus, Plus } from "../../../icons";
 import { repoStore } from "../../../store/repoStore";
 import { workspaceStore } from "../../../store/workspaceStore";
 import type { FileStatus } from "../../../types/git";

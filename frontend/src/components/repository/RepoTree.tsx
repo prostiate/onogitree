@@ -15,7 +15,7 @@ import {
   FolderPlus,
   Plus,
   RefreshCw,
-} from "lucide-solid";
+} from "../../icons";
 import type { RepoStatus } from "../../types/git";
 import { repoStore } from "../../store/repoStore";
 import { settingsStore } from "../../store/settingsStore";
@@ -166,7 +166,11 @@ export const RepoTree: Component<RepoTreeProps> = (props) => {
                       >
                         <span class="truncate">{option.label}</span>
                         <Show when={active()}>
-                          <Check size={13} class="shrink-0" aria-hidden="true" />
+                          <Check
+                            size={13}
+                            class="shrink-0"
+                            aria-hidden="true"
+                          />
                         </Show>
                       </button>
                     );

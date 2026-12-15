@@ -14,7 +14,7 @@ import {
   Sun,
   Moon,
   RotateCcw,
-} from "lucide-solid";
+} from "../../icons";
 import { repoStore } from "../../store/repoStore";
 import { batchStore } from "../../store/batchStore";
 import { settingsStore } from "../../store/settingsStore";
