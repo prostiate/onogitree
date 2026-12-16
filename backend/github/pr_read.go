@@ -20,7 +20,7 @@ const (
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $number) {
       id number title url author { login } state isDraft reviewDecision updatedAt
-      body baseRefName headRefName mergeable
+      body bodyHTML baseRefName headRefName mergeable
       labels(first: 100) { nodes { name } }
       reviewRequests(first: 100) { nodes { requestedReviewer {
         ... on User { login }
@@ -29,9 +29,9 @@ const (
         ... on Team { name }
         ... on EnterpriseTeam { name }
       } } }
-      comments(last: 100) { nodes { id author { login } body url createdAt } }
+      comments(last: 100) { nodes { id author { login } body bodyHTML url createdAt } }
       submittedReviews: reviews(last: 100, states: [APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED]) { nodes {
-        id author { login } body url submittedAt state
+        id author { login } body bodyHTML url submittedAt state
       } }
       files(first: 100) { ` + prFilePageFields + ` }
       reviewThreads(first: 100) { nodes {
@@ -51,7 +51,7 @@ const (
     }
   }
 }
-fragment ReviewComment on PullRequestReviewComment { id author { login } body url createdAt }`
+fragment ReviewComment on PullRequestReviewComment { id author { login } body bodyHTML url createdAt }`
 )
 
 // RepoPRError reports a failed PR listing for one local repository.
@@ -184,8 +184,9 @@ func (check prCheckResponse) rollupState() string {
 
 type prCommentResponse struct {
 	PRComment
-	ID     string
-	Author struct{ Login string } `json:"author"`
+	ID       string
+	BodyHTML string
+	Author   struct{ Login string } `json:"author"`
 }
 
 func prComments(response prNodes[prCommentResponse]) []PRComment {
@@ -194,6 +195,7 @@ func prComments(response prNodes[prCommentResponse]) []PRComment {
 		comment := node.PRComment
 		comment.NodeID = node.ID
 		comment.Author = node.Author.Login
+		comment.Body = rewritePrivateGitHubImages(comment.Body, node.BodyHTML)
 		comments = append(comments, comment)
 	}
 	return comments
@@ -201,7 +203,7 @@ func prComments(response prNodes[prCommentResponse]) []PRComment {
 
 type prDetailResponse struct {
 	prSummaryResponse
-	ID, Body, BaseRefName, HeadRefName, Mergeable string
+	ID, Body, BodyHTML, BaseRefName, HeadRefName, Mergeable string
 	Files                                         prFilePage
 	Labels                                        prNodes[struct{ Name string }]
 	Comments                                      prNodes[prCommentResponse]
@@ -266,7 +268,7 @@ func (c *Client) GetPullRequestDetail(ctx context.Context, repoPath string, numb
 	detail := &PullRequestDetail{
 		PullRequestSummary: pr.summary(repoPath, owner, repo),
 		NodeID:             pr.ID,
-		Body:               pr.Body,
+		Body:               rewritePrivateGitHubImages(pr.Body, pr.BodyHTML),
 		BaseRefName:        pr.BaseRefName,
 		HeadRefName:        pr.HeadRefName,
 		Mergeable:          pr.Mergeable,
@@ -323,7 +325,7 @@ func (pr *prDetailResponse) overview() ([]string, []string, []PRConversationEntr
 	for _, review := range pr.SubmittedReviews.Nodes {
 		addReviewer(review.Author.Login)
 		conversation = append(conversation, PRConversationEntry{
-			PRComment:   PRComment{NodeID: review.ID, Author: review.Author.Login, Body: review.Body, URL: review.URL, CreatedAt: review.SubmittedAt},
+			PRComment:   PRComment{NodeID: review.ID, Author: review.Author.Login, Body: rewritePrivateGitHubImages(review.Body, review.BodyHTML), URL: review.URL, CreatedAt: review.SubmittedAt},
 			ReviewState: review.State,
 		})
 	}

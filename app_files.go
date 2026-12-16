@@ -16,6 +16,27 @@ func (a *App) ListRepoDirectory(repoPath string, relDir string, showHidden bool)
 	return workspace.ListDirectory(a.ctx, repoPath, relDir, showHidden)
 }
 
+func (a *App) isRegisteredRepo(repoPath string) bool {
+	if a.store == nil {
+		return false
+	}
+	ws, err := a.store.GetActiveWorkspace()
+	if err != nil {
+		return false
+	}
+	clean := filepath.Clean(repoPath)
+	repos, err := a.store.GetRepositories(ws.ID)
+	if err != nil {
+		return false
+	}
+	for _, repo := range repos {
+		if filepath.Clean(repo.Path) == clean {
+			return true
+		}
+	}
+	return false
+}
+
 // ReadRepoFile reads a regular repository file up to maxBytes.
 func (a *App) ReadRepoFile(repoPath string, relPath string, maxBytes int64) (*workspace.FileContentResult, error) {
 	return workspace.ReadFileSafe(repoPath, relPath, maxBytes)

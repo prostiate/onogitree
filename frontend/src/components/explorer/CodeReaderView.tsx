@@ -272,7 +272,11 @@ export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
                 </p>
               }
             >
-              <MarkdownPreview content={file()?.content ?? ""} />
+              <MarkdownPreview
+                content={file()?.content ?? ""}
+                repoPath={props.tab.repoPath}
+                baseFilePath={props.tab.relPath}
+              />
             </Suspense>
           </Show>
         </Match>
