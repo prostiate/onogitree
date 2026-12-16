@@ -16,7 +16,7 @@ var assets embed.FS
 var appIcon []byte
 
 // appVersion can be overridden at build time via -ldflags "-X main.appVersion=vX.Y.Z".
-var appVersion = "v0.9.3"
+var appVersion = "v0.9.4"
 
 func main() {
 	app := NewApp()
