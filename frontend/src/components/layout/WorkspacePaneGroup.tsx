@@ -1,8 +1,10 @@
 import {
   Component,
+  ErrorBoundary,
   For,
   Match,
   Show,
+  Suspense,
   Switch,
   createSignal,
   lazy,
@@ -315,45 +317,73 @@ export const WorkspacePaneGroup: Component<WorkspacePaneGroupProps> = (
               <Show
                 when={!activeDynamicTab()}
                 fallback={
-                  <Switch
-                    fallback={
-                      <button
-                        type="button"
-                        class="m-4 self-start text-meta text-theme-accent cursor-pointer"
-                        onClick={() =>
-                          workspaceStore.openTabInPane(paneId, HISTORY_TAB)
+                  <ErrorBoundary
+                    fallback={(err, reset) => (
+                      <div class="m-4 space-y-2 rounded-lg border border-theme-border bg-theme-surface p-4 text-row">
+                        <p class="font-semibold text-theme-deleted">
+                          Failed to render tab
+                        </p>
+                        <p class="font-mono text-meta text-theme-muted break-words">
+                          {err instanceof Error ? err.message : String(err)}
+                        </p>
+                        <button
+                          type="button"
+                          class="cursor-pointer rounded border border-theme-border bg-theme-elevated px-2.5 py-1 text-meta text-theme-text hover:bg-theme-hover"
+                          onClick={reset}
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    )}
+                  >
+                    <Suspense
+                      fallback={
+                        <div class="p-4 text-meta text-theme-muted">
+                          Loading view…
+                        </div>
+                      }
+                    >
+                      <Switch
+                        fallback={
+                          <button
+                            type="button"
+                            class="m-4 self-start text-meta text-theme-accent cursor-pointer"
+                            onClick={() =>
+                              workspaceStore.openTabInPane(paneId, HISTORY_TAB)
+                            }
+                          >
+                            Return to History
+                          </button>
                         }
                       >
-                        Return to History
-                      </button>
-                    }
-                  >
-                    <Match when={activeDiffTab()} keyed>
-                      {(tab) => (
-                        <DiffViewer
-                          target={{
-                            repoPath: tab.repoPath,
-                            filePath: tab.filePath,
-                            staged: tab.staged,
-                            commitHash: tab.commitHash,
-                          }}
-                          onClose={() => handleCloseTab(paneId, tab.id)}
-                        />
-                      )}
-                    </Match>
-                    <Match when={activeCommitTab()} keyed>
-                      {(tab) => <CommitDiffTabView tab={tab} />}
-                    </Match>
-                    <Match when={activePrTab()} keyed>
-                      {(tab) => <PrDetailView tab={tab} />}
-                    </Match>
-                    <Match when={activeFileTab()} keyed>
-                      {(tab) => <CodeReaderView tab={tab} />}
-                    </Match>
-                    <Match when={activeBranchesTab()} keyed>
-                      {(tab) => <BranchAuditView tab={tab} />}
-                    </Match>
-                  </Switch>
+                        <Match when={activeDiffTab()} keyed>
+                          {(tab) => (
+                            <DiffViewer
+                              target={{
+                                repoPath: tab.repoPath,
+                                filePath: tab.filePath,
+                                staged: tab.staged,
+                                commitHash: tab.commitHash,
+                              }}
+                              onClose={() => handleCloseTab(paneId, tab.id)}
+                            />
+                          )}
+                        </Match>
+                        <Match when={activeCommitTab()} keyed>
+                          {(tab) => <CommitDiffTabView tab={tab} />}
+                        </Match>
+                        <Match when={activePrTab()} keyed>
+                          {(tab) => <PrDetailView tab={tab} />}
+                        </Match>
+                        <Match when={activeFileTab()} keyed>
+                          {(tab) => <CodeReaderView tab={tab} />}
+                        </Match>
+                        <Match when={activeBranchesTab()} keyed>
+                          {(tab) => <BranchAuditView tab={tab} />}
+                        </Match>
+                      </Switch>
+                    </Suspense>
+                  </ErrorBoundary>
                 }
               >
                 <WorkspaceHistoryView
