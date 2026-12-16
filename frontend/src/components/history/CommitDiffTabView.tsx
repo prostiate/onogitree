@@ -8,31 +8,24 @@ import {
   type Component,
 } from "solid-js";
 import {
-  AlignJustify,
   ChevronsDownUp,
   ChevronsUpDown,
-  Columns2,
   FolderTree,
   List,
-  PanelLeft,
-  Search,
 } from "../../icons";
 import { WailsBridge } from "../../services/wailsBridge";
-import { settingsStore } from "../../store/settingsStore";
 import type { WorkspaceCommitDiffTab } from "../../store/workspaceStore";
 import type { CommitDetail, CommitFileChange } from "../../types/git";
 import { buildGenericTree, type GenericTreeNode } from "../../utils/fileTree";
 import { FileIcon } from "../common/FileIcon";
 import { GenericFileTree } from "../common/GenericFileTree";
-import { SearchableSelect } from "../common/SearchableSelect";
 import {
-  DiffCollapseButton,
   DiffViewer,
   type DiffCollapseSignal,
   type DiffCollapseState,
 } from "../repository/DiffViewer";
+import { CommitDiffToolbar } from "./CommitDiffToolbar";
 import { RepoHistoryPill } from "./RepoHistoryPill";
-import { CommitNavButtons } from "./CommitNavButtons";
 
 const COMMIT_TREE_WIDTH_KEY = "onogitree_commit_tree_width_v1";
 const DEFAULT_TREE_WIDTH = 256;
@@ -151,11 +144,6 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
     }
   };
 
-  const fileOptions = createMemo(() => [
-    { value: "__ALL__", label: `All changed files (${files().length})` },
-    ...files().map((file) => ({ value: file.path, label: file.path })),
-  ]);
-
   const toggleFolder = (folderId: string) => {
     setCollapsedFolders((prev) => {
       const next = new Set(prev);
@@ -198,108 +186,26 @@ export const CommitDiffTabView: Component<CommitDiffTabViewProps> = (props) => {
           </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-1.5 text-meta">
-          <CommitNavButtons tab={props.tab} />
-          <button
-            type="button"
-            aria-pressed={showFileTree()}
-            onClick={() => setShowFileTree((v) => !v)}
-            title="Toggle changed files sidebar"
-            aria-label="Toggle changed files sidebar"
-            class="p-1.5 rounded border border-theme-control-border bg-theme-canvas text-theme-muted hover:bg-theme-hover hover:text-theme-text aria-pressed:bg-theme-accent-soft aria-pressed:text-theme-accent cursor-pointer"
-          >
-            <PanelLeft class="size-3.5" aria-hidden="true" />
-          </button>
-
-          <label class="flex w-40 sm:w-48 items-center gap-1.5 rounded border border-theme-control-border bg-theme-canvas px-2 py-1 focus-within:border-theme-accent">
-            <Search
-              class="size-3.5 shrink-0 text-theme-muted"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={searchQuery()}
-              onInput={(e) => setSearchQuery(e.currentTarget.value)}
-              placeholder="Search diff…"
-              aria-label="Search inside commit diff"
-              class="min-w-0 flex-1 bg-transparent text-meta text-theme-text placeholder:text-theme-muted focus:outline-none"
-            />
-          </label>
-
-          <Show
-            when={detail()}
-            fallback={
-              <Show
-                when={error()}
-                fallback={
-                  <span role="status" class="text-theme-muted">
-                    Loading files…
-                  </span>
-                }
-              >
-                {(err) => (
-                  <span role="alert" class="text-theme-deleted" title={err()}>
-                    {err()}
-                  </span>
-                )}
-              </Show>
-            }
-          >
-            <SearchableSelect
-              ariaLabel="Commit files"
-              class="w-52"
-              options={fileOptions()}
-              value={filePath()}
-              onChange={(val) => setFilePath(val)}
-            />
-          </Show>
-
-          <div
-            role="group"
-            aria-label="Diff layout"
-            class="flex items-center gap-0.5 rounded border border-theme-control-border bg-theme-canvas p-0.5"
-          >
-            <button
-              type="button"
-              aria-pressed={
-                (settingsStore.settings().diffViewLayout || "inline") ===
-                "inline"
-              }
-              onClick={() =>
-                settingsStore.updateSetting("diffViewLayout", "inline")
-              }
-              title="Inline (Unified) diff"
-              aria-label="Inline diff view"
-              class="p-1 rounded-sm text-theme-muted hover:bg-theme-hover hover:text-theme-text aria-pressed:bg-theme-accent-soft aria-pressed:text-theme-accent cursor-pointer"
-            >
-              <AlignJustify class="size-3.5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              aria-pressed={settingsStore.settings().diffViewLayout === "split"}
-              onClick={() =>
-                settingsStore.updateSetting("diffViewLayout", "split")
-              }
-              title="Side-by-side (Split) diff"
-              aria-label="Side-by-side diff view"
-              class="p-1 rounded-sm text-theme-muted hover:bg-theme-hover hover:text-theme-text aria-pressed:bg-theme-accent-soft aria-pressed:text-theme-accent cursor-pointer"
-            >
-              <Columns2 class="size-3.5" aria-hidden="true" />
-            </button>
-          </div>
-
-          <Show when={(collapseState()?.totalFiles ?? 0) > 1}>
-            <DiffCollapseButton
-              allExpanded={collapseState()?.allExpanded ?? false}
-              onToggle={() =>
-                setCollapseSignal({
-                  action: collapseState()?.allExpanded ? "collapse" : "expand",
-                  seq: ++collapseSeq,
-                })
-              }
-            />
-          </Show>
-        </div>
+        <CommitDiffToolbar
+          repoPath={props.tab.repoPath}
+          hash={props.tab.hash}
+          tabId={props.tab.id}
+          showFileTree={showFileTree()}
+          onToggleFileTree={() => setShowFileTree((v) => !v)}
+          searchQuery={searchQuery()}
+          onSearchChange={setSearchQuery}
+          detail={detail()}
+          detailError={error()}
+          filePath={filePath()}
+          onFilePathChange={setFilePath}
+          collapseState={collapseState()}
+          onToggleCollapseAll={() =>
+            setCollapseSignal({
+              action: collapseState()?.allExpanded ? "collapse" : "expand",
+              seq: ++collapseSeq,
+            })
+          }
+        />
       </div>
 
       {/* Body: Optional GitHub-style Changed Files Tree/List Sidebar + DiffViewer */}

@@ -1,4 +1,11 @@
-import { ClipboardCopy, ExternalLink, Search, WrapText } from "../../icons";
+import {
+  ClipboardCopy,
+  ExternalLink,
+  Eye,
+  FileCode,
+  Search,
+  WrapText,
+} from "../../icons";
 import { createSignal, Show, type Component } from "solid-js";
 import { explorerBridge } from "../../services/explorerBridge";
 import { repoStore } from "../../store/repoStore";
@@ -10,6 +17,9 @@ interface CodeReaderToolbarProps {
   tab: WorkspaceFileTab;
   finding: boolean;
   canFind: boolean;
+  isMarkdown?: boolean;
+  viewMode?: "preview" | "source";
+  onViewModeChange?: (mode: "preview" | "source") => void;
   findButtonRef: (element: HTMLButtonElement) => void;
   onFind: () => void;
 }
@@ -85,6 +95,34 @@ export const CodeReaderToolbar: Component<CodeReaderToolbarProps> = (props) => {
           </span>
         </div>
         <div class="flex flex-wrap items-center gap-1">
+          <Show when={props.isMarkdown && props.onViewModeChange}>
+            <div
+              role="group"
+              aria-label="Markdown view mode"
+              class="mr-1 inline-flex items-center gap-0.5 rounded border border-theme-control-border bg-theme-canvas p-0.5"
+            >
+              <button
+                type="button"
+                aria-pressed={props.viewMode === "preview"}
+                onClick={() => props.onViewModeChange?.("preview")}
+                title="Formatted Markdown preview (with Mermaid & Math)"
+                class="inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-meta cursor-pointer text-theme-muted hover:bg-theme-hover hover:text-theme-text aria-pressed:bg-theme-accent-soft aria-pressed:text-theme-accent"
+              >
+                <Eye class="size-3.5" aria-hidden="true" />
+                <span>Preview</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={props.viewMode === "source"}
+                onClick={() => props.onViewModeChange?.("source")}
+                title="Raw Markdown source"
+                class="inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-meta cursor-pointer text-theme-muted hover:bg-theme-hover hover:text-theme-text aria-pressed:bg-theme-accent-soft aria-pressed:text-theme-accent"
+              >
+                <FileCode class="size-3.5" aria-hidden="true" />
+                <span>Source</span>
+              </button>
+            </div>
+          </Show>
           <button
             ref={props.findButtonRef}
             type="button"

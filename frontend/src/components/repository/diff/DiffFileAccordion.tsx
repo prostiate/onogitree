@@ -7,7 +7,7 @@ import {
   on,
   Show,
 } from "solid-js";
-import { ChevronRight, ChevronDown } from "../../../icons";
+import { ChevronRight, ChevronDown, Eye, FileCode2 } from "../../../icons";
 import {
   pairSplitDiffRows,
   reuseSplitRows,
@@ -32,6 +32,8 @@ interface DiffFileAccordionProps {
   viewLayout: "inline" | "split";
   collapseUnchanged?: boolean;
   onToggleCollapse: () => void;
+  /** Opens the full file inside OnoGitTree's CodeReaderView (with Markdown/Mermaid preview for .md). */
+  onOpenFile?: (filePath: string) => void;
   /** Shared diff scroller; when set, long sections render only visible rows. */
   scrollElement?: () => HTMLElement | undefined;
 }
@@ -195,12 +197,65 @@ export const DiffFileAccordion: Component<DiffFileAccordionProps> = (props) => {
             size={15}
             class="flex-shrink-0"
           />
-          <span class="font-semibold text-theme-text text-meta font-mono truncate">
+          <span
+            class="font-semibold text-theme-text text-meta font-mono truncate"
+            title={props.section.filePath}
+          >
             {props.section.filePath}
           </span>
         </div>
 
         <div class="flex items-center gap-2 font-mono text-[11px] tabular-nums flex-shrink-0">
+          <Show when={props.onOpenFile && props.section.filePath}>
+            {(() => {
+              const isMd = () => {
+                const p = props.section.filePath.toLowerCase();
+                return (
+                  p.endsWith(".md") ||
+                  p.endsWith(".mdx") ||
+                  p.endsWith(".markdown")
+                );
+              };
+              return (
+                <span
+                  role="button"
+                  tabindex="0"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    props.onOpenFile?.(props.section.filePath);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      props.onOpenFile?.(props.section.filePath);
+                    }
+                  }}
+                  title={
+                    isMd()
+                      ? "Open Markdown preview (Mermaid & Math supported)"
+                      : "Open file in Code Reader"
+                  }
+                  aria-label={
+                    isMd()
+                      ? `Preview ${props.section.filePath}`
+                      : `Open ${props.section.filePath}`
+                  }
+                  class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-theme-border bg-theme-canvas text-theme-muted hover:text-theme-text hover:bg-theme-hover font-sans text-[11px] font-medium cursor-pointer transition-colors"
+                >
+                  <Show
+                    when={isMd()}
+                    fallback={<FileCode2 class="w-3 h-3 text-theme-accent" />}
+                  >
+                    <Eye class="w-3 h-3 text-theme-accent" />
+                  </Show>
+                  <span class="hidden sm:inline">
+                    {isMd() ? "Preview" : "Open"}
+                  </span>
+                </span>
+              );
+            })()}
+          </Show>
           <Show when={guard().isGuarded}>
             <span class="px-1.5 py-0.5 bg-theme-modified-bg text-theme-modified font-sans text-[10px] font-medium rounded">
               {guard().label} · {guard().lineCount.toLocaleString()} lines

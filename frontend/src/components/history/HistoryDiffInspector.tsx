@@ -7,7 +7,6 @@ import {
   type Component,
 } from "solid-js";
 import {
-  AlignJustify,
   Columns2,
   ExternalLink,
   LocateFixed,
@@ -16,15 +15,13 @@ import {
   X,
 } from "../../icons";
 import { historyStore } from "../../store/historyStore";
-import { settingsStore } from "../../store/settingsStore";
 import type { MultiRepoCommit } from "../../types/git";
-import { SearchableSelect } from "../common/SearchableSelect";
 import {
-  DiffCollapseButton,
   DiffViewer,
   type DiffCollapseSignal,
   type DiffCollapseState,
 } from "../repository/DiffViewer";
+import { CommitDiffToolbar } from "./CommitDiffToolbar";
 import { RepoHistoryPill } from "./RepoHistoryPill";
 
 const DEFAULT_HEIGHT = 42;
@@ -48,6 +45,7 @@ export const HistoryDiffInspector: Component<HistoryDiffInspectorProps> = (
   const [collapseSignal, setCollapseSignal] =
     createSignal<DiffCollapseSignal>();
   const [collapseState, setCollapseState] = createSignal<DiffCollapseState>();
+  const [searchQuery, setSearchQuery] = createSignal("");
   let collapseSeq = 0;
   const isMaximized = () => height() >= MAX_HEIGHT - 1;
   const toggleMaximize = () => {
@@ -240,96 +238,32 @@ export const HistoryDiffInspector: Component<HistoryDiffInspectorProps> = (
         </div>
       </div>
       <div class="flex shrink-0 items-center justify-between gap-2 px-3 py-1.5 border-b border-theme-border text-meta">
-        <Show
-          when={detail()}
-          fallback={
-            <Show
-              when={historyStore.commitDetailError()}
-              fallback={
-                <p role="status" class="text-theme-muted">
-                  Loading changed files…
-                </p>
-              }
-            >
-              {(error) => (
-                <p
-                  role="alert"
-                  title={error()}
-                  class="truncate text-theme-deleted"
-                >
-                  {error()}
-                </p>
-              )}
-            </Show>
+        <CommitDiffToolbar
+          repoPath={props.commit.repoPath}
+          hash={props.commit.hash}
+          onNavigateCommit={(next) => {
+            setSearchQuery("");
+            void historyStore.selectCommit(next.repoPath, next.hash);
+          }}
+          searchQuery={searchQuery()}
+          onSearchChange={setSearchQuery}
+          detail={detail()}
+          detailError={historyStore.commitDetailError()}
+          filePath={filePath()}
+          onFilePathChange={(path) => setFile({ commit: props.commit, path })}
+          collapseState={collapseState()}
+          onToggleCollapseAll={() =>
+            setCollapseSignal({
+              action: collapseState()?.allExpanded ? "collapse" : "expand",
+              seq: ++collapseSeq,
+            })
           }
-        >
-          {(commit) => (
-            <SearchableSelect
-              ariaLabel="Commit files"
-              class="w-full max-w-sm"
-              options={[
-                {
-                  value: "__ALL__",
-                  label: `All changed files (${commit().files?.length ?? 0})`,
-                },
-                ...(commit().files ?? []).map((f) => ({
-                  value: f.path,
-                  label: f.path,
-                })),
-              ]}
-              value={filePath()}
-              onChange={(path) => setFile({ commit: props.commit, path })}
-            />
-          )}
-        </Show>
-
-        <div
-          role="group"
-          aria-label="Diff layout"
-          class="ml-auto flex shrink-0 items-center gap-0.5 rounded border border-theme-control-border bg-theme-canvas p-0.5"
-        >
-          <button
-            type="button"
-            aria-pressed={
-              (settingsStore.settings().diffViewLayout || "inline") === "inline"
-            }
-            onClick={() =>
-              settingsStore.updateSetting("diffViewLayout", "inline")
-            }
-            title="Inline (Unified) diff"
-            aria-label="Inline diff view"
-            class="p-1 rounded-sm text-theme-muted hover:bg-theme-hover hover:text-theme-text aria-pressed:bg-theme-accent-soft aria-pressed:text-theme-accent cursor-pointer"
-          >
-            <AlignJustify class="size-3.5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            aria-pressed={settingsStore.settings().diffViewLayout === "split"}
-            onClick={() =>
-              settingsStore.updateSetting("diffViewLayout", "split")
-            }
-            title="Side-by-side (Split) diff"
-            aria-label="Side-by-side diff view"
-            class="p-1 rounded-sm text-theme-muted hover:bg-theme-hover hover:text-theme-text aria-pressed:bg-theme-accent-soft aria-pressed:text-theme-accent cursor-pointer"
-          >
-            <Columns2 class="size-3.5" aria-hidden="true" />
-          </button>
-        </div>
-        <Show when={(collapseState()?.totalFiles ?? 0) > 1}>
-          <DiffCollapseButton
-            allExpanded={collapseState()?.allExpanded ?? false}
-            onToggle={() =>
-              setCollapseSignal({
-                action: collapseState()?.allExpanded ? "collapse" : "expand",
-                seq: ++collapseSeq,
-              })
-            }
-          />
-        </Show>
+        />
       </div>
       <DiffViewer
         target={target()}
         embedded
+        searchQuery={searchQuery()}
         collapseSignal={collapseSignal()}
         onCollapseStateChange={setCollapseState}
       />

@@ -3,10 +3,12 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  lazy,
   Match,
   onCleanup,
   onMount,
   Show,
+  Suspense,
   Switch,
   type Component,
 } from "solid-js";
@@ -15,12 +17,27 @@ import type { WorkspaceFileTab } from "../../store/workspaceStore";
 import { CodeReaderLines } from "./CodeReaderLines";
 import { CodeReaderToolbar } from "./CodeReaderToolbar";
 
+const MarkdownPreview = lazy(() => import("./MarkdownPreview"));
+
+function isMarkdownPath(path: string): boolean {
+  const lower = path.toLowerCase();
+  return (
+    lower.endsWith(".md") ||
+    lower.endsWith(".mdx") ||
+    lower.endsWith(".markdown")
+  );
+}
+
 const button =
   "inline-flex min-h-7 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded px-2 text-meta text-theme-muted hover:bg-theme-hover hover:text-theme-text disabled:cursor-default disabled:opacity-60";
 export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
   const [finding, setFinding] = createSignal(false);
   const [query, setQuery] = createSignal("");
   const [matchIndex, setMatchIndex] = createSignal(0);
+  const isMarkdown = () => isMarkdownPath(props.tab.relPath);
+  const [viewMode, setViewMode] = createSignal<"preview" | "source">(
+    isMarkdownPath(props.tab.relPath) ? "preview" : "source",
+  );
   let findInput: HTMLInputElement | undefined;
   let findButton: HTMLButtonElement | undefined;
   const readError = () => {
@@ -108,10 +125,18 @@ export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
         tab={props.tab}
         finding={finding()}
         canFind={Boolean(readable())}
+        isMarkdown={isMarkdown()}
+        viewMode={viewMode()}
+        onViewModeChange={setViewMode}
         findButtonRef={(element) => {
           findButton = element;
         }}
-        onFind={openFind}
+        onFind={() => {
+          if (isMarkdown() && viewMode() === "preview") {
+            setViewMode("source");
+          }
+          openFind();
+        }}
       />
       <Show when={finding() && readable()}>
         <div
@@ -225,14 +250,31 @@ export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
           </div>
         </Match>
         <Match when={readable()}>
-          <CodeReaderLines
-            lines={lines()}
-            path={props.tab.relPath}
-            matches={matches()}
-            activeLine={
-              matches().length > 0 ? matches()[matchIndex()] : highlightedLine()
+          <Show
+            when={isMarkdown() && viewMode() === "preview"}
+            fallback={
+              <CodeReaderLines
+                lines={lines()}
+                path={props.tab.relPath}
+                matches={matches()}
+                activeLine={
+                  matches().length > 0
+                    ? matches()[matchIndex()]
+                    : highlightedLine()
+                }
+              />
             }
-          />
+          >
+            <Suspense
+              fallback={
+                <p role="status" class="px-4 py-3 text-row text-theme-muted">
+                  Rendering Markdown preview…
+                </p>
+              }
+            >
+              <MarkdownPreview content={file()?.content ?? ""} />
+            </Suspense>
+          </Show>
         </Match>
       </Switch>
     </section>
