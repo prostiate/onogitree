@@ -90,10 +90,11 @@ const markedInstance = new Marked({
       const highlighted = normalized
         ? highlightCode(text, `snippet.${normalized}`)
         : escapeHtml(text);
-      const langBadge = normalized
-        ? `<div class="md-code-lang">${escapeHtml(normalized)}</div>`
-        : "";
-      return `<div class="md-code-wrap">${langBadge}<pre class="md-code-pre"><code class="font-mono">${highlighted}</code></pre></div>`;
+      const langLabel = normalized
+        ? `<span class="md-code-lang-label">${escapeHtml(normalized)}</span>`
+        : `<span class="md-code-lang-label"></span>`;
+      const copyBtn = `<button type="button" class="md-code-copy-btn" data-md-copy="true" title="Copy code" aria-label="Copy code"><span class="md-code-copy-icon" aria-hidden="true"></span><span class="md-code-copy-label">Copy</span></button>`;
+      return `<div class="md-code-wrap"><div class="md-code-lang">${langLabel}${copyBtn}</div><pre class="md-code-pre"><code class="font-mono">${highlighted}</code></pre></div>`;
     },
   },
 });
@@ -187,10 +188,40 @@ const MarkdownPreview: Component<MarkdownPreviewProps> = (props) => {
     });
   });
 
+  const copyTimers = new WeakMap<HTMLButtonElement, number>();
+
+  const handleProseClick = (event: MouseEvent) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const btn = target.closest<HTMLButtonElement>("button.md-code-copy-btn");
+    if (!btn) return;
+    const wrap = btn.closest(".md-code-wrap");
+    const codeEl = wrap?.querySelector("pre.md-code-pre code");
+    const text = codeEl?.textContent ?? "";
+    if (!text) return;
+
+    void navigator.clipboard?.writeText(text).then(() => {
+      const prevTimer = copyTimers.get(btn);
+      if (prevTimer !== undefined) window.clearTimeout(prevTimer);
+
+      btn.setAttribute("data-copied", "true");
+      const label = btn.querySelector(".md-code-copy-label");
+      if (label) label.textContent = "Copied";
+
+      const timer = window.setTimeout(() => {
+        btn.removeAttribute("data-copied");
+        if (label) label.textContent = "Copy";
+        copyTimers.delete(btn);
+      }, 1600);
+      copyTimers.set(btn, timer);
+    });
+  };
+
   return props.inline ? (
     <article
       ref={containerRef}
       class="md-prose text-theme-text select-text"
+      onClick={handleProseClick}
       innerHTML={renderedHtml()}
     />
   ) : (
@@ -198,6 +229,7 @@ const MarkdownPreview: Component<MarkdownPreviewProps> = (props) => {
       <article
         ref={containerRef}
         class="md-prose mx-auto max-w-4xl text-theme-text"
+        onClick={handleProseClick}
         innerHTML={renderedHtml()}
       />
     </div>
