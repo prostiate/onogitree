@@ -27,6 +27,7 @@ import type {
   BranchAuditResult,
   RepoStatus,
 } from "../../types/git";
+import { WorktreesSection } from "./WorktreesSection";
 
 interface BranchPickerProps {
   repo: RepoStatus | null;
@@ -245,6 +246,13 @@ export const BranchPicker: Component<BranchPickerProps> = (props) => {
               </Show>
             </div>
           </div>
+
+          {/* Linked Worktrees (shown when repo has multiple worktrees) */}
+          <WorktreesSection
+            repoPath={props.repo!.path}
+            isOpen={props.isOpen}
+            onClose={props.onClose}
+          />
 
           {/* Create Branch Accordion */}
           <div class="border-b border-theme-border bg-theme-surface px-3 py-2">

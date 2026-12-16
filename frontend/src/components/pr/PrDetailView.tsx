@@ -1,7 +1,19 @@
 import { Tabs } from "@kobalte/core/tabs";
-import { ArrowRight, Check, CircleAlert, GitBranch } from "../../icons";
+import {
+  ArrowLeft,
+  Check,
+  CircleAlert,
+  Copy,
+  ExternalLink,
+  FileDiff,
+  GitBranch,
+  MoreHorizontal,
+  RefreshCw,
+} from "../../icons";
+import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import {
   Show,
+  createMemo,
   createSignal,
   onCleanup,
   onMount,
@@ -10,6 +22,7 @@ import {
 import { prStore } from "../../store/prStore";
 import { repoStore } from "../../store/repoStore";
 import type { WorkspacePrTab } from "../../store/workspaceStore";
+import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { RepoHistoryPill } from "../history/RepoHistoryPill";
 import { PrFilesDiffView } from "./PrFilesDiffView";
 import { PrMergeModal } from "./PrMergeModal";
@@ -28,8 +41,38 @@ const PrDetailView: Component<{ tab: WorkspacePrTab }> = (props) => {
     message: string;
     failed: boolean;
   }>();
+  const [actionsMenu, setActionsMenu] = createSignal<{
+    x: number;
+    y: number;
+  } | null>(null);
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(toastTimer));
+
+  const showToast = (message: string, failed = false) => {
+    clearTimeout(toastTimer);
+    setToast({ message, failed });
+    toastTimer = setTimeout(() => setToast(undefined), 3500);
+  };
+
+  const copyValue = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(`Copied ${label}`);
+    } catch {
+      showToast(`Failed to copy ${label}`, true);
+    }
+  };
+
+  const diffStats = createMemo(() => {
+    const files = detail()?.files ?? [];
+    let additions = 0;
+    let deletions = 0;
+    for (const f of files) {
+      additions += f.additions ?? 0;
+      deletions += f.deletions ?? 0;
+    }
+    return { count: files.length, additions, deletions };
+  });
 
   const detail = () => {
     const pr = prStore.activePR();
@@ -99,44 +142,192 @@ const PrDetailView: Component<{ tab: WorkspacePrTab }> = (props) => {
           aria-label={`Pull request #${pr().number}`}
           class="relative flex min-h-0 flex-1 flex-col"
         >
-          <header class="space-y-2 border-b border-theme-border bg-theme-surface px-3 pb-2.5 pt-3">
-            <h1 class="break-words text-title font-semibold">
-              {pr().title}{" "}
-              <span class="font-normal text-theme-muted">#{pr().number}</span>
-            </h1>
-            <div class="flex flex-wrap items-center gap-2 text-meta">
-              <RepoHistoryPill path={pr().repoPath} name={pr().repo} />
-              <span class="rounded bg-theme-elevated px-1.5 py-0.5 font-medium capitalize">
-                {pr().isDraft && pr().state === "OPEN"
-                  ? "Draft"
-                  : pr().state.toLowerCase()}
-              </span>
-              <span class="min-w-0 break-words text-theme-muted">
-                {pr().author}
-              </span>
-              <div class="flex min-w-0 items-center gap-1.5 font-mono text-theme-muted">
-                <span class="min-w-0 truncate" title={pr().headRefName}>
-                  {pr().headRefName}
-                </span>
-                <ArrowRight class="size-3 shrink-0" aria-label="into" />
-                <span class="min-w-0 truncate" title={pr().baseRefName}>
+          <header class="space-y-2.5 border-b border-theme-border bg-theme-surface px-4 pb-3 pt-3">
+            {/* Row 1: Title + State Badge + Right-aligned Action Cluster (T3 Code layout) */}
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h1 class="break-words text-title font-semibold text-theme-text">
+                    {pr().title}{" "}
+                    <span class="font-normal text-theme-muted">
+                      #{pr().number}
+                    </span>
+                  </h1>
+                  <span
+                    class={`rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${
+                      pr().state === "MERGED"
+                        ? "bg-theme-accent-soft text-theme-accent"
+                        : pr().state === "CLOSED"
+                          ? "bg-theme-deleted-bg text-theme-deleted"
+                          : pr().isDraft
+                            ? "bg-theme-elevated text-theme-muted"
+                            : "bg-theme-added-bg text-theme-added"
+                    }`}
+                  >
+                    {pr().isDraft && pr().state === "OPEN"
+                      ? "Draft"
+                      : pr().state.toLowerCase()}
+                  </span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-meta text-theme-muted">
+                  <RepoHistoryPill path={pr().repoPath} name={pr().repo} />
+                  <span>{pr().author}</span>
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-meta text-theme-muted hover:bg-theme-hover hover:text-theme-text cursor-pointer"
+                    disabled={checkingOut()}
+                    onClick={() => void checkout()}
+                    title="Checkout this pull request branch locally"
+                  >
+                    <GitBranch class="size-3" aria-hidden="true" />
+                    <span>{checkingOut() ? "Checking out…" : "Checkout"}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="flex shrink-0 flex-wrap items-center gap-1.5">
+                <PrMergeModal pr={pr()} />
+                <PrReviewBar disabled={pr().state !== "OPEN"} />
+                <button
+                  type="button"
+                  class={prButton}
+                  title="Copy PR URL"
+                  aria-label="Copy PR URL"
+                  onClick={() => void copyValue(pr().url, "PR URL")}
+                >
+                  <Copy class="size-3.5" aria-hidden="true" />
+                </button>
+                <Show when={pr().url}>
+                  <button
+                    type="button"
+                    class={prButton}
+                    title="Open on GitHub"
+                    aria-label="Open on GitHub"
+                    onClick={() => BrowserOpenURL(pr().url)}
+                  >
+                    <ExternalLink class="size-3.5" aria-hidden="true" />
+                  </button>
+                </Show>
+                <button
+                  type="button"
+                  class={prButton}
+                  disabled={loading()}
+                  title="Refresh pull request"
+                  aria-label="Refresh pull request"
+                  onClick={() => void load()}
+                >
+                  <RefreshCw
+                    class={`size-3.5 ${loading() ? "animate-spin" : ""}`}
+                    aria-hidden="true"
+                  />
+                </button>
+                <button
+                  type="button"
+                  class={prButton}
+                  title="More PR actions & copy options"
+                  aria-label="More PR actions"
+                  onClick={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setActionsMenu({ x: rect.right, y: rect.bottom + 4 });
+                  }}
+                >
+                  <MoreHorizontal class="size-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            {/* Row 2: base ← head branch line + right-aligned file/diffstat summary */}
+            <div class="flex flex-wrap items-center justify-between gap-2 text-meta text-theme-muted">
+              <div class="flex min-w-0 items-center gap-1.5 font-mono">
+                <span
+                  class="rounded bg-theme-elevated px-1.5 py-0.5 text-theme-text truncate max-w-52"
+                  title={`Base branch: ${pr().baseRefName}`}
+                >
                   {pr().baseRefName}
+                </span>
+                <ArrowLeft
+                  class="size-3 shrink-0 opacity-70"
+                  aria-label="receives changes from"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    void copyValue(pr().headRefName, "branch name")
+                  }
+                  class="rounded bg-theme-elevated px-1.5 py-0.5 text-theme-text hover:bg-theme-hover truncate max-w-64 cursor-pointer"
+                  title={`Click to copy head branch: ${pr().headRefName}`}
+                >
+                  {pr().headRefName}
+                </button>
+              </div>
+              <div class="flex shrink-0 items-center gap-2 font-mono text-[11px] tabular-nums">
+                <span class="inline-flex items-center gap-1 text-theme-muted">
+                  <FileDiff class="size-3.5" aria-hidden="true" />
+                  {diffStats().count}{" "}
+                  {diffStats().count === 1 ? "file" : "files"}
+                </span>
+                <span class="text-theme-added font-semibold">
+                  +{diffStats().additions}
+                </span>
+                <span class="text-theme-deleted font-semibold">
+                  -{diffStats().deletions}
                 </span>
               </div>
             </div>
-            <div class="flex flex-wrap gap-2">
-              <button
-                type="button"
-                class={prButton}
-                disabled={checkingOut()}
-                onClick={() => void checkout()}
-              >
-                <GitBranch class="size-3.5" aria-hidden="true" />{" "}
-                {checkingOut() ? "Checking out…" : "Checkout Locally"}
-              </button>
-              <PrMergeModal pr={pr()} />
-              <PrReviewBar disabled={pr().state !== "OPEN"} />
-            </div>
+
+            <ContextMenu
+              isOpen={actionsMenu() !== null}
+              x={actionsMenu()?.x ?? 0}
+              y={actionsMenu()?.y ?? 0}
+              onClose={() => setActionsMenu(null)}
+              items={((): MenuItem[] => [
+                {
+                  id: "copy-url",
+                  label: "Copy PR URL",
+                  onClick: () => void copyValue(pr().url, "PR URL"),
+                },
+                {
+                  id: "copy-number",
+                  label: `Copy PR Number (#${pr().number})`,
+                  onClick: () => void copyValue(`#${pr().number}`, "PR number"),
+                },
+                {
+                  id: "copy-md",
+                  label: "Copy Markdown Link",
+                  onClick: () =>
+                    void copyValue(
+                      `[#${pr().number} ${pr().title}](${pr().url})`,
+                      "Markdown link",
+                    ),
+                },
+                {
+                  id: "copy-branch",
+                  label: "Copy Head Branch Name",
+                  onClick: () =>
+                    void copyValue(pr().headRefName, "branch name"),
+                },
+                {
+                  id: "copy-checkout",
+                  label: `Copy gh pr checkout ${pr().number}`,
+                  onClick: () =>
+                    void copyValue(
+                      `gh pr checkout ${pr().number}`,
+                      "checkout command",
+                    ),
+                },
+                { id: "sep-1", label: "", divider: true },
+                {
+                  id: "open-github",
+                  label: "Open on GitHub",
+                  onClick: () => BrowserOpenURL(pr().url),
+                },
+                {
+                  id: "refresh-pr",
+                  label: "Refresh Pull Request",
+                  onClick: () => void load(),
+                },
+              ])()}
+            />
             <Show when={prStore.refreshFailed() || error()}>
               <div class="flex flex-wrap items-center gap-2 text-meta text-theme-modified">
                 <p role="alert">

@@ -87,6 +87,18 @@ export interface DiscoveredRepo {
   path: string;
 }
 
+export interface WorktreeInfo {
+  path: string;
+  name: string;
+  head: string;
+  branch: string;
+  isMain: boolean;
+  isBare: boolean;
+  isDetached: boolean;
+  isLocked: boolean;
+  isPrunable: boolean;
+}
+
 export interface RepositoryRecord {
   id: string;
   path: string;

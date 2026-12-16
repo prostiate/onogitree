@@ -1,12 +1,29 @@
-import { For, Match, Show, Switch, type Component } from "solid-js";
-import { RefreshCw } from "../../icons";
+import {
+  For,
+  Match,
+  Show,
+  Switch,
+  createSignal,
+  type Component,
+} from "solid-js";
+import {
+  Columns2,
+  Copy,
+  ExternalLink,
+  GitBranch,
+  RefreshCw,
+} from "../../icons";
+import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
+import { githubBridge } from "../../services/githubBridge";
 import { prStore } from "../../store/prStore";
+import { repoStore } from "../../store/repoStore";
 import { workspaceStore } from "../../store/workspaceStore";
 import type {
   PRFilter,
   PRStateFilter,
   PullRequestSummary,
 } from "../../types/github";
+import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { RepoHistoryPill } from "../history/RepoHistoryPill";
 
 const stateTabs: readonly { value: PRStateFilter; label: string }[] = [
@@ -64,19 +81,100 @@ function prTabId(pr: PullRequestSummary) {
   return `pr:${pr.repoPath}:${pr.number}`;
 }
 
-function loadSelectedPRs() {
-  return prStore.loadPRs(workspaceStore.effectiveRepoPaths());
+function loadSelectedPRs(force = false) {
+  return prStore.loadPRs(
+    workspaceStore.effectiveRepoPaths(),
+    undefined,
+    force,
+  );
 }
 
 export const PrListPanel: Component = () => {
-  function openPR(pr: PullRequestSummary) {
-    workspaceStore.openTab({
+  const [contextMenu, setContextMenu] = createSignal<{
+    pr: PullRequestSummary;
+    x: number;
+    y: number;
+  } | null>(null);
+
+  function toPrTab(pr: PullRequestSummary) {
+    return {
       id: prTabId(pr),
-      kind: "pr",
+      kind: "pr" as const,
       title: `#${pr.number} ${pr.title}`,
       repoPath: pr.repoPath,
       number: pr.number,
-    });
+    };
+  }
+
+  function openPR(pr: PullRequestSummary) {
+    workspaceStore.openTab(toPrTab(pr));
+  }
+
+  function buildPrContextMenu(pr: PullRequestSummary): MenuItem[] {
+    return [
+      {
+        id: "open-pr",
+        label: "Open Pull Request",
+        onClick: () => openPR(pr),
+      },
+      {
+        id: "open-pr-split",
+        label: "Open in Split View",
+        icon: <Columns2 class="w-3.5 h-3.5" />,
+        onClick: () => workspaceStore.openTabInSplit(toPrTab(pr)),
+      },
+      {
+        id: "open-github",
+        label: "Open on GitHub",
+        icon: <ExternalLink class="w-3.5 h-3.5" />,
+        onClick: () => BrowserOpenURL(pr.url),
+      },
+      { id: "sep-checkout", label: "", divider: true },
+      {
+        id: "checkout-pr",
+        label: "Checkout PR Locally",
+        icon: <GitBranch class="w-3.5 h-3.5" />,
+        onClick: () => {
+          void githubBridge
+            .checkoutPRLocally(pr.repoPath, pr.number)
+            .then(() => repoStore.refreshRepo(pr.repoPath))
+            .catch((err) => console.error("Checkout PR failed:", err));
+        },
+      },
+      { id: "sep-copy", label: "", divider: true },
+      {
+        id: "copy-url",
+        label: "Copy PR URL",
+        icon: <Copy class="w-3.5 h-3.5" />,
+        onClick: () => void navigator.clipboard.writeText(pr.url),
+      },
+      {
+        id: "copy-number",
+        label: `Copy PR Number (#${pr.number})`,
+        onClick: () => void navigator.clipboard.writeText(`#${pr.number}`),
+      },
+      {
+        id: "copy-md",
+        label: "Copy Markdown Link",
+        onClick: () =>
+          void navigator.clipboard.writeText(
+            `[#${pr.number} ${pr.title}](${pr.url})`,
+          ),
+      },
+      {
+        id: "copy-checkout-cmd",
+        label: `Copy gh pr checkout ${pr.number}`,
+        onClick: () =>
+          void navigator.clipboard.writeText(`gh pr checkout ${pr.number}`),
+      },
+      { id: "sep-refresh", label: "", divider: true },
+      {
+        id: "refresh-list",
+        label: "Refresh Pull Requests",
+        icon: <RefreshCw class="w-3.5 h-3.5" />,
+        onClick: () => void loadSelectedPRs(true),
+      },
+    ];
   }
 
   return (
@@ -95,7 +193,7 @@ export const PrListPanel: Component = () => {
             title="Refresh pull requests"
             aria-label="Refresh pull requests"
             disabled={prStore.listState() === "loading"}
-            onClick={() => void loadSelectedPRs()}
+            onClick={() => void loadSelectedPRs(true)}
           >
             <RefreshCw class="size-3.5" aria-hidden="true" />
           </button>
@@ -227,15 +325,40 @@ export const PrListPanel: Component = () => {
             prStore.listState() === "ready" && !prStore.filteredPRs().length
           }
         >
-          <p class="p-3 text-meta text-theme-muted">
-            {workspaceStore.effectiveRepoPaths().length === 0
-              ? "Open a repository to see its pull requests."
-              : prStore.prFilter() === "all"
-                ? prStore.prState() === "all"
-                  ? "No pull requests in the selected repositories."
-                  : `No ${prStore.prState()} pull requests in the selected repositories.`
-                : "No pull requests match this filter."}
-          </p>
+          <div class="space-y-2 p-3 text-meta text-theme-muted">
+            <p>
+              {workspaceStore.effectiveRepoPaths().length === 0
+                ? "Open a repository to see its pull requests."
+                : prStore.prFilter() === "all"
+                  ? prStore.prState() === "all"
+                    ? "No pull requests in the selected repositories."
+                    : `No ${prStore.prState()} pull requests in the selected repositories.`
+                  : "No pull requests match this filter."}
+            </p>
+            <Show
+              when={
+                prStore.prState() === "open" &&
+                workspaceStore.effectiveRepoPaths().length > 0
+              }
+            >
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => prStore.setPrState("merged")}
+                  class="rounded border border-theme-border bg-theme-surface px-2 py-1 text-[11px] font-medium text-theme-text hover:bg-theme-hover cursor-pointer"
+                >
+                  View Merged
+                </button>
+                <button
+                  type="button"
+                  onClick={() => prStore.setPrState("closed")}
+                  class="rounded border border-theme-border bg-theme-surface px-2 py-1 text-[11px] font-medium text-theme-text hover:bg-theme-hover cursor-pointer"
+                >
+                  View Closed
+                </button>
+              </div>
+            </Show>
+          </div>
         </Show>
 
         <ul aria-label="Pull requests" class="divide-y divide-theme-border">
@@ -254,6 +377,10 @@ export const PrListPanel: Component = () => {
                     type="button"
                     aria-current={selected() ? "true" : undefined}
                     onClick={() => openPR(pr)}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setContextMenu({ pr, x: e.clientX, y: e.clientY });
+                    }}
                     class="block w-full cursor-pointer border-l border-transparent px-3 py-2 text-left hover:bg-theme-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-theme-accent"
                     classList={{
                       "border-l-theme-accent bg-theme-accent-soft": selected(),
@@ -302,6 +429,13 @@ export const PrListPanel: Component = () => {
           </For>
         </ul>
       </div>
+      <ContextMenu
+        isOpen={contextMenu() !== null}
+        x={contextMenu()?.x ?? 0}
+        y={contextMenu()?.y ?? 0}
+        items={contextMenu() ? buildPrContextMenu(contextMenu()!.pr) : []}
+        onClose={() => setContextMenu(null)}
+      />
     </section>
   );
 };

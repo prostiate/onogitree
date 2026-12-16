@@ -4,11 +4,23 @@ import type {
   GHAuthStatus,
   PRFilter,
   PRStateFilter,
+  PullRequestListResult,
   PullRequestSummary,
   RepoPRError,
 } from "../types/github";
 
 type ListState = "idle" | "loading" | "auth-required" | "ready" | "error";
+
+const PR_CACHE_TTL_MS = 90_000;
+
+interface CachedPRList {
+  result: PullRequestListResult;
+  fetchedAt: number;
+}
+
+function cacheKey(paths: readonly string[], state: PRStateFilter): string {
+  return `${state}::${[...paths].sort().join("\0")}`;
+}
 
 export function createPrListState() {
   const [authStatus, setAuthStatus] = createSignal<GHAuthStatus | null>(null);
@@ -18,6 +30,7 @@ export function createPrListState() {
   const [listState, setListState] = createSignal<ListState>("idle");
   const [listError, setListError] = createSignal<string | null>(null);
   const [repoErrors, setRepoErrors] = createSignal<RepoPRError[]>([]);
+  const stateCache = new Map<string, CachedPRList>();
   let authRequest: Promise<GHAuthStatus> | undefined;
   let repoPaths: string[] = [];
   let loadedState: PRStateFilter = "open";
@@ -48,6 +61,7 @@ export function createPrListState() {
         batch(() => {
           setAuthStatus(status);
           if (!status.authenticated) {
+            stateCache.clear();
             setPRs([]);
             setRepoErrors([]);
             setListError(null);
@@ -65,9 +79,25 @@ export function createPrListState() {
   async function loadPRs(
     paths: readonly string[],
     stateOverride?: PRStateFilter,
+    force = false,
   ) {
     const state = stateOverride ?? prState();
     const nextPaths = [...new Set(paths)];
+    const key = cacheKey(nextPaths, state);
+    const cached = !force ? stateCache.get(key) : undefined;
+    if (cached && Date.now() - cached.fetchedAt < PR_CACHE_TTL_MS) {
+      repoPaths = nextPaths;
+      loadedState = state;
+      ++listRequest;
+      batch(() => {
+        setPRs(cached.result.prs);
+        setRepoErrors(cached.result.repoErrors);
+        setListError(null);
+        setListState("ready");
+      });
+      return;
+    }
+
     const sameScope =
       loadedState === state &&
       repoPaths.length === nextPaths.length &&
@@ -90,6 +120,7 @@ export function createPrListState() {
           : await githubBridge.listPRs(nextPaths, state)
         : { prs: [], repoErrors: [] };
       if (request !== listRequest || !authStatus()?.authenticated) return;
+      stateCache.set(key, { result, fetchedAt: Date.now() });
       batch(() => {
         setPRs(result.prs);
         setRepoErrors(result.repoErrors);
@@ -113,6 +144,7 @@ export function createPrListState() {
   }
 
   async function refreshAfterMerge(merged: PullRequestSummary) {
+    stateCache.clear();
     setPRs((list) =>
       list.filter(
         (entry) =>
@@ -121,7 +153,7 @@ export function createPrListState() {
           entry.repo !== merged.repo,
       ),
     );
-    await loadPRs(repoPaths);
+    await loadPRs(repoPaths, undefined, true);
   }
 
   return {

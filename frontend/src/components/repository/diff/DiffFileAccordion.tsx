@@ -24,10 +24,15 @@ import { DiffInlineRow } from "./DiffInlineRow";
 import { DiffSplitRow } from "./DiffSplitRow";
 import { LargeDiffPlaceholder } from "./LargeDiffPlaceholder";
 import { VirtualDiffRows } from "./VirtualDiffRows";
+import { ContextMenu } from "../../common/ContextMenu";
 import { FileIcon } from "../../common/FileIcon";
+import { buildDiffFileContextMenu } from "./diffFileContextMenu";
 
 interface DiffFileAccordionProps {
   section: FileDiffSection;
+  repoPath?: string;
+  isWorkingTree?: boolean;
+  staged?: boolean;
   isCollapsed: boolean;
   viewLayout: "inline" | "split";
   collapseUnchanged?: boolean;
@@ -73,6 +78,10 @@ function isNoiseHeader(line: string, type: string): boolean {
 export const DiffFileAccordion: Component<DiffFileAccordionProps> = (props) => {
   const [forceLoaded, setForceLoaded] = createSignal(false);
   const [confirmingLoad, setConfirmingLoad] = createSignal(false);
+  const [contextMenu, setContextMenu] = createSignal<{
+    x: number;
+    y: number;
+  } | null>(null);
 
   const guard = createMemo(() =>
     getLargeDiffGuard(props.section.filePath, props.section.lines.length),
@@ -183,6 +192,10 @@ export const DiffFileAccordion: Component<DiffFileAccordionProps> = (props) => {
         type="button"
         aria-expanded={!props.isCollapsed}
         onClick={props.onToggleCollapse}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          setContextMenu({ x: e.clientX, y: e.clientY });
+        }}
         class="sticky top-0 z-10 w-full px-3 py-1.5 bg-theme-surface hover:bg-theme-hover border-b border-theme-border flex items-center justify-between gap-2 cursor-pointer select-none text-left focus-visible:outline-offset-[-2px]"
       >
         <div class="flex items-center gap-2.5 min-w-0">
@@ -336,6 +349,23 @@ export const DiffFileAccordion: Component<DiffFileAccordionProps> = (props) => {
           </Show>
         </Show>
       </Show>
+      <ContextMenu
+        isOpen={contextMenu() !== null}
+        x={contextMenu()?.x ?? 0}
+        y={contextMenu()?.y ?? 0}
+        onClose={() => setContextMenu(null)}
+        items={
+          contextMenu()
+            ? buildDiffFileContextMenu({
+                repoPath: props.repoPath,
+                section: props.section,
+                isWorkingTree: props.isWorkingTree,
+                staged: props.staged,
+                onOpenFile: props.onOpenFile,
+              })
+            : []
+        }
+      />
     </div>
   );
 };
