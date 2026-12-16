@@ -1,8 +1,17 @@
-import { For, Show, createSignal, type Component } from "solid-js";
+import {
+  For,
+  Show,
+  Suspense,
+  createSignal,
+  lazy,
+  type Component,
+} from "solid-js";
 import { Check, CircleAlert, Clock3, Minus } from "../../icons";
 import { prStore } from "../../store/prStore";
 import type { PullRequestDetail } from "../../types/github";
 import { prDate, prErrorText, prField, prPrimary } from "./prControls";
+
+const MarkdownPreview = lazy(() => import("../explorer/MarkdownPreview"));
 
 const reviewLabels: Record<string, string> = {
   APPROVED: "approved",
@@ -63,11 +72,28 @@ export const PrOverviewTab: Component<{ pr: PullRequestDetail }> = (props) => {
       <div class="min-w-0 space-y-6">
         <section aria-label="Description">
           <h2 class="text-section font-semibold">Description</h2>
-          <p class="mt-2 max-w-[72ch] whitespace-pre-wrap break-words text-row">
-            {props.pr.body || (
-              <span class="text-theme-muted">No description provided.</span>
-            )}
-          </p>
+          <div class="mt-2 rounded-lg border border-theme-border bg-theme-surface/60 p-4">
+            <Show
+              when={props.pr.body?.trim()}
+              fallback={
+                <p class="text-meta text-theme-muted">
+                  No description provided.
+                </p>
+              }
+            >
+              {(desc) => (
+                <Suspense
+                  fallback={
+                    <p class="whitespace-pre-wrap break-words text-row">
+                      {desc()}
+                    </p>
+                  }
+                >
+                  <MarkdownPreview content={desc()} inline />
+                </Suspense>
+              )}
+            </Show>
+          </div>
         </section>
         <section aria-label="Conversation">
           <h2 class="text-section font-semibold">Conversation</h2>
@@ -97,9 +123,17 @@ export const PrOverviewTab: Component<{ pr: PullRequestDetail }> = (props) => {
                       </time>
                     </div>
                     <Show when={entry.body}>
-                      <p class="mt-1 whitespace-pre-wrap break-words text-row">
-                        {entry.body}
-                      </p>
+                      <div class="mt-1.5">
+                        <Suspense
+                          fallback={
+                            <p class="whitespace-pre-wrap break-words text-row">
+                              {entry.body}
+                            </p>
+                          }
+                        >
+                          <MarkdownPreview content={entry.body} inline />
+                        </Suspense>
+                      </div>
                     </Show>
                   </li>
                 )}

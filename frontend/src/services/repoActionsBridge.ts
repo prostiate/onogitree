@@ -1,5 +1,9 @@
 import * as App from "../../wailsjs/go/main/App";
-import type { BranchAuditResult, CommitFileChange } from "../types/git";
+import type {
+  BranchAuditResult,
+  CommitFileChange,
+  WorktreeInfo,
+} from "../types/git";
 
 export type ResetMode = "soft" | "mixed" | "hard";
 
@@ -138,5 +142,10 @@ export const RepoActionsBridge = {
 
   async pushTags(repoPath: string): Promise<void> {
     await App.PushTags(repoPath);
+  },
+
+  async listWorktrees(repoPath: string): Promise<WorktreeInfo[]> {
+    const list = await App.ListWorktrees(repoPath);
+    return list ?? [];
   },
 };

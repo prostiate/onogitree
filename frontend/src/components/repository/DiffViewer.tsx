@@ -395,6 +395,9 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
                       {(section) => (
                         <DiffFileAccordion
                           section={section}
+                          repoPath={diff().repoPath}
+                          isWorkingTree={!diff().commitHash}
+                          staged={diff().staged}
                           isCollapsed={collapsedFileIds().has(section.id)}
                           viewLayout={viewLayout()}
                           collapseUnchanged={collapseUnchanged()}

@@ -93,6 +93,11 @@ func (a *App) DiscardAllChanges(repoPath string) error {
 	return a.branchSvc.DiscardAllChanges(a.ctx, repoPath)
 }
 
+// ListWorktrees returns all Git worktrees linked to the repository at repoPath.
+func (a *App) ListWorktrees(repoPath string) ([]git.WorktreeInfo, error) {
+	return a.branchSvc.ListWorktrees(a.ctx, repoPath)
+}
+
 // UndoLastCommit performs git reset --soft HEAD~1.
 func (a *App) UndoLastCommit(repoPath string) error {
 	return a.branchSvc.UndoLastCommit(a.ctx, repoPath)

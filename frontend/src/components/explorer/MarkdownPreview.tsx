@@ -7,6 +7,8 @@ import { highlightCode } from "../../utils/syntaxHighlight";
 
 interface MarkdownPreviewProps {
   content: string;
+  /** When true, renders inline without its own full-pane scroll container (e.g. PR descriptions/comments). */
+  inline?: boolean;
 }
 
 const BLOCK_MATH_RE = /\$\$([\s\S]+?)\$\$/g;
@@ -161,7 +163,13 @@ const MarkdownPreview: Component<MarkdownPreviewProps> = (props) => {
     });
   });
 
-  return (
+  return props.inline ? (
+    <article
+      ref={containerRef}
+      class="md-prose text-theme-text select-text"
+      innerHTML={renderedHtml()}
+    />
+  ) : (
     <div class="min-h-0 flex-1 overflow-auto bg-theme-canvas px-6 py-6 select-text">
       <article
         ref={containerRef}
