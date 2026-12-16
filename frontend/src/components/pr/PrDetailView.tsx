@@ -63,6 +63,14 @@ const PrDetailView: Component<{ tab: WorkspacePrTab }> = (props) => {
     }
   };
 
+  const detail = () => {
+    const pr = prStore.activePR();
+    return pr?.repoPath === props.tab.repoPath && pr.number === props.tab.number
+      ? pr
+      : undefined;
+  };
+  const progress = prStore.viewedProgress;
+
   const diffStats = createMemo(() => {
     const files = detail()?.files ?? [];
     let additions = 0;
@@ -73,14 +81,6 @@ const PrDetailView: Component<{ tab: WorkspacePrTab }> = (props) => {
     }
     return { count: files.length, additions, deletions };
   });
-
-  const detail = () => {
-    const pr = prStore.activePR();
-    return pr?.repoPath === props.tab.repoPath && pr.number === props.tab.number
-      ? pr
-      : undefined;
-  };
-  const progress = prStore.viewedProgress;
 
   async function load() {
     if (loading()) return;
