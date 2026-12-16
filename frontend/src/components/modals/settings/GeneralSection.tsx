@@ -1,11 +1,21 @@
-import { Component, Show } from "solid-js";
+import { Component, Show, createSignal } from "solid-js";
 import { Download, Loader2, RefreshCw, ShieldCheck } from "../../../icons";
 import { settingsStore } from "../../../store/settingsStore";
 import { updaterStore } from "../../../store/updaterStore";
+import { workspaceManagerStore } from "../../../store/workspaceManagerStore";
+import { clearWorkspaceSession } from "../../../utils/workspaceSession";
 import { CustomSelect, SelectOption } from "../../common/CustomSelect";
 
 export const GeneralSection: Component = () => {
   const settings = () => settingsStore.settings();
+  const [sessionCleared, setSessionCleared] = createSignal(false);
+
+  const handleClearSession = () => {
+    const wsId = workspaceManagerStore.activeWorkspace()?.id ?? "default";
+    clearWorkspaceSession(wsId);
+    setSessionCleared(true);
+    window.setTimeout(() => setSessionCleared(false), 1800);
+  };
 
   const autoFetchOptions: SelectOption[] = [
     {
@@ -70,6 +80,58 @@ export const GeneralSection: Component = () => {
                 settingsStore.updateSetting("autoFetchInterval", val)
               }
             />
+          </div>
+        </div>
+
+        {/* Session & Startup */}
+        <div class="bg-carbon-base border border-carbon-border rounded-xl p-4 space-y-3">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <span class="font-semibold text-gray-200 block">
+                Restore Open Tabs &amp; Layout on Startup
+              </span>
+              <span class="text-[11px] text-gray-400">
+                Automatically save and reopen your open tabs, split panes,
+                active sidebar view, and repository filter per workspace when
+                restarting OnoGitTree or switching workspaces.
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings().restoreSessionOnStartup}
+              onClick={() =>
+                settingsStore.updateSetting(
+                  "restoreSessionOnStartup",
+                  !settings().restoreSessionOnStartup,
+                )
+              }
+              class={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                settings().restoreSessionOnStartup
+                  ? "bg-theme-accent border-theme-accent"
+                  : "bg-carbon-elevated border-carbon-border"
+              }`}
+            >
+              <span
+                class={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${
+                  settings().restoreSessionOnStartup
+                    ? "translate-x-4"
+                    : "translate-x-0.5"
+                }`}
+              />
+            </button>
+          </div>
+          <div class="flex items-center justify-between pt-1 border-t border-carbon-border/60">
+            <span class="text-[11px] text-gray-400">
+              Clear saved tabs and pane layout for the current workspace.
+            </span>
+            <button
+              type="button"
+              onClick={handleClearSession}
+              class="cursor-pointer rounded border border-carbon-border bg-carbon-elevated px-2.5 py-1 text-[11px] font-medium text-gray-200 hover:bg-carbon-hover"
+            >
+              {sessionCleared() ? "Cleared" : "Reset Saved Session"}
+            </button>
           </div>
         </div>
 

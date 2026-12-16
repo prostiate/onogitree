@@ -6,28 +6,6 @@ import {
   type Accessor,
 } from "solid-js";
 import type { RepoStatus } from "../types/git";
-import {
-  MAX_WORKSPACE_PANES,
-  type DropZone,
-  type WorkspaceActivity,
-  type WorkspaceCommitDiffTab,
-  type WorkspaceDiffTab,
-  type WorkspaceFileTab,
-  type WorkspaceLayoutNode,
-  type WorkspacePane,
-  type WorkspacePrTab,
-  type WorkspaceTab,
-} from "../types/workspace";
-import { repoStore } from "./repoStore";
-import {
-  keepOnlyTabInPane,
-  removePaneFromLayout,
-  splitLayoutTree,
-  trimTabsToRightInPane,
-  updateBranchWeightsInLayout,
-  upsertTabInPane,
-} from "./workspacePaneOps";
-
 export {
   MAX_WORKSPACE_PANES,
   type DropZone,
@@ -39,7 +17,29 @@ export {
   type WorkspacePane,
   type WorkspacePrTab,
   type WorkspaceTab,
-};
+} from "../types/workspace";
+import type {
+  DropZone,
+  WorkspaceActivity,
+  WorkspaceLayoutNode,
+  WorkspacePane,
+  WorkspaceTab,
+} from "../types/workspace";
+import { repoStore } from "./repoStore";
+import {
+  maxPaneSeq,
+  type WorkspaceSessionSnapshot,
+} from "../utils/workspaceSession";
+import {
+  clearNonHistoryTabsInPane,
+  keepOnlyTabInPane,
+  pinTabInPaneList,
+  removePaneFromLayout,
+  splitLayoutTree,
+  trimTabsToRightInPane,
+  updateBranchWeightsInLayout,
+  upsertTabInPane,
+} from "./workspacePaneOps";
 
 export function createWorkspaceStore(
   repositories: Accessor<readonly Pick<RepoStatus, "path" | "isDirty">[]>,
@@ -94,24 +94,13 @@ export function createWorkspaceStore(
   });
 
   function selectRepos(paths: string[]) {
-    batch(() => {
-      setChecked(paths);
-      setFocused(null);
-      setPreviousChecked([]);
-    });
+    batch(() => { setChecked(paths); setFocused(null); setPreviousChecked([]); });
   }
 
   function toggleRepoChecked(path: string) {
     if (!knownPaths().has(path)) return;
-    const paths =
-      focusedRepoPath() === null
-        ? checkedRepoPaths()
-        : previousCheckedRepoPaths();
-    selectRepos(
-      paths.includes(path)
-        ? paths.filter((value) => value !== path)
-        : [...paths, path],
-    );
+    const paths = focusedRepoPath() === null ? checkedRepoPaths() : previousCheckedRepoPaths();
+    selectRepos(paths.includes(path) ? paths.filter((v) => v !== path) : [...paths, path]);
   }
 
   function focusSingleRepo(path: string) {
@@ -124,9 +113,7 @@ export function createWorkspaceStore(
   }
 
   function setActivePane(paneId: string) {
-    if (panes().some((pane) => pane.id === paneId)) {
-      setActivePaneId(paneId);
-    }
+    if (panes().some((pane) => pane.id === paneId)) setActivePaneId(paneId);
   }
 
   function openTabInPane(paneId: string, tab: WorkspaceTab) {
@@ -137,17 +124,7 @@ export function createWorkspaceStore(
   }
 
   function pinTabInPane(paneId: string, tabId: string) {
-    setPanes((current) =>
-      current.map((pane) => {
-        if (pane.id !== paneId) return pane;
-        return {
-          ...pane,
-          tabs: pane.tabs.map((tab) =>
-            tab.id === tabId ? { ...tab, isPreview: false } : tab,
-          ),
-        };
-      }),
-    );
+    setPanes((current) => pinTabInPaneList(current, paneId, tabId));
   }
 
   function openTab(tab: WorkspaceTab) {
@@ -261,18 +238,11 @@ export function createWorkspaceStore(
     const current = panes();
     const pane = current.find((p) => p.id === paneId);
     if (!pane) return;
-    const kept = pane.tabs.filter((t) => t.kind === "history");
-    if (kept.length === 0 && current.length > 1) {
+    if (!pane.tabs.some((t) => t.kind === "history") && current.length > 1) {
       closePane(paneId);
       return;
     }
-    setPanes((list) =>
-      list.map((p) =>
-        p.id === paneId
-          ? { ...p, tabs: kept, activeTabId: kept[0]?.id ?? null }
-          : p,
-      ),
-    );
+    setPanes((list) => clearNonHistoryTabsInPane(list, paneId));
   }
 
   function moveTabToPane(fromPaneId: string, tabId: string, toPaneId: string) {
@@ -334,6 +304,32 @@ export function createWorkspaceStore(
     return panes().some((pane) => pane.tabs.some((tab) => tab.id === id));
   }
 
+  function exportSessionSnapshot(): WorkspaceSessionSnapshot {
+    const act = activeActivity();
+    return {
+      version: 1,
+      panes: panes(),
+      layout: layout(),
+      activePaneId: activePaneId(),
+      activeActivity: act === "settings" ? "git" : act,
+      checked: checkedRepoPaths(),
+      focused: focusedRepoPath(),
+    };
+  }
+
+  function restoreSessionSnapshot(snapshot: WorkspaceSessionSnapshot) {
+    paneSeq = Math.max(paneSeq, maxPaneSeq(snapshot.panes));
+    batch(() => {
+      setPanes(snapshot.panes);
+      setLayout(snapshot.layout);
+      setActivePaneId(snapshot.activePaneId);
+      setActiveActivity(snapshot.activeActivity);
+      setChecked(snapshot.checked);
+      setFocused(snapshot.focused);
+      setPreviousChecked([]);
+    });
+  }
+
   return {
     activeActivity,
     setActiveActivity,
@@ -357,9 +353,7 @@ export function createWorkspaceStore(
     },
     selectDirtyRepos() {
       selectRepos(
-        repositories()
-          .filter((repo) => repo.isDirty)
-          .map((repo) => repo.path),
+        repositories().filter((r) => r.isDirty).map((r) => r.path),
       );
     },
     clearRepoSelection() {
@@ -387,6 +381,8 @@ export function createWorkspaceStore(
     dropTabOnPane,
     resetToHistory,
     hasOpenTab,
+    exportSessionSnapshot,
+    restoreSessionSnapshot,
     setActiveTabInPane,
     setActiveTab(id: string) {
       setActiveTabInPane(activePane().id, id);

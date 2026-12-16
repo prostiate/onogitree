@@ -34,6 +34,10 @@ import { settingsStore } from "./store/settingsStore";
 import { getEffectiveCombo, matchesShortcut } from "./utils/keybindings";
 import { installOverflowTooltips } from "./utils/overflowTooltip";
 import { parseAutoFetchIntervalMs } from "./utils/autoFetch";
+import {
+  loadWorkspaceSession,
+  saveWorkspaceSession,
+} from "./utils/workspaceSession";
 import { WailsBridge } from "./services/wailsBridge";
 import { batchStore } from "./store/batchStore";
 import { workspaceManagerStore } from "./store/workspaceManagerStore";
@@ -95,6 +99,7 @@ function loadUILayout(): PersistedUILayout {
 export const App: Component = () => {
   const initialLayout = loadUILayout();
   const [isLoadingApp, setIsLoadingApp] = createSignal(true);
+  const [sessionHydrated, setSessionHydrated] = createSignal(false);
   const [loadingStatus, setLoadingStatus] = createSignal(
     "Initializing Polyrepo Engine...",
   );
@@ -165,6 +170,18 @@ export const App: Component = () => {
   const handleSelectHistory = () => {
     workspaceStore.openTab(HISTORY_TAB);
   };
+
+  createEffect(() => {
+    if (!sessionHydrated() || !settingsStore.settings().restoreSessionOnStartup) {
+      return;
+    }
+    const wsId = workspaceManagerStore.activeWorkspace()?.id ?? "default";
+    const snapshot = workspaceStore.exportSessionSnapshot();
+    const timer = window.setTimeout(() => {
+      saveWorkspaceSession(wsId, snapshot);
+    }, 250);
+    onCleanup(() => clearTimeout(timer));
+  });
 
   createEffect(() => {
     const intervalMs = parseAutoFetchIntervalMs(
@@ -238,10 +255,17 @@ export const App: Component = () => {
           repoStore.loadWorkspace(),
           workspaceManagerStore.refreshList(),
         ]);
+        if (settingsStore.settings().restoreSessionOnStartup) {
+          const wsId = workspaceManagerStore.activeWorkspace()?.id ?? "default";
+          const known = new Set(repoStore.repositories().map((r) => r.path));
+          const saved = loadWorkspaceSession(wsId, known);
+          if (saved) workspaceStore.restoreSessionSnapshot(saved);
+        }
         setLoadingStatus("Ready");
       } catch (err) {
         console.error("Initialization error:", err);
       } finally {
+        setSessionHydrated(true);
         setTimeout(() => setIsLoadingApp(false), 650);
       }
     })();
@@ -405,7 +429,15 @@ export const App: Component = () => {
       }
     };
 
+    const handleBeforeUnload = () => {
+      if (sessionHydrated() && settingsStore.settings().restoreSessionOnStartup) {
+        const wsId = workspaceManagerStore.activeWorkspace()?.id ?? "default";
+        saveWorkspaceSession(wsId, workspaceStore.exportSessionSnapshot());
+      }
+    };
+
     const removeOverflowTooltips = installOverflowTooltips();
+    window.addEventListener("beforeunload", handleBeforeUnload);
     window.addEventListener("focus", handleFocus);
     window.addEventListener("keydown", handleKeyDown, true);
     window.addEventListener("mouseup", handleMouseUp);
@@ -413,6 +445,7 @@ export const App: Component = () => {
 
     onCleanup(() => {
       removeOverflowTooltips();
+      window.removeEventListener("beforeunload", handleBeforeUnload);
       window.removeEventListener("focus", handleFocus);
       clearInterval(pollTimer);
       clearTimeout(updateCheckTimer);
