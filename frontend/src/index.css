@@ -601,6 +601,12 @@ html.theme-light {
   margin-bottom: 0;
 }
 
+.md-prose img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.375rem;
+}
+
 .pr-overview-container {
   container-type: inline-size;
 }

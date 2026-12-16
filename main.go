@@ -7,6 +7,8 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/linux"
+
+	"onogitree/backend/workspace"
 )
 
 //go:embed all:frontend/dist
@@ -28,7 +30,8 @@ func main() {
 		MinWidth:  900,
 		MinHeight: 600,
 		AssetServer: &assetserver.Options{
-			Assets: assets,
+			Assets:  assets,
+			Handler: workspace.NewRepoAssetHandler(app.isRegisteredRepo),
 		},
 		BackgroundColour: &options.RGBA{R: 15, G: 17, B: 23, A: 255},
 		OnStartup:        app.startup,

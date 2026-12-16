@@ -8,12 +8,17 @@ import DOMPurify from "dompurify";
 import { Marked } from "marked";
 import "katex/dist/katex.min.css";
 import { settingsStore } from "../../store/settingsStore";
+import { rewriteRelativeMarkdownImages } from "../../utils/markdownImages";
 import { highlightCode } from "../../utils/syntaxHighlight";
 
 interface MarkdownPreviewProps {
   content: string;
   /** When true, renders inline without its own full-pane scroll container (e.g. PR descriptions/comments). */
   inline?: boolean;
+  /** Optional local repository root path used to resolve relative image paths. */
+  repoPath?: string;
+  /** Optional relative path of the Markdown file within repoPath (e.g. "docs/guide.md"). */
+  baseFilePath?: string;
 }
 
 const BLOCK_MATH_RE = /\$\$([\s\S]+?)\$\$/g;
@@ -106,6 +111,8 @@ const MarkdownPreview: Component<MarkdownPreviewProps> = (props) => {
   // Step 1: Parse Markdown + KaTeX math and sanitize HTML.
   createEffect(() => {
     const raw = props.content;
+    const repoPath = props.repoPath;
+    const baseFilePath = props.baseFilePath;
     let cancelled = false;
 
     void (async () => {
@@ -116,7 +123,9 @@ const MarkdownPreview: Component<MarkdownPreviewProps> = (props) => {
       const clean = DOMPurify.sanitize(html, {
         ADD_ATTR: ["aria-hidden"],
       });
-      setRenderedHtml(clean);
+      setRenderedHtml(
+        rewriteRelativeMarkdownImages(clean, repoPath, baseFilePath),
+      );
     })();
 
     onCleanup(() => {
