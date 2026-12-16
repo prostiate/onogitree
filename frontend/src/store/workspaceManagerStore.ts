@@ -2,7 +2,12 @@ import { createMemo, createRoot, createSignal } from "solid-js";
 import { workspaceManagerBridge } from "../services/workspaceManagerBridge";
 import type { WorkspaceRecord } from "../types/git";
 import { repoStore } from "./repoStore";
+import { settingsStore } from "./settingsStore";
 import { workspaceStore } from "./workspaceStore";
+import {
+  loadWorkspaceSession,
+  saveWorkspaceSession,
+} from "../utils/workspaceSession";
 
 function createWorkspaceManagerStore() {
   const [workspaces, setWorkspaces] = createSignal<WorkspaceRecord[]>([]);
@@ -31,6 +36,12 @@ function createWorkspaceManagerStore() {
     repoStore.clearFileDiff();
     await repoStore.loadWorkspace();
     await refreshList();
+    if (settingsStore.settings().restoreSessionOnStartup) {
+      const wsId = activeWorkspace()?.id ?? "default";
+      const known = new Set(repoStore.repositories().map((r) => r.path));
+      const saved = loadWorkspaceSession(wsId, known);
+      if (saved) workspaceStore.restoreSessionSnapshot(saved);
+    }
   }
 
   async function runAction(fn: () => Promise<void>, message = "") {
@@ -60,6 +71,12 @@ function createWorkspaceManagerStore() {
     refreshList,
     switchWorkspace(workspaceID: string) {
       return runAction(async () => {
+        if (settingsStore.settings().restoreSessionOnStartup) {
+          const prevId = activeWorkspace()?.id;
+          if (prevId) {
+            saveWorkspaceSession(prevId, workspaceStore.exportSessionSnapshot());
+          }
+        }
         await workspaceManagerBridge.switchWorkspace(workspaceID);
         await reloadWorkspaceView();
       });

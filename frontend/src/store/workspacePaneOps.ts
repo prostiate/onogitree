@@ -155,3 +155,31 @@ export function trimTabsToRightInPane(
     return { ...pane, tabs: kept, activeTabId: nextActive };
   });
 }
+
+export function pinTabInPaneList(
+  panes: readonly WorkspacePane[],
+  paneId: string,
+  tabId: string,
+): WorkspacePane[] {
+  return panes.map((pane) =>
+    pane.id !== paneId
+      ? pane
+      : {
+          ...pane,
+          tabs: pane.tabs.map((tab) =>
+            tab.id === tabId ? { ...tab, isPreview: false } : tab,
+          ),
+        },
+  );
+}
+
+export function clearNonHistoryTabsInPane(
+  panes: readonly WorkspacePane[],
+  paneId: string,
+): WorkspacePane[] {
+  return panes.map((p) => {
+    if (p.id !== paneId) return p;
+    const kept = p.tabs.filter((t) => t.kind === "history");
+    return { ...p, tabs: kept, activeTabId: kept[0]?.id ?? null };
+  });
+}

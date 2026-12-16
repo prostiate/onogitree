@@ -95,6 +95,7 @@ interface WorkflowSettings {
   uncommittedChangesViewMode: "tree" | "list";
   commitHistoryViewMode: "graph" | "list";
   repoSortMode: RepoSortMode;
+  restoreSessionOnStartup: boolean;
 }
 
 export interface AppSettings extends WorkflowSettings {
@@ -135,6 +136,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   uncommittedChangesViewMode: "tree",
   commitHistoryViewMode: "graph",
   repoSortMode: "last-modified",
+  restoreSessionOnStartup: true,
   keybindings: {},
 };
 
@@ -185,11 +187,9 @@ function readWorkflowSettings(data: Record<string, unknown>): WorkflowSettings {
     commitFilesViewMode: data.commitFilesViewMode === "list" ? "list" : "tree",
     uncommittedChangesViewMode:
       data.uncommittedChangesViewMode === "list" ? "list" : "tree",
-    commitHistoryViewMode:
-      data.commitHistoryViewMode === "list" ? "list" : "graph",
-    repoSortMode: isRepoSortMode(data.repoSortMode)
-      ? data.repoSortMode
-      : DEFAULT_SETTINGS.repoSortMode,
+    commitHistoryViewMode: data.commitHistoryViewMode === "list" ? "list" : "graph",
+    repoSortMode: isRepoSortMode(data.repoSortMode) ? data.repoSortMode : DEFAULT_SETTINGS.repoSortMode,
+    restoreSessionOnStartup: readBoolean(data.restoreSessionOnStartup, DEFAULT_SETTINGS.restoreSessionOnStartup),
   };
 }
 
