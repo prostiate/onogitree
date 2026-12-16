@@ -23,7 +23,7 @@ import {
   parseUnifiedDiff,
   type FileDiffSection,
 } from "../../utils/unifiedDiff";
-import { getLargeDiffGuard } from "../../utils/largeDiffGuard";
+import { computeNextCollapsedFileIds } from "../../utils/diffCollapseState";
 import { DiffFileAccordion } from "./diff/DiffFileAccordion";
 import { DiffHeader } from "./diff/DiffHeader";
 
@@ -85,6 +85,7 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
   const [refreshNonce, setRefreshNonce] = createSignal<number>(0);
 
   let requestId = 0;
+  let lastLoadedTargetKey = "";
   let body: HTMLDivElement | undefined;
 
   const selectedDiff = () => props.target ?? repoStore.selectedFileDiff();
@@ -150,6 +151,7 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
       const currentReq = ++requestId;
       setDiffError(null);
       if (!target) {
+        lastLoadedTargetKey = "";
         setDiffContent("");
         setRawFileSections([]);
         setCurrentHunkIndex(0);
@@ -157,6 +159,7 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
         return;
       }
 
+      const targetKey = `${target.repoPath}:${target.filePath}:${target.staged}:${target.commitHash ?? ""}`;
       setIsLoadingDiff(true);
       try {
         const content = await repoStore.getDiff(
@@ -170,25 +173,15 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
             content,
             target.filePath === "__ALL__" ? undefined : target.filePath,
           );
-          const totalLines = parsed.reduce((sum, s) => sum + s.lines.length, 0);
-          // Auto-collapse files beyond the first 2 on large multi-file diffs, plus any lockfile/large file.
-          const autoCollapse =
-            parsed.length > 6 || (parsed.length > 2 && totalLines > 500);
-          const initialCollapsed = new Set<string>(
-            autoCollapse ? parsed.slice(2).map((s) => s.id) : [],
-          );
-          if (parsed.length > 1) {
-            for (const section of parsed) {
-              if (
-                getLargeDiffGuard(section.filePath, section.lines.length)
-                  .isGuarded
-              ) {
-                initialCollapsed.add(section.id);
-              }
-            }
-          }
+          const nextCollapsed = computeNextCollapsedFileIds({
+            nextSections: parsed,
+            prevSections: untrack(rawFileSections),
+            prevCollapsedIds: untrack(collapsedFileIds),
+            isSameTarget: targetKey === lastLoadedTargetKey,
+          });
+          lastLoadedTargetKey = targetKey;
           batch(() => {
-            setCollapsedFileIds(initialCollapsed);
+            setCollapsedFileIds(nextCollapsed);
             setDiffContent(content);
             setRawFileSections(parsed);
             setIsLoadingDiff(false);
