@@ -33,6 +33,8 @@ import { historyStore } from "./store/historyStore";
 import { settingsStore } from "./store/settingsStore";
 import { getEffectiveCombo, matchesShortcut } from "./utils/keybindings";
 import { installOverflowTooltips } from "./utils/overflowTooltip";
+import { parseAutoFetchIntervalMs } from "./utils/autoFetch";
+import { WailsBridge } from "./services/wailsBridge";
 import { batchStore } from "./store/batchStore";
 import { workspaceManagerStore } from "./store/workspaceManagerStore";
 import {
@@ -163,6 +165,33 @@ export const App: Component = () => {
   const handleSelectHistory = () => {
     workspaceStore.openTab(HISTORY_TAB);
   };
+
+  createEffect(() => {
+    const intervalMs = parseAutoFetchIntervalMs(
+      settingsStore.settings().autoFetchInterval,
+    );
+    if (intervalMs === null) return;
+
+    let fetchInFlight = false;
+    const triggerAutoFetch = () => {
+      if (fetchInFlight || batchStore.isBatchRunning()) return;
+      const hasEnabled = repoStore
+        .repositories()
+        .some((r) => r.autoFetchEnabled);
+      if (!hasEnabled) return;
+      fetchInFlight = true;
+      void WailsBridge.runAutoFetch().finally(() => {
+        fetchInFlight = false;
+      });
+    };
+
+    const initialTimer = window.setTimeout(triggerAutoFetch, 12_000);
+    const intervalTimer = window.setInterval(triggerAutoFetch, intervalMs);
+    onCleanup(() => {
+      clearTimeout(initialTimer);
+      clearInterval(intervalTimer);
+    });
+  });
 
   createEffect(
     on(workspaceStore.effectiveRepoPaths, (paths) => {

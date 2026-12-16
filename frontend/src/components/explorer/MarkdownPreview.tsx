@@ -1,4 +1,9 @@
-import { createEffect, createSignal, onCleanup, type Component } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  onCleanup,
+  type Component,
+} from "solid-js";
 import DOMPurify from "dompurify";
 import { Marked } from "marked";
 import "katex/dist/katex.min.css";
@@ -15,14 +20,6 @@ const BLOCK_MATH_RE = /\$\$([\s\S]+?)\$\$/g;
 const INLINE_MATH_RE = /(?<!\\)\$(?!\s)([^$\n]+?)(?<!\s)\$/g;
 
 let mermaidSeq = 0;
-
-function escapeAttr(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
 
 function escapeHtml(text: string): string {
   return text
@@ -88,26 +85,27 @@ const markedInstance = new Marked({
     code({ text, lang }) {
       const normalized = (lang ?? "").trim().toLowerCase();
       if (normalized === "mermaid") {
-        return `<div class="md-mermaid" data-mermaid="${escapeAttr(text)}"><pre class="md-mermaid-source">${escapeHtml(text)}</pre></div>`;
+        return `<div class="md-mermaid"><pre class="md-mermaid-source">${escapeHtml(text)}</pre></div>`;
       }
       const highlighted = normalized
         ? highlightCode(text, `snippet.${normalized}`)
         : escapeHtml(text);
-      const langBadge = normalized
-        ? `<div class="md-code-lang">${escapeHtml(normalized)}</div>`
-        : "";
-      return `<div class="md-code-wrap">${langBadge}<pre class="md-code-pre"><code class="font-mono">${highlighted}</code></pre></div>`;
+      const langLabel = normalized
+        ? `<span class="md-code-lang-label">${escapeHtml(normalized)}</span>`
+        : `<span class="md-code-lang-label"></span>`;
+      const copyBtn = `<button type="button" class="md-code-copy-btn" data-md-copy="true" title="Copy code" aria-label="Copy code"><span class="md-code-copy-icon" aria-hidden="true"></span><span class="md-code-copy-label">Copy</span></button>`;
+      return `<div class="md-code-wrap"><div class="md-code-lang">${langLabel}${copyBtn}</div><pre class="md-code-pre"><code class="font-mono">${highlighted}</code></pre></div>`;
     },
   },
 });
 
 const MarkdownPreview: Component<MarkdownPreviewProps> = (props) => {
   const [renderedHtml, setRenderedHtml] = createSignal("");
-  let containerRef: HTMLDivElement | undefined;
+  let containerRef: HTMLElement | undefined;
 
+  // Step 1: Parse Markdown + KaTeX math and sanitize HTML.
   createEffect(() => {
     const raw = props.content;
-    const isDark = settingsStore.resolvedThemeMode() === "dark";
     let cancelled = false;
 
     void (async () => {
@@ -116,36 +114,54 @@ const MarkdownPreview: Component<MarkdownPreviewProps> = (props) => {
       const html = await markedInstance.parse(withMath);
       if (cancelled) return;
       const clean = DOMPurify.sanitize(html, {
-        ADD_ATTR: ["data-mermaid", "aria-hidden"],
+        ADD_ATTR: ["aria-hidden"],
       });
       setRenderedHtml(clean);
+    })();
 
-      // Hydrate any Mermaid diagrams after DOM updates.
-      queueMicrotask(() => {
-        if (cancelled || !containerRef) return;
-        const nodes = containerRef.querySelectorAll<HTMLElement>(
-          ".md-mermaid[data-mermaid]",
-        );
-        if (nodes.length === 0) return;
+    onCleanup(() => {
+      cancelled = true;
+    });
+  });
 
-        void import("mermaid").then(async ({ default: mermaid }) => {
+  // Step 2: Hydrate Mermaid diagrams after renderedHtml is committed to DOM.
+  createEffect(() => {
+    const html = renderedHtml();
+    const isDark = settingsStore.resolvedThemeMode() === "dark";
+    if (!html) return;
+
+    let cancelled = false;
+    const rafId = requestAnimationFrame(() => {
+      if (cancelled || !containerRef) return;
+      const nodes = Array.from(
+        containerRef.querySelectorAll<HTMLElement>(".md-mermaid"),
+      );
+      if (nodes.length === 0) return;
+
+      void import("mermaid")
+        .then(async ({ default: mermaid }) => {
           if (cancelled) return;
           mermaid.initialize({
             startOnLoad: false,
-            securityLevel: "strict",
+            securityLevel: "loose",
             theme: isDark ? "dark" : "default",
             fontFamily: "var(--ui-font)",
+            flowchart: { htmlLabels: true },
           });
 
           for (const node of nodes) {
             if (cancelled) return;
-            const diagram = node.dataset.mermaid ?? "";
-            if (!diagram.trim()) continue;
+            const sourceEl = node.querySelector(".md-mermaid-source");
+            const diagram = (sourceEl?.textContent ?? "").trim();
+            if (!diagram) continue;
             try {
               const id = `ono-mermaid-${++mermaidSeq}`;
               const { svg } = await mermaid.render(id, diagram);
               if (!cancelled) {
-                node.innerHTML = svg;
+                node.innerHTML = DOMPurify.sanitize(svg, {
+                  USE_PROFILES: { svg: true, svgFilters: true, html: true },
+                  ADD_TAGS: ["foreignObject"],
+                });
               }
             } catch (err) {
               if (!cancelled) {
@@ -154,19 +170,58 @@ const MarkdownPreview: Component<MarkdownPreviewProps> = (props) => {
               }
             }
           }
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          const msg = err instanceof Error ? err.message : String(err);
+          for (const node of nodes) {
+            const sourceEl = node.querySelector(".md-mermaid-source");
+            const diagram = sourceEl?.textContent ?? "";
+            node.innerHTML = `<div class="md-mermaid-error">Failed to load Mermaid: ${escapeHtml(msg)}</div><pre class="md-mermaid-source">${escapeHtml(diagram)}</pre>`;
+          }
         });
-      });
-    })();
+    });
 
     onCleanup(() => {
       cancelled = true;
+      cancelAnimationFrame(rafId);
     });
   });
+
+  const copyTimers = new WeakMap<HTMLButtonElement, number>();
+
+  const handleProseClick = (event: MouseEvent) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const btn = target.closest<HTMLButtonElement>("button.md-code-copy-btn");
+    if (!btn) return;
+    const wrap = btn.closest(".md-code-wrap");
+    const codeEl = wrap?.querySelector("pre.md-code-pre code");
+    const text = codeEl?.textContent ?? "";
+    if (!text) return;
+
+    void navigator.clipboard?.writeText(text).then(() => {
+      const prevTimer = copyTimers.get(btn);
+      if (prevTimer !== undefined) window.clearTimeout(prevTimer);
+
+      btn.setAttribute("data-copied", "true");
+      const label = btn.querySelector(".md-code-copy-label");
+      if (label) label.textContent = "Copied";
+
+      const timer = window.setTimeout(() => {
+        btn.removeAttribute("data-copied");
+        if (label) label.textContent = "Copy";
+        copyTimers.delete(btn);
+      }, 1600);
+      copyTimers.set(btn, timer);
+    });
+  };
 
   return props.inline ? (
     <article
       ref={containerRef}
       class="md-prose text-theme-text select-text"
+      onClick={handleProseClick}
       innerHTML={renderedHtml()}
     />
   ) : (
@@ -174,6 +229,7 @@ const MarkdownPreview: Component<MarkdownPreviewProps> = (props) => {
       <article
         ref={containerRef}
         class="md-prose mx-auto max-w-4xl text-theme-text"
+        onClick={handleProseClick}
         innerHTML={renderedHtml()}
       />
     </div>
