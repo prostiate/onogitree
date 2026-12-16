@@ -1,6 +1,11 @@
 package main
 
-import "onogitree/backend/git"
+import (
+	"context"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"onogitree/backend/git"
+)
 
 // AuditBranches returns detailed branch metadata, reflog creation info, and
 // merge status against main and staging targets.
@@ -96,6 +101,30 @@ func (a *App) DiscardAllChanges(repoPath string) error {
 // ListWorktrees returns all Git worktrees linked to the repository at repoPath.
 func (a *App) ListWorktrees(repoPath string) ([]git.WorktreeInfo, error) {
 	return a.branchSvc.ListWorktrees(a.ctx, repoPath)
+}
+
+// RunAutoFetch quietly runs `git fetch --prune` only on repositories in the
+// active workspace that have AutoFetch enabled.
+func (a *App) RunAutoFetch() error {
+	statuses, err := a.RefreshAllRepositories()
+	if err != nil {
+		return err
+	}
+
+	autoRepos := make([]git.RepoStatus, 0, len(statuses))
+	for _, s := range statuses {
+		if s.AutoFetchEnabled {
+			autoRepos = append(autoRepos, *s)
+		}
+	}
+	if len(autoRepos) == 0 {
+		return nil
+	}
+
+	go a.pool.FetchAll(context.Background(), autoRepos, func(event git.BatchProgressEvent) {
+		runtime.EventsEmit(a.ctx, "batch:progress", event)
+	})
+	return nil
 }
 
 // UndoLastCommit performs git reset --soft HEAD~1.

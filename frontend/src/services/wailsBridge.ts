@@ -213,6 +213,14 @@ export const WailsBridge = {
     }
   },
 
+  async runAutoFetch(): Promise<void> {
+    try {
+      await App.RunAutoFetch();
+    } catch (err) {
+      console.error("RunAutoFetch error:", err);
+    }
+  },
+
   async getResourceStats(): Promise<ResourceStats> {
     try {
       const stats = await App.GetResourceStats();

@@ -9,6 +9,11 @@ export const GeneralSection: Component = () => {
 
   const autoFetchOptions: SelectOption[] = [
     {
+      value: "2m",
+      label: "Every 2 minutes",
+      description: "Near real-time remote branch tracking",
+    },
+    {
       value: "5m",
       label: "Every 5 minutes",
       description: "Fast auto-discovery for active collaboration teams",
