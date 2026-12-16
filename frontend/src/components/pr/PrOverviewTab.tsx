@@ -68,7 +68,8 @@ export const PrOverviewTab: Component<{ pr: PullRequestDetail }> = (props) => {
   }
 
   return (
-    <div class="mx-auto grid w-full max-w-5xl content-start gap-x-8 gap-y-6 p-4 select-text [grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))]">
+    <div class="pr-overview-container w-full">
+      <div class="pr-overview-grid mx-auto w-full max-w-6xl content-start gap-x-6 gap-y-6 p-4 select-text">
       <div class="min-w-0 space-y-6">
         <section aria-label="Description">
           <h2 class="text-section font-semibold">Description</h2>
@@ -245,6 +246,7 @@ export const PrOverviewTab: Component<{ pr: PullRequestDetail }> = (props) => {
           </Show>
         </section>
       </aside>
+      </div>
     </div>
   );
 };

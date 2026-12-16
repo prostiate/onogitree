@@ -593,6 +593,29 @@ html.theme-light {
   word-break: break-word;
 }
 
+.md-prose > :first-child {
+  margin-top: 0;
+}
+
+.md-prose > :last-child {
+  margin-bottom: 0;
+}
+
+.pr-overview-container {
+  container-type: inline-size;
+}
+
+.pr-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container (min-width: 44rem) {
+  .pr-overview-grid {
+    grid-template-columns: minmax(0, 1fr) 220px;
+  }
+}
+
 .md-prose h1,
 .md-prose h2,
 .md-prose h3,
