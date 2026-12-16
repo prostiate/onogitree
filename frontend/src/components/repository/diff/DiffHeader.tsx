@@ -20,7 +20,10 @@ import {
   Trash2,
   X,
   RefreshCw,
+  FileCode2,
+  Eye,
 } from "../../../icons";
+import { explorerStore } from "../../../store/explorerStore";
 import { repoStore, DiffSelection } from "../../../store/repoStore";
 import { confirmStore } from "../../../store/confirmStore";
 import { settingsStore } from "../../../store/settingsStore";
@@ -94,7 +97,18 @@ export const DiffHeader: Component<DiffHeaderProps> = (props) => {
 
         <div class="min-w-0">
           <div class="flex items-center gap-2">
-            <span class="font-bold text-white text-sm font-mono truncate">
+            <span
+              class="font-bold text-white text-sm font-mono truncate"
+              title={
+                props.diff.filePath && props.diff.filePath !== "__ALL__"
+                  ? props.diff.filePath
+                  : props.diff.commitHash
+                    ? `Entire Commit Diff (${props.diff.commitHash.slice(0, 7)})`
+                    : props.diff.staged
+                      ? "All Staged Changes"
+                      : "All Unstaged Changes"
+              }
+            >
               {props.diff.filePath && props.diff.filePath !== "__ALL__"
                 ? props.diff.filePath
                 : props.diff.commitHash
@@ -125,7 +139,16 @@ export const DiffHeader: Component<DiffHeaderProps> = (props) => {
               </span>
             </Show>
           </div>
-          <p class="text-[11px] text-gray-500 font-mono truncate">
+          <p
+            class="text-[11px] text-gray-500 font-mono truncate"
+            title={
+              props.diff.filePath && props.diff.filePath !== "__ALL__"
+                ? `${props.activeRepo?.path}/${props.diff.filePath}`
+                : props.diff.commitHash
+                  ? `${props.activeRepo?.name} • All modified hunks across this commit`
+                  : `${props.activeRepo?.name} • ${props.filesCount} modified file${props.filesCount === 1 ? "" : "s"}`
+            }
+          >
             {props.diff.filePath && props.diff.filePath !== "__ALL__"
               ? `${props.activeRepo?.path}/${props.diff.filePath}`
               : props.diff.commitHash
@@ -137,6 +160,53 @@ export const DiffHeader: Component<DiffHeaderProps> = (props) => {
 
       {/* Right side: Control Actions & Expand/Collapse All Buttons */}
       <div class="flex items-center gap-1.5 flex-shrink-0">
+        <Show
+          when={
+            props.activeRepo?.path &&
+            props.diff.filePath &&
+            props.diff.filePath !== "__ALL__"
+          }
+        >
+          {(() => {
+            const isMd = () => {
+              const p = (props.diff.filePath ?? "").toLowerCase();
+              return (
+                p.endsWith(".md") || p.endsWith(".mdx") || p.endsWith(".markdown")
+              );
+            };
+            return (
+              <button
+                type="button"
+                onClick={() => {
+                  if (props.activeRepo?.path && props.diff.filePath) {
+                    void explorerStore.openFile(
+                      props.activeRepo.path,
+                      props.diff.filePath,
+                    );
+                  }
+                }}
+                class="px-2 py-1 bg-[#181D2B] hover:bg-[#22293D] border border-gray-700/60 rounded-lg text-xs font-medium text-gray-300 hover:text-white flex items-center gap-1.5 cursor-pointer transition-colors"
+                title={
+                  isMd()
+                    ? "Open Markdown preview (Mermaid & Math supported)"
+                    : "Open full file in Code Reader"
+                }
+                aria-label={isMd() ? "Preview Markdown" : "Open file"}
+              >
+                <Show
+                  when={isMd()}
+                  fallback={<FileCode2 class="w-3.5 h-3.5 text-indigo-400" />}
+                >
+                  <Eye class="w-3.5 h-3.5 text-indigo-400" />
+                </Show>
+                <span class="hidden sm:inline">
+                  {isMd() ? "Preview" : "Open File"}
+                </span>
+              </button>
+            );
+          })()}
+        </Show>
+
         <Show when={!props.diff.commitHash && props.onRefresh}>
           {(onRefresh) => (
             <button

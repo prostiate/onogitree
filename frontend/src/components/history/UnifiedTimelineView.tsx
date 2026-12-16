@@ -36,7 +36,7 @@ export const UnifiedTimelineView: Component<UnifiedTimelineViewProps> = (
       return props.commits.length;
     },
     getScrollElement: () => viewport ?? null,
-    estimateSize: () => 64,
+    estimateSize: () => 74,
     getItemKey: (index) => {
       const commit = props.commits[index];
       return JSON.stringify([commit?.repoPath, commit?.hash]);
@@ -63,6 +63,15 @@ export const UnifiedTimelineView: Component<UnifiedTimelineViewProps> = (
   });
 
   createEffect(() => {
+    // Re-measure when the commit list changes (filter/scope/refresh).
+    const len = props.commits.length;
+    const firstHash = props.commits[0]?.hash;
+    void len;
+    void firstHash;
+    queueMicrotask(() => virtualizer.measure());
+  });
+
+  createEffect(() => {
     const req = props.scrollRequest;
     if (!req) return;
     const idx = props.commits.findIndex(
@@ -84,28 +93,50 @@ export const UnifiedTimelineView: Component<UnifiedTimelineViewProps> = (
         style={{ height: `${virtualizer.getTotalSize()}px` }}
       >
         <For each={virtualizer.getVirtualItems()}>
-          {(item) => (
-            <div
-              data-index={item.index}
-              ref={(el) => {
-                if (el) virtualizer.measureElement(el);
-              }}
-              class="absolute left-0 top-0 w-full"
-              style={{ transform: `translateY(${item.start}px)` }}
-            >
-              <Show when={props.commits[item.index]}>
-                {(commit) => (
-                  <HistoryCommitRow
-                    commit={commit()}
-                    showRepo
-                    selected={props.isSelected(commit())}
-                    onSelect={(trigger) => props.onSelect(commit(), trigger)}
-                    onContextMenu={props.onContextMenu}
-                  />
-                )}
-              </Show>
-            </div>
-          )}
+          {(item) => {
+            let row!: HTMLDivElement;
+
+            const measureConnected = () => {
+              if (row?.isConnected) {
+                virtualizer.measureElement(row);
+              }
+            };
+
+            onMount(() => {
+              measureConnected();
+              requestAnimationFrame(measureConnected);
+            });
+
+            createEffect(() => {
+              const c = props.commits[item.index];
+              // Track commit identity & ref pills so reused index slots re-measure.
+              void c?.hash;
+              void c?.refs;
+              void c?.sourceRef;
+              queueMicrotask(measureConnected);
+            });
+
+            return (
+              <div
+                data-index={item.index}
+                ref={row}
+                class="absolute left-0 top-0 w-full"
+                style={{ transform: `translateY(${item.start}px)` }}
+              >
+                <Show when={props.commits[item.index]}>
+                  {(commit) => (
+                    <HistoryCommitRow
+                      commit={commit()}
+                      showRepo
+                      selected={props.isSelected(commit())}
+                      onSelect={(trigger) => props.onSelect(commit(), trigger)}
+                      onContextMenu={props.onContextMenu}
+                    />
+                  )}
+                </Show>
+              </div>
+            );
+          }}
         </For>
       </div>
     </div>

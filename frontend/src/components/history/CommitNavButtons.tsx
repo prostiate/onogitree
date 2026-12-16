@@ -8,7 +8,12 @@ import {
 import type { MultiRepoCommit } from "../../types/git";
 
 interface CommitNavButtonsProps {
-  tab: WorkspaceCommitDiffTab;
+  repoPath: string;
+  hash: string;
+  /** When set (CommitDiffTabView), replaces this tab in-place and scopes Alt+Arrow to it. */
+  tabId?: string;
+  /** Custom navigation handler (e.g. HistoryDiffInspector selects the commit in historyStore). */
+  onNavigate?: (commit: MultiRepoCommit) => void;
 }
 
 function toCommitTab(commit: MultiRepoCommit): WorkspaceCommitDiffTab {
@@ -28,7 +33,7 @@ export const CommitNavButtons: Component<CommitNavButtonsProps> = (props) => {
   const adjacent = createMemo(() => {
     const source = historyStore.timelineCommits();
     const idx = source.findIndex(
-      (c) => c.repoPath === props.tab.repoPath && c.hash === props.tab.hash,
+      (c) => c.repoPath === props.repoPath && c.hash === props.hash,
     );
     if (idx < 0) {
       return {
@@ -44,10 +49,14 @@ export const CommitNavButtons: Component<CommitNavButtonsProps> = (props) => {
 
   const navigateTo = (commit: MultiRepoCommit | null) => {
     if (!commit) return;
-    const prevId = props.tab.id;
+    if (props.onNavigate) {
+      props.onNavigate(commit);
+      return;
+    }
+    const prevId = props.tabId;
     const nextTab = toCommitTab(commit);
     workspaceStore.openTab(nextTab);
-    if (prevId !== nextTab.id) {
+    if (prevId && prevId !== nextTab.id) {
       workspaceStore.closeTab(prevId);
     }
     void historyStore.selectCommit(commit.repoPath, commit.hash);
@@ -56,7 +65,7 @@ export const CommitNavButtons: Component<CommitNavButtonsProps> = (props) => {
   onMount(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      if (workspaceStore.activeTabId() !== props.tab.id) return;
+      if (props.tabId && workspaceStore.activeTabId() !== props.tabId) return;
       const target = e.target as HTMLElement | null;
       if (
         target?.tagName === "INPUT" ||

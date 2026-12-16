@@ -32,6 +32,7 @@ import { repoStore } from "./store/repoStore";
 import { historyStore } from "./store/historyStore";
 import { settingsStore } from "./store/settingsStore";
 import { getEffectiveCombo, matchesShortcut } from "./utils/keybindings";
+import { installOverflowTooltips } from "./utils/overflowTooltip";
 import { batchStore } from "./store/batchStore";
 import { workspaceManagerStore } from "./store/workspaceManagerStore";
 import {
@@ -375,12 +376,14 @@ export const App: Component = () => {
       }
     };
 
+    const removeOverflowTooltips = installOverflowTooltips();
     window.addEventListener("focus", handleFocus);
     window.addEventListener("keydown", handleKeyDown, true);
     window.addEventListener("mouseup", handleMouseUp);
     window.addEventListener("mousemove", handleMouseMove);
 
     onCleanup(() => {
+      removeOverflowTooltips();
       window.removeEventListener("focus", handleFocus);
       clearInterval(pollTimer);
       clearTimeout(updateCheckTimer);

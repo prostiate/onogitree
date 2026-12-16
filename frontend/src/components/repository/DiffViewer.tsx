@@ -17,6 +17,7 @@ import {
   RotateCcw,
 } from "../../icons";
 import { repoStore, type DiffSelection } from "../../store/repoStore";
+import { explorerStore } from "../../store/explorerStore";
 import { settingsStore } from "../../store/settingsStore";
 import {
   parseUnifiedDiff,
@@ -400,6 +401,12 @@ export const DiffViewer: Component<DiffViewerProps> = (props) => {
                           onToggleCollapse={() =>
                             toggleFileCollapse(section.id)
                           }
+                          onOpenFile={(filePath) => {
+                            const repoPath = diff().repoPath;
+                            if (repoPath && filePath) {
+                              void explorerStore.openFile(repoPath, filePath);
+                            }
+                          }}
                           scrollElement={() => body}
                         />
                       )}
