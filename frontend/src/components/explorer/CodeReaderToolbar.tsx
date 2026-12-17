@@ -11,6 +11,7 @@ import {
 } from "../../icons";
 import { createSignal, Show, type Component } from "solid-js";
 import { explorerBridge } from "../../services/explorerBridge";
+import type { LspServerStatus } from "../../services/lspBridge";
 import { repoStore } from "../../store/repoStore";
 import { settingsStore } from "../../store/settingsStore";
 import type { WorkspaceFileTab } from "../../store/workspaceStore";
@@ -29,6 +30,13 @@ interface CodeReaderToolbarProps {
   onStartEdit?: () => void;
   onSaveEdit?: () => void;
   onCancelEdit?: () => void;
+  lspStatus?: LspServerStatus | null;
+  lspEnabled?: boolean;
+  lspBusy?: boolean;
+  lspError?: string;
+  lspErrorCount?: number;
+  lspWarningCount?: number;
+  onToggleLsp?: () => void;
   isMarkdown?: boolean;
   viewMode?: "preview" | "source";
   onViewModeChange?: (mode: "preview" | "source") => void;
@@ -150,6 +158,62 @@ export const CodeReaderToolbar: Component<CodeReaderToolbarProps> = (props) => {
               <X class="size-3.5" aria-hidden="true" />
               <span>{props.isDirty ? "Discard" : "Done"}</span>
             </button>
+            <Show when={props.lspStatus?.serverName && props.onToggleLsp}>
+              <button
+                type="button"
+                disabled={props.lspBusy}
+                onClick={props.onToggleLsp}
+                title={
+                  props.lspEnabled
+                    ? `Stop ${props.lspStatus?.serverName} (reclaim RAM)`
+                    : props.lspStatus?.available
+                      ? `Start on-demand ${props.lspStatus?.serverName} (hover, completions, F12, diagnostics)`
+                      : `${props.lspStatus?.serverName} not found in PATH — install with: ${props.lspStatus?.installHint}`
+                }
+                class={`mr-1 inline-flex min-h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded border px-2 text-meta transition-colors disabled:opacity-50 ${
+                  props.lspEnabled
+                    ? "border-theme-added/40 bg-theme-added/10 text-theme-added"
+                    : "border-theme-control-border bg-theme-elevated text-theme-muted hover:bg-theme-hover hover:text-theme-text"
+                }`}
+              >
+                <span
+                  class={`size-1.5 rounded-full ${
+                    props.lspEnabled
+                      ? "bg-theme-added"
+                      : props.lspStatus?.available
+                        ? "bg-theme-muted"
+                        : "bg-theme-modified"
+                  }`}
+                />
+                <span>
+                  {props.lspBusy
+                    ? "LSP…"
+                    : props.lspEnabled
+                      ? `LSP: ${props.lspStatus?.serverName}`
+                      : `Enable LSP (${props.lspStatus?.serverName})`}
+                </span>
+                <Show
+                  when={
+                    props.lspEnabled &&
+                    ((props.lspErrorCount ?? 0) > 0 ||
+                      (props.lspWarningCount ?? 0) > 0)
+                  }
+                >
+                  <span class="font-mono text-[11px] tabular-nums">
+                    {(props.lspErrorCount ?? 0) > 0
+                      ? `${props.lspErrorCount}E`
+                      : ""}
+                    {(props.lspErrorCount ?? 0) > 0 &&
+                    (props.lspWarningCount ?? 0) > 0
+                      ? " "
+                      : ""}
+                    {(props.lspWarningCount ?? 0) > 0
+                      ? `${props.lspWarningCount}W`
+                      : ""}
+                  </span>
+                </Show>
+              </button>
+            </Show>
           </Show>
           <Show when={props.isMarkdown && props.onViewModeChange && !props.isEditing}>
             <div
@@ -248,12 +312,12 @@ export const CodeReaderToolbar: Component<CodeReaderToolbarProps> = (props) => {
           {props.saveStatus || status()}
         </p>
       </Show>
-      <Show when={actionError() || props.saveError}>
+      <Show when={actionError() || props.saveError || props.lspError}>
         <p
           role="alert"
           class="break-words px-3 py-1 text-meta text-theme-deleted"
         >
-          {props.saveError || actionError()}
+          {props.saveError || props.lspError || actionError()}
         </p>
       </Show>
     </>
