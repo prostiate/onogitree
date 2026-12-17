@@ -13,7 +13,9 @@ import {
   type Component,
 } from "solid-js";
 import { explorerStore } from "../../store/explorerStore";
+import { repoStore } from "../../store/repoStore";
 import type { WorkspaceFileTab } from "../../store/workspaceStore";
+import { CodeEditorPane } from "./CodeEditorPane";
 import { CodeReaderLines } from "./CodeReaderLines";
 import { CodeReaderToolbar } from "./CodeReaderToolbar";
 
@@ -38,6 +40,13 @@ export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
   const [viewMode, setViewMode] = createSignal<"preview" | "source">(
     isMarkdownPath(props.tab.relPath) ? "preview" : "source",
   );
+  const [isEditing, setIsEditing] = createSignal(false);
+  const [draftContent, setDraftContent] = createSignal("");
+  const [isSaving, setIsSaving] = createSignal(false);
+  const [saveStatus, setSaveStatus] = createSignal("");
+  const [saveError, setSaveError] = createSignal("");
+  let saveStatusTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(saveStatusTimer));
   let findInput: HTMLInputElement | undefined;
   let findButton: HTMLButtonElement | undefined;
   const readError = () => {
@@ -62,6 +71,54 @@ export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
     const result = file();
     return result && !result.isBinary && !result.isTruncated;
   };
+  const isDirty = () => isEditing() && draftContent() !== (file()?.content ?? "");
+
+  const startEditing = () => {
+    const current = file();
+    if (!current || current.isBinary || current.isTruncated) return;
+    setDraftContent(current.content ?? "");
+    setSaveError("");
+    setSaveStatus("");
+    setIsEditing(true);
+    setFinding(false);
+  };
+
+  const cancelEditing = () => {
+    setIsEditing(false);
+    setSaveError("");
+  };
+
+  const saveEditing = async () => {
+    if (!isEditing() || isSaving() || !isDirty()) return;
+    setIsSaving(true);
+    setSaveError("");
+    setSaveStatus("");
+    try {
+      await explorerStore.saveFile(
+        props.tab.repoPath,
+        props.tab.relPath,
+        draftContent(),
+      );
+      void repoStore.refreshRepo(props.tab.repoPath);
+      setSaveStatus("Saved");
+      clearTimeout(saveStatusTimer);
+      saveStatusTimer = setTimeout(() => setSaveStatus(""), 2000);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  createEffect(() => {
+    if (
+      readable() &&
+      explorerStore.pendingEditTabId() === props.tab.id
+    ) {
+      explorerStore.clearPendingEdit(props.tab.id);
+      startEditing();
+    }
+  });
   const lines = createMemo(() => {
     const result = file();
     if (!result?.content) return [];
@@ -124,7 +181,16 @@ export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
       <CodeReaderToolbar
         tab={props.tab}
         finding={finding()}
-        canFind={Boolean(readable())}
+        canFind={Boolean(readable()) && !isEditing()}
+        canEdit={Boolean(readable())}
+        isEditing={isEditing()}
+        isDirty={isDirty()}
+        isSaving={isSaving()}
+        saveStatus={saveStatus()}
+        saveError={saveError()}
+        onStartEdit={startEditing}
+        onSaveEdit={() => void saveEditing()}
+        onCancelEdit={cancelEditing}
         isMarkdown={isMarkdown()}
         viewMode={viewMode()}
         onViewModeChange={setViewMode}
@@ -251,33 +317,45 @@ export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
         </Match>
         <Match when={readable()}>
           <Show
-            when={isMarkdown() && viewMode() === "preview"}
+            when={!isEditing()}
             fallback={
-              <CodeReaderLines
-                lines={lines()}
-                path={props.tab.relPath}
-                matches={matches()}
-                activeLine={
-                  matches().length > 0
-                    ? matches()[matchIndex()]
-                    : highlightedLine()
-                }
+              <CodeEditorPane
+                value={draftContent()}
+                onChange={setDraftContent}
+                onSave={() => void saveEditing()}
+                disabled={isSaving()}
               />
             }
           >
-            <Suspense
+            <Show
+              when={isMarkdown() && viewMode() === "preview"}
               fallback={
-                <p role="status" class="px-4 py-3 text-row text-theme-muted">
-                  Rendering Markdown preview…
-                </p>
+                <CodeReaderLines
+                  lines={lines()}
+                  path={props.tab.relPath}
+                  matches={matches()}
+                  activeLine={
+                    matches().length > 0
+                      ? matches()[matchIndex()]
+                      : highlightedLine()
+                  }
+                />
               }
             >
-              <MarkdownPreview
-                content={file()?.content ?? ""}
-                repoPath={props.tab.repoPath}
-                baseFilePath={props.tab.relPath}
-              />
-            </Suspense>
+              <Suspense
+                fallback={
+                  <p role="status" class="px-4 py-3 text-row text-theme-muted">
+                    Rendering Markdown preview…
+                  </p>
+                }
+              >
+                <MarkdownPreview
+                  content={file()?.content ?? ""}
+                  repoPath={props.tab.repoPath}
+                  baseFilePath={props.tab.relPath}
+                />
+              </Suspense>
+            </Show>
           </Show>
         </Match>
       </Switch>

@@ -42,6 +42,31 @@ func (a *App) ReadRepoFile(repoPath string, relPath string, maxBytes int64) (*wo
 	return workspace.ReadFileSafe(repoPath, relPath, maxBytes)
 }
 
+// WriteRepoFile saves UTF-8 text content to a repository file.
+func (a *App) WriteRepoFile(repoPath string, relPath string, content string) (*workspace.FileContentResult, error) {
+	return workspace.WriteFileSafe(repoPath, relPath, content)
+}
+
+// CreateRepoFile creates a new empty file inside a repository.
+func (a *App) CreateRepoFile(repoPath string, relPath string) error {
+	return workspace.CreateFileSafe(repoPath, relPath)
+}
+
+// CreateRepoDirectory creates a new directory inside a repository.
+func (a *App) CreateRepoDirectory(repoPath string, relPath string) error {
+	return workspace.CreateDirectorySafe(repoPath, relPath)
+}
+
+// RenameRepoPath renames or moves a file or directory inside a repository.
+func (a *App) RenameRepoPath(repoPath string, oldRelPath string, newRelPath string) error {
+	return workspace.RenamePathSafe(repoPath, oldRelPath, newRelPath)
+}
+
+// DeleteRepoPath deletes a file or directory inside a repository.
+func (a *App) DeleteRepoPath(repoPath string, relPath string) error {
+	return workspace.DeletePathSafe(repoPath, relPath)
+}
+
 // IndexWorkspaceFiles builds the quick-open file index for the selected repositories.
 func (a *App) IndexWorkspaceFiles(repoPaths []string, maxFilesPerRepo int) ([]workspace.IndexedFile, error) {
 	return workspace.IndexWorkspaceFiles(a.ctx, repoPaths, maxFilesPerRepo)
