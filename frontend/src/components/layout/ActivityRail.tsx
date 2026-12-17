@@ -159,13 +159,21 @@ export const ActivityRail: Component<ActivityRailProps> = (props) => {
                       : item.label
                   }
                   aria-pressed={isActive()}
-                  title={
-                    item.id === "search"
-                      ? `Search & Replace (${settingsStore.getShortcutLabel("searchWorkspace")}) · Drag to reorder`
-                      : showPrBadge()
-                        ? `${item.label} (${openPrCount()} open) · Drag to reorder`
-                        : `${item.label} · Drag to reorder`
-                  }
+                  title={(() => {
+                    const shortcutId =
+                      item.id === "git"
+                        ? "focusGit"
+                        : item.id === "explorer"
+                          ? "focusExplorer"
+                          : item.id === "search"
+                            ? "searchWorkspace"
+                            : "focusPRs";
+                    const shortcut = settingsStore.getShortcutLabel(shortcutId);
+                    const suffix = showPrBadge()
+                      ? ` (${openPrCount()} open)`
+                      : "";
+                    return `${item.label}${suffix} (${shortcut}) · Drag to reorder`;
+                  })()}
                   class={`relative w-8 h-8 rounded flex items-center justify-center transition-colors cursor-pointer ${
                     isActive()
                       ? "bg-theme-accent-soft text-theme-accent"

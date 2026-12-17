@@ -288,21 +288,44 @@ export const App: Component = () => {
     }, 4000);
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const overrides = settingsStore.settings().keybindings;
+      const hit = (id: Parameters<typeof getEffectiveCombo>[0]) =>
+        matchesShortcut(e, getEffectiveCombo(id, overrides));
+
+      if (hit("openSettings")) {
+        e.preventDefault();
+        setIsSettingsOpen((v) => !v);
+        return;
+      }
+
       if (
-        e.defaultPrevented ||
         isSettingsOpen() ||
         (e.target instanceof Element &&
           e.target.closest('[role="dialog"], [role="alertdialog"]'))
       ) {
         return;
       }
-      const overrides = settingsStore.settings().keybindings;
-      const hit = (id: Parameters<typeof getEffectiveCombo>[0]) =>
-        matchesShortcut(e, getEffectiveCombo(id, overrides));
 
       if (hit("toggleSidebar")) {
         e.preventDefault();
         toggleSidebar();
+      } else if (hit("focusGit")) {
+        e.preventDefault();
+        workspaceStore.setActiveActivity("git");
+        setIsSidebarCollapsed(false);
+      } else if (hit("focusExplorer")) {
+        e.preventDefault();
+        workspaceStore.setActiveActivity("explorer");
+        setIsSidebarCollapsed(false);
+      } else if (hit("searchWorkspace")) {
+        e.preventDefault();
+        workspaceStore.setActiveActivity("search");
+        setIsSidebarCollapsed(false);
+      } else if (hit("focusPRs")) {
+        e.preventDefault();
+        workspaceStore.setActiveActivity("prs");
+        setIsSidebarCollapsed(false);
       } else if (hit("openRepo")) {
         e.preventDefault();
         setIsOpenRepoOpen(true);
@@ -312,16 +335,12 @@ export const App: Component = () => {
       } else if (hit("quickOpen")) {
         e.preventDefault();
         if (!isLoadingApp()) explorerStore.setQuickOpenVisible(true);
-      } else if (hit("searchWorkspace")) {
-        e.preventDefault();
-        workspaceStore.setActiveActivity("search");
-        setIsSidebarCollapsed(false);
-      } else if (hit("toggleConsole")) {
+      } else if (hit("toggleConsole") || hit("togglePanel")) {
         e.preventDefault();
         setIsConsoleOpen((v) => !v);
-      } else if (hit("openSettings")) {
+      } else if (hit("openHistory")) {
         e.preventDefault();
-        setIsSettingsOpen(true);
+        handleSelectHistory();
       } else if (hit("viewTimeline")) {
         e.preventDefault();
         handleSelectHistory();
@@ -361,13 +380,28 @@ export const App: Component = () => {
       } else if (hit("pullAll")) {
         e.preventDefault();
         void batchStore.runPullAll(settingsStore.settings().skipDirtyByDefault);
+      } else if (hit("pushAll")) {
+        if (!batchStore.isBatchRunning() && repoStore.repositories().length > 0) {
+          e.preventDefault();
+          batchStore.setIsPushModalOpen(true);
+        }
+      } else if (hit("splitPaneRight")) {
+        e.preventDefault();
+        workspaceStore.splitPane(workspaceStore.activePaneId(), undefined, "right");
+      } else if (hit("closeAllTabs")) {
+        e.preventDefault();
+        workspaceStore.closeAllTabsInPane(workspaceStore.activePaneId());
       } else if (hit("closeTab")) {
         const activeId = workspaceStore.activeTabId();
         if (activeId && activeId !== HISTORY_TAB_ID) {
           e.preventDefault();
           workspaceStore.closeTab(activeId);
         }
-      } else if (hit("nextTab") || hit("prevTab")) {
+      } else if (
+        hit("nextTab") ||
+        hit("prevTab") ||
+        (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && (e.key === "PageDown" || e.key === "PageUp"))
+      ) {
         e.preventDefault();
         e.stopPropagation();
         const tabs = workspaceStore.openTabs();
@@ -376,15 +410,16 @@ export const App: Component = () => {
             0,
             tabs.findIndex((t) => t.id === workspaceStore.activeTabId()),
           );
-          const step = hit("prevTab") ? -1 : 1;
+          const isPrev = hit("prevTab") || e.key === "PageUp";
+          const step = isPrev ? -1 : 1;
           const next = tabs[(currentIdx + step + tabs.length) % tabs.length];
           if (next) workspaceStore.setActiveTab(next.id);
         }
       } else if (
-        (e.ctrlKey || e.metaKey) &&
-        !e.altKey &&
         !e.shiftKey &&
-        /^[1-9]$/.test(e.key)
+        /^[1-9]$/.test(e.key) &&
+        (((e.ctrlKey || e.metaKey) && !e.altKey) ||
+          (e.altKey && !e.ctrlKey && !e.metaKey))
       ) {
         const tabs = workspaceStore.openTabs();
         if (tabs.length > 0) {
