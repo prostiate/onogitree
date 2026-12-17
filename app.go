@@ -14,6 +14,7 @@ import (
 	"onogitree/backend/db"
 	"onogitree/backend/git"
 	"onogitree/backend/github"
+	"onogitree/backend/lsp"
 	"onogitree/backend/system"
 	"onogitree/backend/updater"
 	"onogitree/backend/workspace"
@@ -31,6 +32,7 @@ type App struct {
 	telemetry    *system.TelemetryService
 	githubClient *github.Client
 	updaterSvc   *updater.Service
+	lspMgr       *lsp.Manager
 }
 
 // NewApp creates a new App application struct.
@@ -57,6 +59,7 @@ func NewApp() *App {
 		telemetry:    &telemetry,
 		githubClient: github.NewClient(runner, github.NewGHCommandRunner("")),
 		updaterSvc:   updater.NewService(appVersion, updater.DefaultRepo),
+		lspMgr:       lsp.NewManager(),
 	}
 }
 

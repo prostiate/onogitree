@@ -15,11 +15,12 @@ import {
 import { explorerStore } from "../../store/explorerStore";
 import { repoStore } from "../../store/repoStore";
 import type { WorkspaceFileTab } from "../../store/workspaceStore";
-import { CodeEditorPane } from "./CodeEditorPane";
 import { CodeReaderLines } from "./CodeReaderLines";
 import { CodeReaderToolbar } from "./CodeReaderToolbar";
+import { useEditorLsp } from "./useEditorLsp";
 
 const MarkdownPreview = lazy(() => import("./MarkdownPreview"));
+const CodeEditorPane = lazy(() => import("./CodeEditorPane"));
 
 function isMarkdownPath(path: string): boolean {
   const lower = path.toLowerCase();
@@ -71,7 +72,20 @@ export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
     const result = file();
     return result && !result.isBinary && !result.isTruncated;
   };
-  const isDirty = () => isEditing() && draftContent() !== (file()?.content ?? "");
+  const isDirty = () =>
+    isEditing() && draftContent() !== (file()?.content ?? "");
+  const lsp = useEditorLsp({
+    repoPath: () => props.tab.repoPath,
+    relPath: () => props.tab.relPath,
+    isEditing,
+    content: draftContent,
+  });
+  const lspErrorCount = createMemo(
+    () => lsp.diagnostics().filter((d) => d.severity === "error").length,
+  );
+  const lspWarningCount = createMemo(
+    () => lsp.diagnostics().filter((d) => d.severity === "warning").length,
+  );
 
   const startEditing = () => {
     const current = file();
@@ -111,10 +125,7 @@ export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
   };
 
   createEffect(() => {
-    if (
-      readable() &&
-      explorerStore.pendingEditTabId() === props.tab.id
-    ) {
+    if (readable() && explorerStore.pendingEditTabId() === props.tab.id) {
       explorerStore.clearPendingEdit(props.tab.id);
       startEditing();
     }
@@ -157,6 +168,7 @@ export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
       if (
         event.defaultPrevented ||
         !readable() ||
+        isEditing() ||
         explorerStore.quickOpenVisible() ||
         (event.target instanceof Element &&
           event.target.closest('[role="dialog"]'))
@@ -191,6 +203,13 @@ export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
         onStartEdit={startEditing}
         onSaveEdit={() => void saveEditing()}
         onCancelEdit={cancelEditing}
+        lspStatus={lsp.status()}
+        lspEnabled={lsp.enabled()}
+        lspBusy={lsp.busy()}
+        lspError={lsp.error()}
+        lspErrorCount={lspErrorCount()}
+        lspWarningCount={lspWarningCount()}
+        onToggleLsp={() => void lsp.toggle()}
         isMarkdown={isMarkdown()}
         viewMode={viewMode()}
         onViewModeChange={setViewMode}
@@ -319,12 +338,25 @@ export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
           <Show
             when={!isEditing()}
             fallback={
-              <CodeEditorPane
-                value={draftContent()}
-                onChange={setDraftContent}
-                onSave={() => void saveEditing()}
-                disabled={isSaving()}
-              />
+              <Suspense
+                fallback={
+                  <p role="status" class="px-4 py-3 text-row text-theme-muted">
+                    Loading editor…
+                  </p>
+                }
+              >
+                <CodeEditorPane
+                  value={draftContent()}
+                  filePath={props.tab.relPath}
+                  onChange={setDraftContent}
+                  onSave={() => void saveEditing()}
+                  disabled={isSaving()}
+                  diagnostics={lsp.enabled() ? lsp.diagnostics() : undefined}
+                  onHover={lsp.enabled() ? lsp.onHover : undefined}
+                  onComplete={lsp.enabled() ? lsp.onComplete : undefined}
+                  onDefinition={lsp.enabled() ? lsp.onDefinition : undefined}
+                />
+              </Suspense>
             }
           >
             <Show
