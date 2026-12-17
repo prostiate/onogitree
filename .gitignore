@@ -1,5 +1,7 @@
 # Binaries and Build Outputs
 build/bin/
+build/release/
+build/windows/
 bin/
 dist/
 target/
