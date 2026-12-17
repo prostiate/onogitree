@@ -7,11 +7,16 @@ export type KeybindingCategory =
 export type KeybindingId =
   | "openRepo"
   | "toggleSidebar"
+  | "focusGit"
+  | "focusExplorer"
+  | "searchWorkspace"
+  | "focusPRs"
   | "toggleTheme"
   | "quickOpen"
-  | "searchWorkspace"
   | "toggleConsole"
+  | "togglePanel"
   | "openSettings"
+  | "openHistory"
   | "viewTimeline"
   | "viewGrouped"
   | "viewGraph"
@@ -20,7 +25,10 @@ export type KeybindingId =
   | "refreshAll"
   | "fetchAll"
   | "pullAll"
+  | "pushAll"
+  | "splitPaneRight"
   | "closeTab"
+  | "closeAllTabs"
   | "nextTab"
   | "prevTab";
 
@@ -43,44 +51,79 @@ export const KEYBINDING_DEFS: readonly KeybindingDef[] = [
   {
     id: "toggleSidebar",
     label: "Toggle Sidebar",
-    description: "Show or collapse the workspace sidebar",
+    description: "Show or collapse the workspace sidebar (VS Code: Ctrl+B)",
     category: "Workspace",
     defaultCombo: "Mod+B",
   },
   {
-    id: "toggleTheme",
-    label: "Toggle Dark / Light Theme",
-    description: "Switch between Warm Dark and Focus Light themes",
+    id: "focusGit",
+    label: "Focus Source Control (Git)",
+    description: "Open Repositories & Source Control sidebar (VS Code: Ctrl+Shift+G)",
     category: "Workspace",
-    defaultCombo: "Mod+Shift+L",
+    defaultCombo: "Mod+Shift+G",
   },
   {
-    id: "quickOpen",
-    label: "Quick Open File",
-    description: "Fuzzy-find and open any file across repositories",
+    id: "focusExplorer",
+    label: "Focus File Explorer",
+    description: "Open the workspace File Explorer sidebar (VS Code: Ctrl+Shift+E)",
     category: "Workspace",
-    defaultCombo: "Mod+P",
+    defaultCombo: "Mod+Shift+E",
   },
   {
     id: "searchWorkspace",
     label: "Search & Replace",
-    description: "Search and replace text across workspace repositories",
+    description: "Search and replace across repositories (VS Code: Ctrl+Shift+F)",
     category: "Workspace",
     defaultCombo: "Mod+Shift+F",
   },
   {
+    id: "focusPRs",
+    label: "Focus Pull Requests",
+    description: "Open the Pull Requests sidebar",
+    category: "Workspace",
+    defaultCombo: "Mod+Alt+P",
+  },
+  {
+    id: "quickOpen",
+    label: "Quick Open File",
+    description: "Fuzzy-find and open any file across repositories (VS Code: Ctrl+P)",
+    category: "Workspace",
+    defaultCombo: "Mod+P",
+  },
+  {
     id: "toggleConsole",
     label: "Toggle Output Console",
-    description: "Open or close the bottom Git Output Console drawer",
+    description: "Open or close the bottom Git Output Console (VS Code: Ctrl+`)",
     category: "Workspace",
     defaultCombo: "Mod+`",
   },
   {
+    id: "togglePanel",
+    label: "Toggle Bottom Panel",
+    description: "Alternate shortcut for bottom Output Console (VS Code: Ctrl+J)",
+    category: "Workspace",
+    defaultCombo: "Mod+J",
+  },
+  {
     id: "openSettings",
-    label: "Open Settings",
-    description: "Open Settings & Preferences modal",
+    label: "Open / Toggle Settings",
+    description: "Open or close Settings & Preferences (VS Code: Ctrl+,)",
     category: "Workspace",
     defaultCombo: "Mod+,",
+  },
+  {
+    id: "toggleTheme",
+    label: "Toggle Dark / Light Theme",
+    description: "Switch between Dark and Light appearance",
+    category: "Workspace",
+    defaultCombo: "Mod+Shift+L",
+  },
+  {
+    id: "openHistory",
+    label: "Open History Tab",
+    description: "Focus or reopen the History tab",
+    category: "Views & Graph",
+    defaultCombo: "Mod+Shift+H",
   },
   {
     id: "viewTimeline",
@@ -115,7 +158,7 @@ export const KEYBINDING_DEFS: readonly KeybindingDef[] = [
     label: "Switch Branch",
     description: "Open Switch Branch picker for the active repository",
     category: "Git",
-    defaultCombo: "Mod+Shift+G",
+    defaultCombo: "Mod+Alt+B",
   },
   {
     id: "refreshAll",
@@ -129,21 +172,42 @@ export const KEYBINDING_DEFS: readonly KeybindingDef[] = [
     label: "Fetch All Repositories",
     description: "Run parallel git fetch across all repositories",
     category: "Git",
-    defaultCombo: "Mod+Shift+E",
+    defaultCombo: "Mod+Alt+F",
   },
   {
     id: "pullAll",
     label: "Pull All Repositories",
     description: "Run parallel git pull across all repositories",
     category: "Git",
-    defaultCombo: "Mod+Shift+U",
+    defaultCombo: "Mod+Alt+L",
+  },
+  {
+    id: "pushAll",
+    label: "Review & Push All",
+    description: "Open Push Review modal for repositories with unpushed commits",
+    category: "Git",
+    defaultCombo: "Mod+Alt+U",
+  },
+  {
+    id: "splitPaneRight",
+    label: "Split Pane Right",
+    description: "Split the active workspace pane to the right (VS Code: Ctrl+\\)",
+    category: "Tabs",
+    defaultCombo: "Mod+\\",
   },
   {
     id: "closeTab",
     label: "Close Active Tab",
-    description: "Close the currently focused workspace tab",
+    description: "Close the currently focused workspace tab (VS Code: Ctrl+W)",
     category: "Tabs",
     defaultCombo: "Mod+W",
+  },
+  {
+    id: "closeAllTabs",
+    label: "Close All Tabs in Pane",
+    description: "Close all dynamic tabs in the active workspace pane",
+    category: "Tabs",
+    defaultCombo: "Mod+Shift+W",
   },
   {
     id: "nextTab",

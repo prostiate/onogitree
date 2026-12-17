@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  KEYBINDING_DEFS,
   eventToCombo,
   findKeybindingConflicts,
   formatComboForDisplay,
@@ -57,5 +58,18 @@ describe("keybindings", () => {
     );
     const conflicts = findKeybindingConflicts({}, "openRepo", "Mod+B");
     expect(conflicts.map((c) => c.id)).toEqual(["toggleSidebar"]);
+  });
+
+  it("has zero conflicting default combos and aligns sidebar/split shortcuts with VS Code", () => {
+    const seen = new Map<string, string>();
+    for (const def of KEYBINDING_DEFS) {
+      const key = def.defaultCombo.toLowerCase();
+      expect(seen.has(key), `duplicate default combo ${def.defaultCombo} on ${def.id} and ${seen.get(key)}`).toBe(false);
+      seen.set(key, def.id);
+    }
+    expect(getEffectiveCombo("focusGit")).toBe("Mod+Shift+G");
+    expect(getEffectiveCombo("focusExplorer")).toBe("Mod+Shift+E");
+    expect(getEffectiveCombo("searchWorkspace")).toBe("Mod+Shift+F");
+    expect(getEffectiveCombo("splitPaneRight")).toBe("Mod+\\");
   });
 });
