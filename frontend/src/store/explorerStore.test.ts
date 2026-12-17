@@ -98,4 +98,26 @@ describe("explorerStore", () => {
     expect(store.searchFiles("auth")).toEqual([basenameMatch, pathMatch]);
     expect(store.searchFiles("atrtr")).toEqual([pathMatch]);
   });
+
+  it("hydrates a session-restored file tab on demand without duplicating ready fetches", async () => {
+    const { bridge, store } = setup();
+    const result = {
+      relPath: "README.md",
+      repoPath: "/client",
+      content: "# Hello\n",
+      lineCount: 1,
+      sizeBytes: 8,
+      isBinary: false,
+      isTruncated: false,
+    };
+    bridge.readRepoFile.mockResolvedValue(result);
+
+    await store.ensureFileLoaded("/client", "README.md");
+    await store.ensureFileLoaded("/client", "README.md");
+
+    expect(bridge.readRepoFile).toHaveBeenCalledTimes(1);
+    expect(
+      store.fileState(`file:${JSON.stringify(["/client", "README.md"])}`),
+    ).toEqual({ status: "ready", data: result });
+  });
 });

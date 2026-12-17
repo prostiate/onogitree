@@ -63,6 +63,14 @@ export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
   >();
 
   createEffect(() => {
+    const repoPath = props.tab.repoPath;
+    const relPath = props.tab.relPath;
+    if (!explorerStore.fileState(props.tab.id)) {
+      void explorerStore.ensureFileLoaded(repoPath, relPath);
+    }
+  });
+
+  createEffect(() => {
     const target = explorerStore.targetLine();
     if (target && target.tabId === props.tab.id) {
       setHighlightedLine(Math.max(0, target.line - 1));
