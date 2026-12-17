@@ -9,6 +9,7 @@ import {
   FolderOpen,
   GitBranch,
   GitCommitHorizontal,
+  GitFork,
   GitMerge,
   Layers,
   Minus,
@@ -32,6 +33,7 @@ import type { MenuItem } from "../common/ContextMenu";
 interface BuildRepoMenuOptions {
   repo: RepoStatus;
   onBranchClick: () => void;
+  onNewWorktree: () => void;
 }
 
 function runRepoGitAction(
@@ -77,7 +79,7 @@ function confirmAction(
 export function buildRepoContextMenuItems(
   options: BuildRepoMenuOptions,
 ): MenuItem[] {
-  const { repo, onBranchClick } = options;
+  const { repo, onBranchClick, onNewWorktree } = options;
   const repoPath = repo.path;
   const pinLabel = repo.isPinned ? "Unpin repository" : "Pin repository to top";
   const autoFetchLabel = repo.autoFetchEnabled
@@ -338,6 +340,12 @@ export function buildRepoContextMenuItems(
             historyStore.setRepoFilter(repoPath);
             historyStore.setHistoryMode("graph");
           },
+        },
+        {
+          id: "worktree-new",
+          label: "New Worktree...",
+          icon: <GitFork size={13} class="text-theme-accent" />,
+          onClick: onNewWorktree,
         },
         { id: "div-branch-pub", label: "", divider: true },
         {

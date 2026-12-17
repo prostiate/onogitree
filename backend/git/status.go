@@ -51,6 +51,7 @@ func GetRepoStatus(ctx context.Context, runner Runner, parser *PorcelainParser, 
 		}
 	}
 	status.LastActivityUnix = ComputeLastActivityUnix(ctx, actRunner, repoPath, status.Files)
+	status.Worktrees = listLinkedWorktrees(ctx, runner, repoPath, quiet)
 
 	return status, nil
 }

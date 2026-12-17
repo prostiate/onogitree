@@ -68,6 +68,12 @@ func TestIsReadOnlyGitCommand(t *testing.T) {
 	if isReadOnlyGitCommand([]string{"branch", "feature/new"}) {
 		t.Fatal("expected git branch create to be write-locked")
 	}
+	if !isReadOnlyGitCommand([]string{"worktree", "list", "--porcelain"}) {
+		t.Fatal("expected git worktree list to be read-only")
+	}
+	if isReadOnlyGitCommand([]string{"worktree", "add", "/tmp/wt", "main"}) {
+		t.Fatal("expected git worktree add to be write-locked")
+	}
 	if isReadOnlyGitCommand([]string{"commit", "-m", "msg"}) {
 		t.Fatal("expected git commit to be write-locked")
 	}

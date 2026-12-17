@@ -98,11 +98,6 @@ func (a *App) DiscardAllChanges(repoPath string) error {
 	return a.branchSvc.DiscardAllChanges(a.ctx, repoPath)
 }
 
-// ListWorktrees returns all Git worktrees linked to the repository at repoPath.
-func (a *App) ListWorktrees(repoPath string) ([]git.WorktreeInfo, error) {
-	return a.branchSvc.ListWorktrees(a.ctx, repoPath)
-}
-
 // RunAutoFetch quietly runs `git fetch --prune` only on repositories in the
 // active workspace that have AutoFetch enabled.
 func (a *App) RunAutoFetch() error {
