@@ -33,6 +33,7 @@ export { default as Columns } from "lucide-solid/icons/columns-2";
 export { default as Copy } from "lucide-solid/icons/copy";
 export { default as Cpu } from "lucide-solid/icons/cpu";
 export { default as Download } from "lucide-solid/icons/download";
+export { default as Eraser } from "lucide-solid/icons/eraser";
 export { default as ExternalLink } from "lucide-solid/icons/external-link";
 export { default as Eye } from "lucide-solid/icons/eye";
 export { default as EyeOff } from "lucide-solid/icons/eye-off";

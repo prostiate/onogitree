@@ -60,6 +60,7 @@ export interface RepoStatus {
   isPinned: boolean;
   autoFetchEnabled: boolean;
   files?: FileStatus[];
+  worktrees?: WorktreeInfo[];
 }
 
 export type BatchActionStatus =

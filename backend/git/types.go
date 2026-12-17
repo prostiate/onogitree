@@ -24,21 +24,22 @@ type BranchInfo struct {
 
 // RepoStatus represents the complete status snapshot of a repository.
 type RepoStatus struct {
-	ID                string       `json:"id"`
-	Name              string       `json:"name"`
-	Path              string       `json:"path"`
-	CurrentBranch     string       `json:"currentBranch"`
-	UpstreamBranch    string       `json:"upstreamBranch,omitempty"`
-	AheadCount        int          `json:"aheadCount"`
-	BehindCount       int          `json:"behindCount"`
-	LastFetchedAt     string       `json:"lastFetchedAt"`
-	LastActivityUnix  int64        `json:"lastActivityUnix"`
-	IsDirty           bool         `json:"isDirty"`
-	ChangedFilesCount int          `json:"changedFilesCount"`
-	HasConflicts      bool         `json:"hasConflicts"`
-	IsPinned          bool         `json:"isPinned"`
-	AutoFetchEnabled  bool         `json:"autoFetchEnabled"`
-	Files             []FileStatus `json:"files,omitempty"`
+	ID                string         `json:"id"`
+	Name              string         `json:"name"`
+	Path              string         `json:"path"`
+	CurrentBranch     string         `json:"currentBranch"`
+	UpstreamBranch    string         `json:"upstreamBranch,omitempty"`
+	AheadCount        int            `json:"aheadCount"`
+	BehindCount       int            `json:"behindCount"`
+	LastFetchedAt     string         `json:"lastFetchedAt"`
+	LastActivityUnix  int64          `json:"lastActivityUnix"`
+	IsDirty           bool           `json:"isDirty"`
+	ChangedFilesCount int            `json:"changedFilesCount"`
+	HasConflicts      bool           `json:"hasConflicts"`
+	IsPinned          bool           `json:"isPinned"`
+	AutoFetchEnabled  bool           `json:"autoFetchEnabled"`
+	Files             []FileStatus   `json:"files,omitempty"`
+	Worktrees         []WorktreeInfo `json:"worktrees,omitempty"`
 }
 
 // BatchProgressEvent represents a real-time progress update during batch operations.

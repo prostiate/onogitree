@@ -24,6 +24,7 @@ import { settingsStore } from "../../store/settingsStore";
 import { workspaceStore } from "../../store/workspaceStore";
 import { REPO_SORT_OPTIONS } from "../../utils/repoSort";
 import { RepoRow } from "./RepoRow";
+import { CreateWorktreeModal } from "../modals/CreateWorktreeModal";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 
 interface RepoTreeProps {
@@ -43,6 +44,8 @@ export const RepoTree: Component<RepoTreeProps> = (props) => {
     y: number;
   } | null>(null);
   const [sortMenuOpen, setSortMenuOpen] = createSignal(false);
+  const [worktreeModalRepo, setWorktreeModalRepo] =
+    createSignal<RepoStatus | null>(null);
   const [repoSearch, setRepoSearch] = createSignal("");
   let sortMenuRef: HTMLDivElement | undefined;
 
@@ -354,6 +357,7 @@ export const RepoTree: Component<RepoTreeProps> = (props) => {
                         props.onFocusRepo();
                       }}
                       onBranchClick={() => props.onBranchPickerOpen(repo())}
+                      onNewWorktree={() => setWorktreeModalRepo(repo())}
                     />
                   )}
                 </Show>
@@ -374,6 +378,10 @@ export const RepoTree: Component<RepoTreeProps> = (props) => {
           />
         )}
       </Show>
+      <CreateWorktreeModal
+        repo={worktreeModalRepo()}
+        onClose={() => setWorktreeModalRepo(null)}
+      />
     </div>
   );
 };

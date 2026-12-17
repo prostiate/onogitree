@@ -105,6 +105,8 @@ func isReadOnlyGitCommand(args []string) bool {
 			}
 		}
 		return false
+	case "worktree":
+		return idx+1 < len(args) && args[idx+1] == "list"
 	case "remote":
 		if idx+1 >= len(args) {
 			return true
