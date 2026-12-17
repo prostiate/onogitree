@@ -16,21 +16,8 @@ type LoadState<T> =
 type ExplorerBridge = Pick<
   typeof explorerBridge,
   "listRepoDirectory" | "readRepoFile" | "indexWorkspaceFiles"
-> &
-  Partial<
-    Pick<
-      typeof explorerBridge,
-      | "writeRepoFile"
-      | "createRepoFile"
-      | "createRepoDirectory"
-      | "renameRepoPath"
-      | "deleteRepoPath"
-    >
-  >;
-type ExplorerWorkspace = Pick<
-  typeof workspaceStore,
-  "openTab" | "activeTabId"
-> &
+> & Partial<Pick<typeof explorerBridge, "writeRepoFile" | "createRepoFile" | "createRepoDirectory" | "renameRepoPath" | "deleteRepoPath">>;
+type ExplorerWorkspace = Pick<typeof workspaceStore, "openTab" | "activeTabId"> &
   Partial<Pick<typeof workspaceStore, "closeTab">>;
 
 function folderKey(repoPath: string, relDir: string) {
@@ -293,21 +280,29 @@ export function createExplorerStore(
     setTargetLine({ tabId: id, line, seq: ++lineSeq });
   }
 
-  async function openFile(repoPath: string, relPath: string) {
+  async function loadFileContent(repoPath: string, relPath: string, skipIfReady = false) {
     const id = explorerFileTabId(repoPath, relPath);
-    const title = relPath.slice(relPath.lastIndexOf("/") + 1);
-    workspace.openTab({ id, kind: "file", title, repoPath, relPath });
-    if (files[id]?.status === "loading") return;
-    const request = { status: "loading" } as const;
-    setFiles(id, request);
+    const cur = files[id]?.status;
+    if (cur === "loading" || (skipIfReady && cur === "ready")) return;
+    setFiles(id, { status: "loading" });
     const pending = files[id];
     try {
       const data = await bridge.readRepoFile(repoPath, relPath);
       if (files[id] === pending) setFiles(id, { status: "ready", data });
     } catch (error) {
-      if (files[id] === pending)
-        setFiles(id, { status: "error", message: String(error) });
+      if (files[id] === pending) setFiles(id, { status: "error", message: String(error) });
     }
+  }
+
+  async function ensureFileLoaded(repoPath: string, relPath: string) {
+    await loadFileContent(repoPath, relPath, true);
+  }
+
+  async function openFile(repoPath: string, relPath: string) {
+    const id = explorerFileTabId(repoPath, relPath);
+    const title = relPath.slice(relPath.lastIndexOf("/") + 1);
+    workspace.openTab({ id, kind: "file", title, repoPath, relPath });
+    await loadFileContent(repoPath, relPath, false);
   }
 
   async function refreshFileIndex(repoPaths: readonly string[]) {
@@ -357,6 +352,7 @@ export function createExplorerStore(
     collapseAllRepos,
     expandAllOneLevel,
     openFile,
+    ensureFileLoaded,
     openFileAtLine,
     saveFile,
     createFile,
