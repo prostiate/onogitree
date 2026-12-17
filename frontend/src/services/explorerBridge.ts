@@ -21,6 +21,29 @@ export const explorerBridge = {
   readRepoFile(repoPath: string, relPath: string): Promise<FileContentResult> {
     return App.ReadRepoFile(repoPath, relPath, 1024 * 1024);
   },
+  writeRepoFile(
+    repoPath: string,
+    relPath: string,
+    content: string,
+  ): Promise<FileContentResult> {
+    return App.WriteRepoFile(repoPath, relPath, content);
+  },
+  createRepoFile(repoPath: string, relPath: string): Promise<void> {
+    return App.CreateRepoFile(repoPath, relPath);
+  },
+  createRepoDirectory(repoPath: string, relPath: string): Promise<void> {
+    return App.CreateRepoDirectory(repoPath, relPath);
+  },
+  renameRepoPath(
+    repoPath: string,
+    oldRelPath: string,
+    newRelPath: string,
+  ): Promise<void> {
+    return App.RenameRepoPath(repoPath, oldRelPath, newRelPath);
+  },
+  deleteRepoPath(repoPath: string, relPath: string): Promise<void> {
+    return App.DeleteRepoPath(repoPath, relPath);
+  },
   async indexWorkspaceFiles(repoPaths: string[]): Promise<IndexedFile[]> {
     return (await App.IndexWorkspaceFiles(repoPaths, 10_000)) ?? [];
   },

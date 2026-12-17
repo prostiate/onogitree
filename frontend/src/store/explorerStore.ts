@@ -16,8 +16,22 @@ type LoadState<T> =
 type ExplorerBridge = Pick<
   typeof explorerBridge,
   "listRepoDirectory" | "readRepoFile" | "indexWorkspaceFiles"
->;
-type ExplorerWorkspace = Pick<typeof workspaceStore, "openTab" | "activeTabId">;
+> &
+  Partial<
+    Pick<
+      typeof explorerBridge,
+      | "writeRepoFile"
+      | "createRepoFile"
+      | "createRepoDirectory"
+      | "renameRepoPath"
+      | "deleteRepoPath"
+    >
+  >;
+type ExplorerWorkspace = Pick<
+  typeof workspaceStore,
+  "openTab" | "activeTabId"
+> &
+  Partial<Pick<typeof workspaceStore, "closeTab">>;
 
 function folderKey(repoPath: string, relDir: string) {
   return `${encodeURIComponent(repoPath)}::${relDir}`;
@@ -66,6 +80,9 @@ export function createExplorerStore(
   const [indexLoading, setIndexLoading] = createSignal(false);
   const [indexError, setIndexError] = createSignal<string>();
   const [quickOpenVisible, setQuickOpenVisible] = createSignal(false);
+  const [pendingEditTabId, setPendingEditTabId] = createSignal<string | null>(
+    null,
+  );
   const [targetLine, setTargetLine] = createSignal<{
     tabId: string;
     line: number;
@@ -84,11 +101,16 @@ export function createExplorerStore(
     };
   }
 
-  async function loadDirectory(repoPath: string, relDir: string) {
+  async function loadDirectory(
+    repoPath: string,
+    relDir: string,
+    force = false,
+  ) {
     const hidden = showHidden();
     const key = `${hidden}:${folderKey(repoPath, relDir)}`;
     const state = directories[key];
-    if (state?.status === "ready" || state?.status === "loading") return;
+    if (!force && (state?.status === "ready" || state?.status === "loading"))
+      return;
 
     setDirectories(key, { status: "loading" });
     try {
@@ -96,6 +118,90 @@ export function createExplorerStore(
       setDirectories(key, { status: "ready", data });
     } catch (error) {
       setDirectories(key, { status: "error", message: String(error) });
+    }
+  }
+
+  function parentRelDir(relPath: string): string {
+    const idx = relPath.lastIndexOf("/");
+    return idx >= 0 ? relPath.slice(0, idx) : "";
+  }
+
+  async function saveFile(
+    repoPath: string,
+    relPath: string,
+    content: string,
+  ): Promise<FileContentResult> {
+    if (!bridge.writeRepoFile) throw new Error("Write not supported");
+    const updated = await bridge.writeRepoFile(repoPath, relPath, content);
+    const id = explorerFileTabId(repoPath, relPath);
+    setFiles(id, { status: "ready", data: updated });
+    return updated;
+  }
+
+  async function createFile(repoPath: string, relPath: string): Promise<void> {
+    if (!bridge.createRepoFile) throw new Error("Create file not supported");
+    await bridge.createRepoFile(repoPath, relPath);
+    const parent = parentRelDir(relPath);
+    setExpanded(folderKey(repoPath, parent), true);
+    await loadDirectory(repoPath, parent, true);
+    const id = explorerFileTabId(repoPath, relPath);
+    setPendingEditTabId(id);
+    await openFile(repoPath, relPath);
+  }
+
+  async function createDirectory(
+    repoPath: string,
+    relPath: string,
+  ): Promise<void> {
+    if (!bridge.createRepoDirectory)
+      throw new Error("Create folder not supported");
+    await bridge.createRepoDirectory(repoPath, relPath);
+    const parent = parentRelDir(relPath);
+    setExpanded(folderKey(repoPath, parent), true);
+    await loadDirectory(repoPath, parent, true);
+    setExpanded(folderKey(repoPath, relPath), true);
+    await loadDirectory(repoPath, relPath, true);
+  }
+
+  async function renamePath(
+    repoPath: string,
+    oldRelPath: string,
+    newRelPath: string,
+    isDir: boolean,
+  ): Promise<void> {
+    if (!bridge.renameRepoPath) throw new Error("Rename not supported");
+    await bridge.renameRepoPath(repoPath, oldRelPath, newRelPath);
+    const oldParent = parentRelDir(oldRelPath);
+    const newParent = parentRelDir(newRelPath);
+    await loadDirectory(repoPath, oldParent, true);
+    if (newParent !== oldParent) {
+      await loadDirectory(repoPath, newParent, true);
+    }
+    if (!isDir) {
+      const oldId = explorerFileTabId(repoPath, oldRelPath);
+      if (files[oldId]) {
+        workspace.closeTab?.(oldId);
+        await openFile(repoPath, newRelPath);
+      }
+    }
+  }
+
+  async function deletePath(
+    repoPath: string,
+    relPath: string,
+    isDir: boolean,
+  ): Promise<void> {
+    if (!bridge.deleteRepoPath) throw new Error("Delete not supported");
+    await bridge.deleteRepoPath(repoPath, relPath);
+    await loadDirectory(repoPath, parentRelDir(relPath), true);
+    if (!isDir) {
+      const id = explorerFileTabId(repoPath, relPath);
+      workspace.closeTab?.(id);
+      setFiles(
+        produce((state) => {
+          delete state[id];
+        }),
+      );
     }
   }
 
@@ -252,6 +358,15 @@ export function createExplorerStore(
     expandAllOneLevel,
     openFile,
     openFileAtLine,
+    saveFile,
+    createFile,
+    createDirectory,
+    renamePath,
+    deletePath,
+    pendingEditTabId,
+    clearPendingEdit(tabId: string) {
+      if (pendingEditTabId() === tabId) setPendingEditTabId(null);
+    },
     targetLine,
     openFileResult() {
       const state = files[workspace.activeTabId() ?? ""];

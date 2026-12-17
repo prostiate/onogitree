@@ -45,6 +45,7 @@ export { default as FolderClosed } from "lucide-solid/icons/folder-closed";
 export { default as Folder } from "lucide-solid/icons/folder";
 export { default as FolderGit2 } from "lucide-solid/icons/folder-git-2";
 export { default as FolderOpen } from "lucide-solid/icons/folder-open";
+export { default as FilePlus } from "lucide-solid/icons/file-plus";
 export { default as FolderPlus } from "lucide-solid/icons/folder-plus";
 export { default as FolderTree } from "lucide-solid/icons/folder-tree";
 export { default as FoldHorizontal } from "lucide-solid/icons/fold-horizontal";

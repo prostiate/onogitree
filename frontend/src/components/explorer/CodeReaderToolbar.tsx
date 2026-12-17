@@ -3,8 +3,11 @@ import {
   ExternalLink,
   Eye,
   FileCode,
+  Pencil,
+  Save,
   Search,
   WrapText,
+  X,
 } from "../../icons";
 import { createSignal, Show, type Component } from "solid-js";
 import { explorerBridge } from "../../services/explorerBridge";
@@ -17,6 +20,15 @@ interface CodeReaderToolbarProps {
   tab: WorkspaceFileTab;
   finding: boolean;
   canFind: boolean;
+  canEdit?: boolean;
+  isEditing?: boolean;
+  isDirty?: boolean;
+  isSaving?: boolean;
+  saveStatus?: string;
+  saveError?: string;
+  onStartEdit?: () => void;
+  onSaveEdit?: () => void;
+  onCancelEdit?: () => void;
   isMarkdown?: boolean;
   viewMode?: "preview" | "source";
   onViewModeChange?: (mode: "preview" | "source") => void;
@@ -93,9 +105,53 @@ export const CodeReaderToolbar: Component<CodeReaderToolbarProps> = (props) => {
           <span class="min-w-0 truncate text-row" title={props.tab.relPath}>
             {props.tab.relPath}
           </span>
+          <Show when={props.isDirty}>
+            <span
+              class="size-2 shrink-0 rounded-full bg-theme-modified"
+              title="Unsaved changes"
+              aria-label="Unsaved changes"
+            />
+          </Show>
         </div>
         <div class="flex flex-wrap items-center gap-1">
-          <Show when={props.isMarkdown && props.onViewModeChange}>
+          <Show
+            when={props.isEditing}
+            fallback={
+              <Show when={props.canEdit && props.onStartEdit}>
+                <button
+                  type="button"
+                  onClick={props.onStartEdit}
+                  title="Edit file inline"
+                  class="mr-1 inline-flex min-h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded border border-theme-control-border bg-theme-elevated px-2 text-meta font-medium text-theme-text hover:bg-theme-hover"
+                >
+                  <Pencil class="size-3.5" aria-hidden="true" />
+                  <span>Edit</span>
+                </button>
+              </Show>
+            }
+          >
+            <button
+              type="button"
+              disabled={props.isSaving || !props.isDirty}
+              onClick={props.onSaveEdit}
+              title="Save file (Ctrl+S)"
+              class="inline-flex min-h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded bg-theme-accent px-2.5 text-meta font-semibold text-theme-on-accent hover:opacity-90 disabled:cursor-default disabled:opacity-50"
+            >
+              <Save class="size-3.5" aria-hidden="true" />
+              <span>{props.isSaving ? "Saving…" : "Save"}</span>
+            </button>
+            <button
+              type="button"
+              disabled={props.isSaving}
+              onClick={props.onCancelEdit}
+              title="Exit edit mode"
+              class="mr-1 inline-flex min-h-7 shrink-0 cursor-pointer items-center gap-1 rounded border border-theme-control-border bg-theme-elevated px-2 text-meta text-theme-muted hover:bg-theme-hover hover:text-theme-text disabled:opacity-50"
+            >
+              <X class="size-3.5" aria-hidden="true" />
+              <span>{props.isDirty ? "Discard" : "Done"}</span>
+            </button>
+          </Show>
+          <Show when={props.isMarkdown && props.onViewModeChange && !props.isEditing}>
             <div
               role="group"
               aria-label="Markdown view mode"
@@ -187,17 +243,17 @@ export const CodeReaderToolbar: Component<CodeReaderToolbarProps> = (props) => {
           </button>
         </div>
       </header>
-      <Show when={status()}>
+      <Show when={status() || props.saveStatus}>
         <p role="status" class="px-3 py-1 text-meta text-theme-muted">
-          {status()}
+          {props.saveStatus || status()}
         </p>
       </Show>
-      <Show when={actionError()}>
+      <Show when={actionError() || props.saveError}>
         <p
           role="alert"
           class="break-words px-3 py-1 text-meta text-theme-deleted"
         >
-          {actionError()}
+          {props.saveError || actionError()}
         </p>
       </Show>
     </>
