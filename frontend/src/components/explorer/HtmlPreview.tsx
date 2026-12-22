@@ -7,10 +7,14 @@ interface HtmlPreviewProps {
   content: string;
   repoPath: string;
   relPath: string;
+  useAssetUrl?: boolean;
 }
 
 export const HtmlPreview: Component<HtmlPreviewProps> = (props) => {
   const [reloadSeq, setReloadSeq] = createSignal(1);
+
+  const assetUrl = () =>
+    `/__repo_asset?repo=${encodeURIComponent(props.repoPath)}&path=${encodeURIComponent(props.relPath)}&v=${reloadSeq()}`;
 
   const openInBrowser = () => {
     const fullPath = joinFullPath(props.repoPath, props.relPath);
@@ -20,7 +24,11 @@ export const HtmlPreview: Component<HtmlPreviewProps> = (props) => {
   return (
     <div class="flex min-h-0 flex-1 flex-col overflow-hidden bg-theme-canvas">
       <div class="flex shrink-0 items-center justify-between gap-2 border-b border-theme-border bg-theme-surface/70 px-3 py-1 text-meta text-theme-muted">
-        <span class="truncate">Sandboxed HTML Preview</span>
+        <span class="truncate">
+          {props.useAssetUrl
+            ? "Sandboxed HTML Preview (streamed — file > 1 MiB)"
+            : "Sandboxed HTML Preview"}
+        </span>
         <div class="flex shrink-0 items-center gap-1">
           <button
             type="button"
@@ -46,7 +54,8 @@ export const HtmlPreview: Component<HtmlPreviewProps> = (props) => {
         <Show when={reloadSeq()} keyed>
           <iframe
             title={props.relPath}
-            srcdoc={props.content}
+            src={props.useAssetUrl ? assetUrl() : undefined}
+            srcdoc={props.useAssetUrl ? undefined : props.content}
             sandbox="allow-scripts allow-forms allow-popups"
             referrerpolicy="no-referrer"
             class="h-full w-full border-0"
