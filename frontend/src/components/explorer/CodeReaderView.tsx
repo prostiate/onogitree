@@ -20,6 +20,7 @@ import { CodeReaderToolbar } from "./CodeReaderToolbar";
 import { useEditorLsp } from "./useEditorLsp";
 
 const MarkdownPreview = lazy(() => import("./MarkdownPreview"));
+const HtmlPreview = lazy(() => import("./HtmlPreview"));
 const CodeEditorPane = lazy(() => import("./CodeEditorPane"));
 
 function isMarkdownPath(path: string): boolean {
@@ -31,6 +32,11 @@ function isMarkdownPath(path: string): boolean {
   );
 }
 
+function isHtmlPath(path: string): boolean {
+  const lower = path.toLowerCase();
+  return lower.endsWith(".html") || lower.endsWith(".htm");
+}
+
 const button =
   "inline-flex min-h-7 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded px-2 text-meta text-theme-muted hover:bg-theme-hover hover:text-theme-text disabled:cursor-default disabled:opacity-60";
 export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
@@ -38,8 +44,12 @@ export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
   const [query, setQuery] = createSignal("");
   const [matchIndex, setMatchIndex] = createSignal(0);
   const isMarkdown = () => isMarkdownPath(props.tab.relPath);
+  const isHtml = () => isHtmlPath(props.tab.relPath);
+  const canPreview = () => isMarkdown() || isHtml();
   const [viewMode, setViewMode] = createSignal<"preview" | "source">(
-    isMarkdownPath(props.tab.relPath) ? "preview" : "source",
+    isMarkdownPath(props.tab.relPath) || isHtmlPath(props.tab.relPath)
+      ? "preview"
+      : "source",
   );
   const [isEditing, setIsEditing] = createSignal(false);
   const [draftContent, setDraftContent] = createSignal("");
@@ -218,7 +228,8 @@ export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
         lspErrorCount={lspErrorCount()}
         lspWarningCount={lspWarningCount()}
         onToggleLsp={() => void lsp.toggle()}
-        isMarkdown={isMarkdown()}
+        isMarkdown={canPreview()}
+        previewLabel={isHtml() ? "HTML" : "Markdown"}
         viewMode={viewMode()}
         onViewModeChange={setViewMode}
         findButtonRef={(element) => {
@@ -368,7 +379,7 @@ export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
             }
           >
             <Show
-              when={isMarkdown() && viewMode() === "preview"}
+              when={canPreview() && viewMode() === "preview"}
               fallback={
                 <CodeReaderLines
                   lines={lines()}
@@ -382,19 +393,41 @@ export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
                 />
               }
             >
-              <Suspense
+              <Show
+                when={isHtml()}
                 fallback={
-                  <p role="status" class="px-4 py-3 text-row text-theme-muted">
-                    Rendering Markdown preview…
-                  </p>
+                  <Suspense
+                    fallback={
+                      <p
+                        role="status"
+                        class="px-4 py-3 text-row text-theme-muted"
+                      >
+                        Rendering Markdown preview…
+                      </p>
+                    }
+                  >
+                    <MarkdownPreview
+                      content={file()?.content ?? ""}
+                      repoPath={props.tab.repoPath}
+                      baseFilePath={props.tab.relPath}
+                    />
+                  </Suspense>
                 }
               >
-                <MarkdownPreview
-                  content={file()?.content ?? ""}
-                  repoPath={props.tab.repoPath}
-                  baseFilePath={props.tab.relPath}
-                />
-              </Suspense>
+                <Suspense
+                  fallback={
+                    <p role="status" class="px-4 py-3 text-row text-theme-muted">
+                      Loading HTML preview…
+                    </p>
+                  }
+                >
+                  <HtmlPreview
+                    content={file()?.content ?? ""}
+                    repoPath={props.tab.repoPath}
+                    relPath={props.tab.relPath}
+                  />
+                </Suspense>
+              </Show>
             </Show>
           </Show>
         </Match>

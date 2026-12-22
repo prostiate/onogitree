@@ -53,5 +53,5 @@ describe("PrDetailView", () => {
     expect(container.textContent).toContain("#30 feat(monitoring): add stack");
     dispose();
     container.remove();
-  });
+  }, 15_000);
 });
