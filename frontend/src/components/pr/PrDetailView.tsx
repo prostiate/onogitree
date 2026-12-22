@@ -24,11 +24,12 @@ import { repoStore } from "../../store/repoStore";
 import type { WorkspacePrTab } from "../../store/workspaceStore";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { RepoHistoryPill } from "../history/RepoHistoryPill";
+import { PrCommitsTab } from "./PrCommitsTab";
 import { PrFilesDiffView } from "./PrFilesDiffView";
 import { PrMergeModal } from "./PrMergeModal";
 import { PrOverviewTab } from "./PrOverviewTab";
 import { PrReviewBar } from "./PrReviewBar";
-import { prButton, prErrorText } from "./prControls";
+import { prButton, prDate, prErrorText, prRelativeDate } from "./prControls";
 
 const tabClass =
   "min-h-9 rounded-t border-b-2 border-transparent px-3 text-meta font-medium text-theme-muted hover:bg-theme-hover data-[selected]:border-theme-accent data-[selected]:text-theme-text";
@@ -172,6 +173,22 @@ const PrDetailView: Component<{ tab: WorkspacePrTab }> = (props) => {
                 <div class="flex flex-wrap items-center gap-2 text-meta text-theme-muted">
                   <RepoHistoryPill path={pr().repoPath} name={pr().repo} />
                   <span>{pr().author}</span>
+                  <Show when={pr().createdAt}>
+                    <time
+                      dateTime={pr().createdAt}
+                      title={`Opened ${prDate(pr().createdAt)}`}
+                    >
+                      · Opened {prRelativeDate(pr().createdAt)}
+                    </time>
+                  </Show>
+                  <Show when={pr().mergedAt}>
+                    <time
+                      dateTime={pr().mergedAt}
+                      title={`Merged ${prDate(pr().mergedAt ?? "")}`}
+                    >
+                      · Merged {prRelativeDate(pr().mergedAt ?? "")}
+                    </time>
+                  </Show>
                   <button
                     type="button"
                     class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-meta text-theme-muted hover:bg-theme-hover hover:text-theme-text cursor-pointer"
@@ -186,8 +203,10 @@ const PrDetailView: Component<{ tab: WorkspacePrTab }> = (props) => {
               </div>
 
               <div class="flex shrink-0 flex-wrap items-center gap-1.5">
-                <PrMergeModal pr={pr()} />
-                <PrReviewBar disabled={pr().state !== "OPEN"} />
+                <Show when={pr().state === "OPEN"}>
+                  <PrMergeModal pr={pr()} />
+                  <PrReviewBar disabled={false} />
+                </Show>
                 <button
                   type="button"
                   class={prButton}
@@ -353,6 +372,12 @@ const PrDetailView: Component<{ tab: WorkspacePrTab }> = (props) => {
               <Tabs.Trigger value="overview" class={tabClass}>
                 Overview
               </Tabs.Trigger>
+              <Tabs.Trigger value="commits" class={tabClass}>
+                Commits{" "}
+                <span class="tabular-nums">
+                  ({pr().commits?.length ?? 0})
+                </span>
+              </Tabs.Trigger>
               <Tabs.Trigger value="files" class={tabClass}>
                 Files Changed{" "}
                 <span class="tabular-nums">
@@ -365,6 +390,12 @@ const PrDetailView: Component<{ tab: WorkspacePrTab }> = (props) => {
               class="min-h-0 flex-1 overflow-auto focus-visible:-outline-offset-2"
             >
               <PrOverviewTab pr={pr()} />
+            </Tabs.Content>
+            <Tabs.Content
+              value="commits"
+              class="min-h-0 flex-1 overflow-auto focus-visible:-outline-offset-2"
+            >
+              <PrCommitsTab pr={pr()} />
             </Tabs.Content>
             <Tabs.Content
               value="files"

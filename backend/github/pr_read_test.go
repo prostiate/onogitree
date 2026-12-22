@@ -277,3 +277,55 @@ func TestGetPullRequestDetailLoadsAllFilePages(t *testing.T) {
 		t.Fatalf("got files %v in %d calls, want %v in two calls", got.Files, calls, want)
 	}
 }
+
+func TestGetPullRequestDetailMapsExtendedMetadata(t *testing.T) {
+	dir := prReadRepo(t, "https://github.com/octo/tree.git")
+	client := NewClient(git.NewCommandRunner(""), prReadGHFunc(func(_ context.Context, _ string, _ ...string) (string, error) {
+		return `{"data":{"repository":{"pullRequest":{
+			"id":"PR_ext","number":7,"title":"Extended","url":"https://github.com/octo/tree/pull/7",
+			"author":{"login":"octocat"},"state":"MERGED","createdAt":"2026-12-10T08:00:00Z",
+			"updatedAt":"2026-12-11T09:00:00Z","mergedAt":"2026-12-11T09:00:00Z",
+			"labels":{"nodes":[{"name":"bug","color":"d73a4a"},{"name":"ui","color":"0075ca"}]},
+			"assignees":{"nodes":[{"login":"octocat"}]},
+			"reviewRequests":{"nodes":[{"requestedReviewer":{"login":"pending-dev"}}]},
+			"submittedReviews":{"nodes":[
+				{"id":"r1","author":{"login":"approver"},"state":"APPROVED","submittedAt":"2026-12-10T10:00:00Z"},
+				{"id":"r2","author":{"login":"approver"},"state":"COMMENTED","submittedAt":"2026-12-10T11:00:00Z"},
+				{"id":"r3","author":{"login":"blocker"},"state":"CHANGES_REQUESTED","submittedAt":"2026-12-10T12:00:00Z"}
+			]},
+			"commits":{"nodes":[
+				{"commit":{"oid":"1111111aaaa","abbreviatedOid":"1111111","messageHeadline":"first commit","committedDate":"2026-12-10T08:01:00Z","url":"https://github.com/octo/tree/commit/1111111","author":{"name":"Octo","user":{"login":"octocat"}}}},
+				{"commit":{"oid":"2222222bbbb","abbreviatedOid":"2222222","messageHeadline":"second commit","committedDate":"2026-12-10T09:00:00Z","url":"https://github.com/octo/tree/commit/2222222","author":{"name":"Fallback Author"},
+					"statusCheckRollup":{"state":"SUCCESS","contexts":{"nodes":[{"name":"ci","status":"COMPLETED","conclusion":"SUCCESS","detailsUrl":"https://ci.example/1"}]}}}}
+			]}
+		}}}}`, nil
+	}))
+	got, err := client.GetPullRequestDetail(context.Background(), dir, 7)
+	if err != nil {
+		t.Fatalf("GetPullRequestDetail() error = %v", err)
+	}
+	if got.CreatedAt != "2026-12-10T08:00:00Z" || got.MergedAt != "2026-12-11T09:00:00Z" {
+		t.Fatalf("timestamps = (%q, %q)", got.CreatedAt, got.MergedAt)
+	}
+	wantLabels := []PRLabel{{Name: "bug", Color: "d73a4a"}, {Name: "ui", Color: "0075ca"}}
+	if !slices.Equal(got.LabelItems, wantLabels) {
+		t.Fatalf("LabelItems = %+v, want %+v", got.LabelItems, wantLabels)
+	}
+	if !slices.Equal(got.Assignees, []string{"octocat"}) {
+		t.Fatalf("Assignees = %v", got.Assignees)
+	}
+	wantReviewers := []PRReviewerStatus{
+		{Login: "pending-dev", State: "PENDING"},
+		{Login: "approver", State: "APPROVED"},
+		{Login: "blocker", State: "CHANGES_REQUESTED"},
+	}
+	if !slices.Equal(got.ReviewerStatuses, wantReviewers) {
+		t.Fatalf("ReviewerStatuses = %+v, want %+v", got.ReviewerStatuses, wantReviewers)
+	}
+	if len(got.Commits) != 2 || got.Commits[0].Author != "octocat" || got.Commits[1].Author != "Fallback Author" {
+		t.Fatalf("Commits = %+v", got.Commits)
+	}
+	if got.CheckStatus != "SUCCESS" || len(got.Checks) != 1 || got.Checks[0].DetailsURL != "https://ci.example/1" {
+		t.Fatalf("Checks = (%q, %+v)", got.CheckStatus, got.Checks)
+	}
+}

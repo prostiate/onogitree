@@ -18,6 +18,7 @@ const summary = {
   isDraft: false,
   reviewDecision: "REVIEW_REQUIRED",
   checkStatus: "SUCCESS",
+  createdAt: "2026-12-14T08:00:00Z",
   updatedAt: "2026-12-14T10:00:00Z",
 };
 const comment = {

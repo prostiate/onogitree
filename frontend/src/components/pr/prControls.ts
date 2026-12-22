@@ -22,3 +22,29 @@ export function prDate(value: string): string {
       })
     : "";
 }
+
+export function prRelativeDate(value: string, nowMs = Date.now()): string {
+  if (!value) return "";
+  const ts = Date.parse(value);
+  if (Number.isNaN(ts)) return "";
+  const diffSec = Math.max(0, Math.floor((nowMs - ts) / 1000));
+  if (diffSec < 60) return "just now";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 30) return `${diffDay}d ago`;
+  const d = new Date(ts);
+  const sameYear = d.getFullYear() === new Date(nowMs).getFullYear();
+  return d.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    ...(sameYear ? {} : { year: "numeric" }),
+  });
+}
+
+export function prLabelColorHex(color: string): string | null {
+  const clean = color.trim().replace(/^#/, "");
+  return /^[0-9a-fA-F]{6}$/.test(clean) ? `#${clean}` : null;
+}

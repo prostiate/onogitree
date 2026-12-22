@@ -1,7 +1,6 @@
 package github
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,13 +14,14 @@ import (
 
 const (
 	prListWorkers = 4
-	prListFields  = "number,title,url,author,state,isDraft,reviewDecision,updatedAt,statusCheckRollup"
+	prListFields  = "number,title,url,author,state,isDraft,reviewDecision,createdAt,updatedAt,statusCheckRollup"
 	prDetailQuery = `query($owner: String!, $repo: String!, $number: Int!) {
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $number) {
-      id number title url author { login } state isDraft reviewDecision updatedAt
+      id number title url author { login } state isDraft reviewDecision createdAt updatedAt mergedAt
       body bodyHTML baseRefName headRefName mergeable
-      labels(first: 100) { nodes { name } }
+      labels(first: 100) { nodes { name color } }
+      assignees(first: 50) { nodes { login } }
       reviewRequests(first: 100) { nodes { requestedReviewer {
         ... on User { login }
         ... on Bot { login }
@@ -41,13 +41,17 @@ const (
       reviews(last: 100, states: [PENDING]) { nodes {
         id state viewerDidAuthor body comments(first: 100) { nodes { ...ReviewComment } }
       } }
-      commits(last: 1) { nodes { commit { statusCheckRollup {
-        state
-        contexts(first: 100) { nodes {
-          ... on CheckRun { name status conclusion detailsUrl startedAt completedAt }
-          ... on StatusContext { context state targetUrl createdAt }
-        } }
-      } } } }
+      commits(last: 100) { nodes { commit {
+        oid abbreviatedOid messageHeadline committedDate url
+        author { name user { login } }
+        statusCheckRollup {
+          state
+          contexts(first: 100) { nodes {
+            ... on CheckRun { name status conclusion detailsUrl startedAt completedAt }
+            ... on StatusContext { context state targetUrl createdAt }
+          } }
+        }
+      } } }
     }
   }
 }
@@ -189,25 +193,14 @@ type prCommentResponse struct {
 	Author   struct{ Login string } `json:"author"`
 }
 
-func prComments(response prNodes[prCommentResponse]) []PRComment {
-	comments := make([]PRComment, 0, len(response.Nodes))
-	for _, node := range response.Nodes {
-		comment := node.PRComment
-		comment.NodeID = node.ID
-		comment.Author = node.Author.Login
-		comment.Body = rewritePrivateGitHubImages(comment.Body, node.BodyHTML)
-		comments = append(comments, comment)
-	}
-	return comments
-}
-
 type prDetailResponse struct {
 	prSummaryResponse
-	ID, Body, BodyHTML, BaseRefName, HeadRefName, Mergeable string
-	Files                                         prFilePage
-	Labels                                        prNodes[struct{ Name string }]
-	Comments                                      prNodes[prCommentResponse]
-	ReviewRequests                                prNodes[struct {
+	ID, Body, BodyHTML, BaseRefName, HeadRefName, Mergeable, MergedAt string
+	Files                                                             prFilePage
+	Labels                                                            prNodes[struct{ Name, Color string }]
+	Assignees                                                         prNodes[struct{ Login string }]
+	Comments                                                          prNodes[prCommentResponse]
+	ReviewRequests                                                    prNodes[struct {
 		RequestedReviewer struct{ Login, Name string }
 	}]
 	SubmittedReviews prNodes[struct {
@@ -225,7 +218,14 @@ type prDetailResponse struct {
 		Comments        prNodes[prCommentResponse]
 	}]
 	Commits prNodes[struct {
-		Commit struct{ StatusCheckRollup prStatusRollup }
+		Commit struct {
+			Oid, AbbreviatedOid, MessageHeadline, CommittedDate, URL string
+			Author                                                   struct {
+				Name string
+				User struct{ Login string }
+			}
+			StatusCheckRollup prStatusRollup
+		}
 	}]
 }
 
@@ -272,11 +272,19 @@ func (c *Client) GetPullRequestDetail(ctx context.Context, repoPath string, numb
 		BaseRefName:        pr.BaseRefName,
 		HeadRefName:        pr.HeadRefName,
 		Mergeable:          pr.Mergeable,
+		MergedAt:           pr.MergedAt,
 		Files:              files,
 		Checks:             []PRCheckRun{},
+		Commits:            make([]PRCommit, 0, len(pr.Commits.Nodes)),
 		ReviewThreads:      make([]PRReviewThread, 0, len(pr.ReviewThreads.Nodes)),
 	}
-	detail.Labels, detail.Reviewers, detail.Conversation = pr.overview()
+	ov := pr.overview()
+	detail.Labels = ov.labels
+	detail.LabelItems = ov.labelItems
+	detail.Assignees = ov.assignees
+	detail.Reviewers = ov.reviewers
+	detail.ReviewerStatuses = ov.reviewerStatuses
+	detail.Conversation = ov.conversation
 	for _, node := range pr.ReviewThreads.Nodes {
 		thread := node.PRReviewThread
 		thread.NodeID = node.ID
@@ -289,50 +297,13 @@ func (c *Client) GetPullRequestDetail(ctx context.Context, repoPath string, numb
 			break
 		}
 	}
-	if len(pr.Commits.Nodes) > 0 {
-		rollup := pr.Commits.Nodes[0].Commit.StatusCheckRollup
-		detail.CheckStatus = rollup.State
-		for _, check := range rollup.Contexts.Nodes {
-			run := check.PRCheckRun
-			if check.Context != "" {
-				run = PRCheckRun{Name: check.Context, Status: check.State, DetailsURL: check.TargetURL, StartedAt: check.CreatedAt}
-			}
-			detail.Checks = append(detail.Checks, run)
-		}
+	commits, checkStatus, checks := pr.commitsAndChecks()
+	detail.Commits = commits
+	detail.Checks = checks
+	if checkStatus != "" {
+		detail.CheckStatus = checkStatus
 	}
 	return detail, nil
-}
-
-func (pr *prDetailResponse) overview() ([]string, []string, []PRConversationEntry) {
-	labels := make([]string, 0, len(pr.Labels.Nodes))
-	for _, label := range pr.Labels.Nodes {
-		labels = append(labels, label.Name)
-	}
-	reviewers := []string{}
-	addReviewer := func(name string) {
-		if name != "" && !slices.Contains(reviewers, name) {
-			reviewers = append(reviewers, name)
-		}
-	}
-	for _, request := range pr.ReviewRequests.Nodes {
-		reviewer := request.RequestedReviewer
-		addReviewer(cmp.Or(reviewer.Login, reviewer.Name))
-	}
-	conversation := make([]PRConversationEntry, 0, len(pr.Comments.Nodes)+len(pr.SubmittedReviews.Nodes))
-	for _, comment := range prComments(pr.Comments) {
-		conversation = append(conversation, PRConversationEntry{PRComment: comment})
-	}
-	for _, review := range pr.SubmittedReviews.Nodes {
-		addReviewer(review.Author.Login)
-		conversation = append(conversation, PRConversationEntry{
-			PRComment:   PRComment{NodeID: review.ID, Author: review.Author.Login, Body: rewritePrivateGitHubImages(review.Body, review.BodyHTML), URL: review.URL, CreatedAt: review.SubmittedAt},
-			ReviewState: review.State,
-		})
-	}
-	slices.SortStableFunc(conversation, func(a, b PRConversationEntry) int {
-		return strings.Compare(a.CreatedAt, b.CreatedAt)
-	})
-	return labels, reviewers, conversation
 }
 
 func (c *Client) resolvePRRepo(ctx context.Context, repoPath string, number int) (string, string, error) {

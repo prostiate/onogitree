@@ -4,13 +4,16 @@ import {
   Eye,
   FileCode2,
   FolderOpen,
+  LocateFixed,
   Minus,
   Plus,
   Trash2,
 } from "../../../icons";
 import { explorerBridge } from "../../../services/explorerBridge";
 import { confirmStore } from "../../../store/confirmStore";
+import { explorerStore } from "../../../store/explorerStore";
 import { repoStore } from "../../../store/repoStore";
+import { joinFullPath, parentDir } from "../../../utils/pathHelpers";
 import type { FileDiffSection } from "../../../utils/unifiedDiff";
 import type { MenuItem } from "../../common/ContextMenu";
 
@@ -20,18 +23,6 @@ export interface DiffFileMenuContext {
   isWorkingTree?: boolean;
   staged?: boolean;
   onOpenFile?: (filePath: string) => void;
-}
-
-function joinFullPath(repoPath: string, relPath: string): string {
-  const sep = repoPath.includes("\\") && !repoPath.includes("/") ? "\\" : "/";
-  const rel = sep === "\\" ? relPath.replaceAll("/", "\\") : relPath;
-  return repoPath.endsWith(sep) ? repoPath + rel : `${repoPath}${sep}${rel}`;
-}
-
-function parentDir(fullPath: string): string {
-  const sep = fullPath.includes("\\") && !fullPath.includes("/") ? "\\" : "/";
-  const idx = fullPath.lastIndexOf(sep);
-  return idx > 0 ? fullPath.slice(0, idx) : fullPath;
 }
 
 export function buildDiffFileContextMenu(
@@ -63,6 +54,12 @@ export function buildDiffFileContextMenu(
   if (ctx.repoPath) {
     const repoPath = ctx.repoPath;
     items.push(
+      {
+        id: "reveal-in-explorer",
+        label: "Reveal in Code Explorer",
+        icon: <LocateFixed class="w-3.5 h-3.5" />,
+        onClick: () => void explorerStore.revealFile(repoPath, relPath),
+      },
       {
         id: "open-external-editor",
         label: "Open in External Editor",

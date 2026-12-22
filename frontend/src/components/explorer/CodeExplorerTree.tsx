@@ -295,20 +295,38 @@ const FileRow: Component<{
   depth: number;
   onContextMenu: (target: ExplorerMenuTarget) => void;
 }> = (props) => {
+  let buttonRef: HTMLButtonElement | undefined;
   const active = () =>
     workspaceStore.activeTabId() ===
     explorerFileTabId(props.repoPath, props.entry.relPath);
+  const revealed = () => {
+    const h = explorerStore.highlightedFile();
+    return h?.repoPath === props.repoPath && h.relPath === props.entry.relPath;
+  };
+  createEffect(() => {
+    if (revealed() && buttonRef) {
+      queueMicrotask(() => buttonRef?.scrollIntoView({ block: "center", behavior: "smooth" }));
+    }
+  });
   return (
     <li>
       <button
+        ref={buttonRef}
         type="button"
         aria-current={active() ? "true" : undefined}
         title={props.entry.relPath}
-        class={`${row} ${active() ? "bg-theme-accent-soft hover:bg-theme-accent-soft" : ""}`}
+        class={`${row} ${
+          revealed()
+            ? "bg-theme-accent-soft ring-1 ring-inset ring-theme-accent text-theme-text"
+            : active()
+              ? "bg-theme-accent-soft hover:bg-theme-accent-soft"
+              : ""
+        }`}
         style={{ "padding-left": `${24 + props.depth * 14}px` }}
-        onClick={() =>
-          void explorerStore.openFile(props.repoPath, props.entry.relPath)
-        }
+        onClick={() => {
+          explorerStore.clearHighlightedFile();
+          void explorerStore.openFile(props.repoPath, props.entry.relPath);
+        }}
         onContextMenu={(e) => {
           e.preventDefault();
           props.onContextMenu({

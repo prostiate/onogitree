@@ -1,6 +1,7 @@
 import {
   FileCode,
   FolderOpen,
+  LocateFixed,
   Minus,
   Plus,
   Trash2,
@@ -8,9 +9,11 @@ import {
   Copy,
 } from "../../../icons";
 import type { Component } from "solid-js";
+import { explorerStore } from "../../../store/explorerStore";
 import { repoStore } from "../../../store/repoStore";
 import { confirmStore } from "../../../store/confirmStore";
 import type { FileStatus } from "../../../types/git";
+import { joinFullPath, parentDir } from "../../../utils/pathHelpers";
 import { ContextMenu, type MenuItem } from "../../common/ContextMenu";
 
 export interface WorkingTreeFileTarget {
@@ -31,15 +34,20 @@ export const WorkingTreeFileMenu: Component<WorkingTreeFileMenuProps> = (
   const items = (): MenuItem[] => {
     const { file } = props.target;
     const repoPath = props.repoPath;
-    const fullPath = `${repoPath}/${file.path}`;
-    const dirPath =
-      fullPath.substring(0, fullPath.lastIndexOf("/")) || repoPath;
+    const fullPath = joinFullPath(repoPath, file.path);
+    const dirPath = parentDir(fullPath);
     return [
       {
-        id: "open-file",
-        label: "Open File",
+        id: "open-file-tab",
+        label: "Open File in Tab",
         icon: <FileCode size={14} class="text-theme-accent" />,
-        onClick: () => repoStore.openPath(fullPath),
+        onClick: () => void explorerStore.openFile(repoPath, file.path),
+      },
+      {
+        id: "reveal-in-explorer",
+        label: "Reveal in Code Explorer",
+        icon: <LocateFixed size={14} class="text-theme-accent" />,
+        onClick: () => void explorerStore.revealFile(repoPath, file.path),
       },
       {
         id: "open-folder",
