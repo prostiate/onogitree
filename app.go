@@ -305,13 +305,27 @@ func (a *App) PushRepository(repoPath string) error {
 }
 
 // GetCommitDetails returns full commit metadata and changed files for a commit.
+// Falls back to GitHub REST API when a PR commit is not yet fetched locally.
 func (a *App) GetCommitDetails(repoPath string, commitHash string) (*git.CommitDetail, error) {
-	return a.branchSvc.GetCommitDetails(a.ctx, repoPath, commitHash)
+	detail, err := a.branchSvc.GetCommitDetails(a.ctx, repoPath, commitHash)
+	if err != nil && github.IsMissingLocalCommitError(err) && a.githubClient != nil {
+		if ghDetail, ghErr := a.githubClient.GetCommitDetails(a.ctx, repoPath, commitHash); ghErr == nil {
+			return ghDetail, nil
+		}
+	}
+	return detail, err
 }
 
 // GetCommitFileDiff returns unified diff for a file in a commit.
+// Falls back to GitHub REST API when a PR commit is not yet fetched locally.
 func (a *App) GetCommitFileDiff(repoPath string, commitHash string, filePath string) (string, error) {
-	return a.branchSvc.GetCommitFileDiff(a.ctx, repoPath, commitHash, filePath)
+	diff, err := a.branchSvc.GetCommitFileDiff(a.ctx, repoPath, commitHash, filePath)
+	if err != nil && github.IsMissingLocalCommitError(err) && a.githubClient != nil {
+		if ghDiff, ghErr := a.githubClient.GetCommitFileDiff(a.ctx, repoPath, commitHash, filePath); ghErr == nil {
+			return ghDiff, nil
+		}
+	}
+	return diff, err
 }
 
 // GetGitCommandLogs returns recent Git command execution history and terminal outputs for developer debugging.

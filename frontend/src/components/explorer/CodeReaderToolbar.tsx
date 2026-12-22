@@ -38,6 +38,7 @@ interface CodeReaderToolbarProps {
   lspWarningCount?: number;
   onToggleLsp?: () => void;
   isMarkdown?: boolean;
+  previewLabel?: string;
   viewMode?: "preview" | "source";
   onViewModeChange?: (mode: "preview" | "source") => void;
   findButtonRef: (element: HTMLButtonElement) => void;
@@ -218,14 +219,18 @@ export const CodeReaderToolbar: Component<CodeReaderToolbarProps> = (props) => {
           <Show when={props.isMarkdown && props.onViewModeChange && !props.isEditing}>
             <div
               role="group"
-              aria-label="Markdown view mode"
+              aria-label={`${props.previewLabel ?? "Document"} view mode`}
               class="mr-1 inline-flex items-center gap-0.5 rounded border border-theme-control-border bg-theme-canvas p-0.5"
             >
               <button
                 type="button"
                 aria-pressed={props.viewMode === "preview"}
                 onClick={() => props.onViewModeChange?.("preview")}
-                title="Formatted Markdown preview (with Mermaid & Math)"
+                title={
+                  props.previewLabel === "HTML"
+                    ? "Sandboxed HTML preview"
+                    : "Formatted Markdown preview (with Mermaid & Math)"
+                }
                 class="inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-meta cursor-pointer text-theme-muted hover:bg-theme-hover hover:text-theme-text aria-pressed:bg-theme-accent-soft aria-pressed:text-theme-accent"
               >
                 <Eye class="size-3.5" aria-hidden="true" />
