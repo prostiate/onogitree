@@ -60,6 +60,28 @@ func TestRepoAssetHandler(t *testing.T) {
 		}
 	})
 
+	t.Run("serves sandboxed HTML preview inside registered repo", func(t *testing.T) {
+		html := "<!doctype html><h1>Preview</h1>"
+		if err := os.WriteFile(filepath.Join(repoDir, "docs", "demo.html"), []byte(html), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(http.MethodGet, "/__repo_asset?repo="+url.QueryEscape(repoDir)+"&path=docs/demo.html", nil)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d (%s)", rec.Code, rec.Body.String())
+		}
+		if ct := rec.Header().Get("Content-Type"); ct != "text/html; charset=utf-8" {
+			t.Fatalf("expected text/html, got %q", ct)
+		}
+		if csp := rec.Header().Get("Content-Security-Policy"); csp == "" {
+			t.Fatal("expected sandbox CSP header on HTML response")
+		}
+		if rec.Body.String() != html {
+			t.Fatalf("body mismatch")
+		}
+	})
+
 	t.Run("rejects path traversal", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/__repo_asset?repo="+url.QueryEscape(repoDir)+"&path=../outside.png", nil)
 		rec := httptest.NewRecorder()

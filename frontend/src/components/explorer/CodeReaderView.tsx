@@ -332,6 +332,22 @@ export const CodeReaderView: Component<{ tab: WorkspaceFileTab }> = (props) => {
             </div>
           )}
         </Match>
+        <Match when={isHtml() && viewMode() === "preview" && file() && !file()?.isBinary && !isEditing()}>
+          <Suspense
+            fallback={
+              <p role="status" class="px-4 py-3 text-row text-theme-muted">
+                Loading HTML preview…
+              </p>
+            }
+          >
+            <HtmlPreview
+              content={file()?.content ?? ""}
+              repoPath={props.tab.repoPath}
+              relPath={props.tab.relPath}
+              useAssetUrl={Boolean(file()?.isTruncated)}
+            />
+          </Suspense>
+        </Match>
         <Match when={file()?.isBinary || file()?.isTruncated}>
           <div
             role="status"
