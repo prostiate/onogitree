@@ -7,15 +7,27 @@ import {
   on,
   type Component,
 } from "solid-js";
-import { ChevronDown, ChevronRight, Plus } from "../../icons";
+import {
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  FileCode2,
+  FolderOpen,
+  LocateFixed,
+  Plus,
+} from "../../icons";
+import { explorerStore } from "../../store/explorerStore";
 import { prStore } from "../../store/prStore";
+import { repoStore } from "../../store/repoStore";
 import { settingsStore } from "../../store/settingsStore";
 import type { PRFile, PRReviewThread } from "../../types/github";
+import { joinFullPath, parentDir } from "../../utils/pathHelpers";
 import type { FileDiffSection } from "../../utils/unifiedDiff";
 import {
   getLargeDiffGuard,
   shouldSkipSyntaxHighlight,
 } from "../../utils/largeDiffGuard";
+import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { FileIcon } from "../common/FileIcon";
 import { DiffInlineRow } from "../repository/diff/DiffInlineRow";
 import { DiffSplitRow } from "../repository/diff/DiffSplitRow";
@@ -48,7 +60,56 @@ export const PrFileDiff: Component<FileReviewProps> = (props) => {
   const [composer, setComposer] = createSignal<string>();
   const [forceLoaded, setForceLoaded] = createSignal(false);
   const [confirmingLoad, setConfirmingLoad] = createSignal(false);
+  const [headerMenu, setHeaderMenu] = createSignal<{
+    x: number;
+    y: number;
+  } | null>(null);
   let composerTrigger: HTMLButtonElement | undefined;
+
+  const buildHeaderMenu = (): MenuItem[] => {
+    const repoPath = prStore.activePR()?.repoPath ?? "";
+    const relPath = props.file.path;
+    const fullPath = repoPath ? joinFullPath(repoPath, relPath) : relPath;
+    const items: MenuItem[] = [];
+    if (repoPath) {
+      items.push(
+        {
+          id: "pr-file-open-tab",
+          label: "Open File in Tab",
+          icon: <FileCode2 class="w-3.5 h-3.5" />,
+          onClick: () => void explorerStore.openFile(repoPath, relPath),
+        },
+        {
+          id: "pr-file-reveal",
+          label: "Reveal in Code Explorer",
+          icon: <LocateFixed class="w-3.5 h-3.5" />,
+          onClick: () => void explorerStore.revealFile(repoPath, relPath),
+        },
+        {
+          id: "pr-file-open-folder",
+          label: "Open Containing Folder",
+          icon: <FolderOpen class="w-3.5 h-3.5" />,
+          onClick: () => void repoStore.openPath(parentDir(fullPath)),
+        },
+        { id: "pr-file-sep", label: "", divider: true },
+      );
+    }
+    items.push(
+      {
+        id: "pr-file-copy-rel",
+        label: "Copy Relative Path",
+        icon: <Copy class="w-3.5 h-3.5" />,
+        onClick: () => void navigator.clipboard.writeText(relPath),
+      },
+      {
+        id: "pr-file-copy-full",
+        label: "Copy Full Path",
+        icon: <Copy class="w-3.5 h-3.5" />,
+        onClick: () => void navigator.clipboard.writeText(fullPath),
+      },
+    );
+    return items;
+  };
   const guard = createMemo(() =>
     getLargeDiffGuard(props.file.path, props.section?.lines.length ?? 0),
   );
@@ -135,7 +196,13 @@ export const PrFileDiff: Component<FileReviewProps> = (props) => {
       aria-label={props.file.path}
       class="overflow-hidden rounded border border-theme-border bg-theme-canvas"
     >
-      <div class="flex min-h-9 items-center gap-2 border-b border-theme-border bg-theme-surface pr-3">
+      <div
+        class="flex min-h-9 items-center gap-2 border-b border-theme-border bg-theme-surface pr-3"
+        onContextMenu={(e) => {
+          e.preventDefault();
+          setHeaderMenu({ x: e.clientX, y: e.clientY });
+        }}
+      >
         <button
           type="button"
           aria-expanded={props.expanded}
@@ -342,6 +409,13 @@ export const PrFileDiff: Component<FileReviewProps> = (props) => {
           <For each={anchors().unplaced}>{renderThread}</For>
         </Show>
       </Show>
+      <ContextMenu
+        isOpen={headerMenu() !== null}
+        x={headerMenu()?.x ?? 0}
+        y={headerMenu()?.y ?? 0}
+        items={headerMenu() ? buildHeaderMenu() : []}
+        onClose={() => setHeaderMenu(null)}
+      />
     </article>
   );
 };

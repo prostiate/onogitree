@@ -6,6 +6,7 @@ import type {
   FileEntry,
   IndexedFile,
 } from "../types/explorer";
+import { ancestorDirs, matchFileRank } from "../utils/pathHelpers";
 import { workspaceStore } from "./workspaceStore";
 
 type LoadState<T> =
@@ -18,7 +19,7 @@ type ExplorerBridge = Pick<
   "listRepoDirectory" | "readRepoFile" | "indexWorkspaceFiles"
 > & Partial<Pick<typeof explorerBridge, "writeRepoFile" | "createRepoFile" | "createRepoDirectory" | "renameRepoPath" | "deleteRepoPath">>;
 type ExplorerWorkspace = Pick<typeof workspaceStore, "openTab" | "activeTabId"> &
-  Partial<Pick<typeof workspaceStore, "closeTab">>;
+  Partial<Pick<typeof workspaceStore, "closeTab" | "setActiveActivity">>;
 
 function folderKey(repoPath: string, relDir: string) {
   return `${encodeURIComponent(repoPath)}::${relDir}`;
@@ -26,29 +27,6 @@ function folderKey(repoPath: string, relDir: string) {
 
 export function explorerFileTabId(repoPath: string, relPath: string) {
   return `file:${JSON.stringify([repoPath, relPath])}`;
-}
-
-function fuzzyMatch(text: string, query: string) {
-  let position = 0;
-  for (const char of query) {
-    const match = text.indexOf(char, position);
-    if (match < 0) return false;
-    position = match + char.length;
-  }
-  return true;
-}
-
-function matchRank(path: string, query: string) {
-  const name = path.slice(path.lastIndexOf("/") + 1);
-  const extension = name.lastIndexOf(".");
-  if (name === query || (extension > 0 && name.slice(0, extension) === query))
-    return 0;
-  if (name.startsWith(query)) return 1;
-  if (name.includes(query)) return 2;
-  if (fuzzyMatch(name, query)) return 3;
-  if (path.includes(query)) return 4;
-  if (fuzzyMatch(path, query)) return 5;
-  return -1;
 }
 
 export function createExplorerStore(
@@ -75,8 +53,14 @@ export function createExplorerStore(
     line: number;
     seq: number;
   } | null>(null);
+  const [highlightedFile, setHighlightedFile] = createSignal<{
+    repoPath: string;
+    relPath: string;
+    seq: number;
+  } | null>(null);
   let indexRequest = 0;
   let lineSeq = 0;
+  let revealSeq = 0;
 
   function directory(repoPath: string, relDir: string) {
     const key = folderKey(repoPath, relDir);
@@ -327,7 +311,7 @@ export function createExplorerStore(
     const term = query.trim().toLowerCase();
     if (!term) return fileIndex();
     const matches = fileIndex().flatMap((file) => {
-      const rank = matchRank(file.relPath.toLowerCase(), term);
+      const rank = matchFileRank(file.relPath.toLowerCase(), term);
       return rank < 0 ? [] : [{ file, rank }];
     });
     matches.sort(
@@ -338,6 +322,15 @@ export function createExplorerStore(
         a.file.repoPath.localeCompare(b.file.repoPath),
     );
     return matches.map(({ file }) => file);
+  }
+
+  async function revealFile(repoPath: string, relPath: string) {
+    const cleanRel = relPath.replaceAll("\\", "/").replace(/^\/+/, "");
+    workspace.setActiveActivity?.("explorer");
+    const dirs = ancestorDirs(cleanRel);
+    for (const dir of dirs) setExpanded(folderKey(repoPath, dir), true);
+    await Promise.all(dirs.map((dir) => loadDirectory(repoPath, dir)));
+    setHighlightedFile({ repoPath, relPath: cleanRel, seq: ++revealSeq });
   }
 
   return {
@@ -354,6 +347,9 @@ export function createExplorerStore(
     openFile,
     ensureFileLoaded,
     openFileAtLine,
+    revealFile,
+    highlightedFile,
+    clearHighlightedFile: () => setHighlightedFile(null),
     saveFile,
     createFile,
     createDirectory,

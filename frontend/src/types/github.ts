@@ -5,6 +5,9 @@ export type PullRequestSummary = github.PullRequestSummary;
 export type RepoPRError = github.RepoPRError;
 export type PRComment = github.PRComment;
 export type PRFile = github.PRFile;
+export type PRLabel = github.PRLabel;
+export type PRReviewerStatus = github.PRReviewerStatus;
+export type PRCommit = github.PRCommit;
 
 export type PRReviewThread = Omit<github.PRReviewThread, "convertValues">;
 export type PRPendingReview = Omit<github.PRPendingReview, "convertValues">;

@@ -69,6 +69,7 @@ export { default as Loader2 } from "lucide-solid/icons/loader-circle";
 export { default as LoaderCircle } from "lucide-solid/icons/loader-circle";
 export { default as LocateFixed } from "lucide-solid/icons/locate-fixed";
 export { default as Maximize2 } from "lucide-solid/icons/maximize-2";
+export { default as MessageSquare } from "lucide-solid/icons/message-square";
 export { default as Minimize2 } from "lucide-solid/icons/minimize-2";
 export { default as Minus } from "lucide-solid/icons/minus";
 export { default as Monitor } from "lucide-solid/icons/monitor";

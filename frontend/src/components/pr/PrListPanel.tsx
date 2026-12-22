@@ -25,6 +25,8 @@ import type {
 } from "../../types/github";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
 import { RepoHistoryPill } from "../history/RepoHistoryPill";
+import { prDate, prRelativeDate } from "./prControls";
+import { PrRepoSelector } from "./PrRepoSelector";
 
 const stateTabs: readonly { value: PRStateFilter; label: string }[] = [
   { value: "open", label: "Open" },
@@ -254,6 +256,7 @@ export const PrListPanel: Component = () => {
           </div>
         </Show>
       </header>
+      <PrRepoSelector />
 
       <div class="min-h-0 flex-1 overflow-y-auto">
         <Switch>
@@ -420,6 +423,19 @@ export const PrListPanel: Component = () => {
                             {status().label}
                           </span>
                         )}
+                      </Show>
+                      <Show when={pr.createdAt || pr.updatedAt}>
+                        <time
+                          class="ml-auto shrink-0 tabular-nums text-[10.5px] text-theme-muted"
+                          dateTime={pr.createdAt || pr.updatedAt}
+                          title={
+                            pr.createdAt
+                              ? `Created ${prDate(pr.createdAt)}${pr.updatedAt ? ` · Updated ${prDate(pr.updatedAt)}` : ""}`
+                              : `Updated ${prDate(pr.updatedAt)}`
+                          }
+                        >
+                          {prRelativeDate(pr.createdAt || pr.updatedAt)}
+                        </time>
                       </Show>
                     </span>
                   </button>

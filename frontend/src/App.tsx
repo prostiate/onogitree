@@ -171,6 +171,16 @@ export const App: Component = () => {
     workspaceStore.openTab(HISTORY_TAB);
   };
 
+  createEffect(
+    on(
+      () => explorerStore.highlightedFile()?.seq,
+      (seq) => {
+        if (seq !== undefined) setIsSidebarCollapsed(false);
+      },
+      { defer: true },
+    ),
+  );
+
   createEffect(() => {
     if (!sessionHydrated() || !settingsStore.settings().restoreSessionOnStartup) {
       return;

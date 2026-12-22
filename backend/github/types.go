@@ -20,24 +20,52 @@ type PullRequestSummary struct {
 	IsDraft        bool   `json:"isDraft"`
 	ReviewDecision string `json:"reviewDecision"`
 	CheckStatus    string `json:"checkStatus"`
+	CreatedAt      string `json:"createdAt"`
 	UpdatedAt      string `json:"updatedAt"`
+}
+
+// PRLabel stores a GitHub label name and its 6-hex-digit color (without '#').
+type PRLabel struct {
+	Name  string `json:"name"`
+	Color string `json:"color"`
+}
+
+// PRReviewerStatus tracks a reviewer's latest review state (APPROVED, CHANGES_REQUESTED, COMMENTED, PENDING).
+type PRReviewerStatus struct {
+	Login string `json:"login"`
+	State string `json:"state"`
+}
+
+// PRCommit is a commit belonging to a pull request.
+type PRCommit struct {
+	Oid             string `json:"oid"`
+	ShortOid        string `json:"shortOid"`
+	MessageHeadline string `json:"messageHeadline"`
+	Author          string `json:"author"`
+	CommittedDate   string `json:"committedDate"`
+	URL             string `json:"url"`
 }
 
 // PullRequestDetail adds the review data and node IDs used by PR actions.
 type PullRequestDetail struct {
 	PullRequestSummary
-	NodeID        string                `json:"nodeId"`
-	Body          string                `json:"body"`
-	BaseRefName   string                `json:"baseRefName"`
-	HeadRefName   string                `json:"headRefName"`
-	Mergeable     string                `json:"mergeable"`
-	Labels        []string              `json:"labels"`
-	Reviewers     []string              `json:"reviewers"`
-	Conversation  []PRConversationEntry `json:"conversation"`
-	Checks        []PRCheckRun          `json:"checks"`
-	Files         []PRFile              `json:"files"`
-	ReviewThreads []PRReviewThread      `json:"reviewThreads"`
-	PendingReview *PRPendingReview      `json:"pendingReview,omitempty"`
+	NodeID           string                `json:"nodeId"`
+	Body             string                `json:"body"`
+	BaseRefName      string                `json:"baseRefName"`
+	HeadRefName      string                `json:"headRefName"`
+	Mergeable        string                `json:"mergeable"`
+	MergedAt         string                `json:"mergedAt,omitempty"`
+	Labels           []string              `json:"labels"`
+	LabelItems       []PRLabel             `json:"labelItems,omitempty"`
+	Assignees        []string              `json:"assignees,omitempty"`
+	Reviewers        []string              `json:"reviewers"`
+	ReviewerStatuses []PRReviewerStatus    `json:"reviewerStatuses,omitempty"`
+	Conversation     []PRConversationEntry `json:"conversation"`
+	Checks           []PRCheckRun          `json:"checks"`
+	Commits          []PRCommit            `json:"commits,omitempty"`
+	Files            []PRFile              `json:"files"`
+	ReviewThreads    []PRReviewThread      `json:"reviewThreads"`
+	PendingReview    *PRPendingReview      `json:"pendingReview,omitempty"`
 }
 
 // PRConversationEntry is a general comment or submitted review in the PR timeline.

@@ -17,10 +17,18 @@ import {
   RefreshCw,
   ChevronsDownUp,
   ChevronsUpDown,
+  FileCode2,
+  ExternalLink,
+  FolderOpen,
+  LocateFixed,
 } from "../../../icons";
+import { explorerBridge } from "../../../services/explorerBridge";
+import { explorerStore } from "../../../store/explorerStore";
 import { repoStore } from "../../../store/repoStore";
 import { CommitDetail, CommitFileChange } from "../../../types/git";
 import { buildGenericTree, GenericTreeNode } from "../../../utils/fileTree";
+import { joinFullPath, parentDir } from "../../../utils/pathHelpers";
+import { ContextMenu, type MenuItem } from "../../common/ContextMenu";
 import { GenericFileTree } from "../../common/GenericFileTree";
 import { FileTypeBadge } from "../../common/FileTypeBadge";
 import { StatusBadge } from "../../common/StatusBadge";
@@ -41,6 +49,57 @@ export const CommitChangesSection: Component<CommitChangesSectionProps> = (
   const [collapsedFolders, setCollapsedFolders] = createSignal<Set<string>>(
     new Set<string>(),
   );
+  const [fileMenu, setFileMenu] = createSignal<{
+    x: number;
+    y: number;
+    filePath: string;
+  } | null>(null);
+
+  const buildCommitFileMenu = (filePath: string): MenuItem[] => {
+    const fullPath = joinFullPath(props.repoPath, filePath);
+    return [
+      {
+        id: "open-file-tab",
+        label: "Open File in Tab",
+        icon: <FileCode2 class="w-3.5 h-3.5" />,
+        onClick: () => void explorerStore.openFile(props.repoPath, filePath),
+      },
+      {
+        id: "reveal-in-explorer",
+        label: "Reveal in Code Explorer",
+        icon: <LocateFixed class="w-3.5 h-3.5" />,
+        onClick: () => void explorerStore.revealFile(props.repoPath, filePath),
+      },
+      {
+        id: "open-external-editor",
+        label: "Open in External Editor",
+        icon: <ExternalLink class="w-3.5 h-3.5" />,
+        onClick: () =>
+          void explorerBridge
+            .openFileInExternalEditor(props.repoPath, filePath, "code")
+            .catch((err) => console.error("Open in editor failed:", err)),
+      },
+      {
+        id: "open-folder",
+        label: "Open Containing Folder",
+        icon: <FolderOpen class="w-3.5 h-3.5" />,
+        onClick: () => void repoStore.openPath(parentDir(fullPath)),
+      },
+      { id: "sep-copy", label: "", divider: true },
+      {
+        id: "copy-rel-path",
+        label: "Copy Relative Path",
+        icon: <Copy class="w-3.5 h-3.5" />,
+        onClick: () => void navigator.clipboard.writeText(filePath),
+      },
+      {
+        id: "copy-full-path",
+        label: "Copy Full Path",
+        icon: <Copy class="w-3.5 h-3.5" />,
+        onClick: () => void navigator.clipboard.writeText(fullPath),
+      },
+    ];
+  };
 
   createEffect(async () => {
     const hash = props.commitHash;
@@ -282,6 +341,14 @@ export const CommitChangesSection: Component<CommitChangesSectionProps> = (
                                   d().hash,
                                 )
                               }
+                              onContextMenu={(e) => {
+                                e.preventDefault();
+                                setFileMenu({
+                                  x: e.clientX,
+                                  y: e.clientY,
+                                  filePath: file.path,
+                                });
+                              }}
                               class={`group flex items-center justify-between px-3 py-1.5 text-xs font-mono cursor-pointer transition-all ${
                                 isSelected(file.path)
                                   ? "bg-indigo-500/20 text-white font-semibold"
@@ -337,6 +404,14 @@ export const CommitChangesSection: Component<CommitChangesSectionProps> = (
                               d().hash,
                             )
                           }
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            setFileMenu({
+                              x: e.clientX,
+                              y: e.clientY,
+                              filePath: file.path,
+                            });
+                          }}
                           style={{ "padding-left": `${depth * 12 + 18}px` }}
                           class={`group flex items-center justify-between py-1 pr-3 border-b border-carbon-border/30 rounded font-mono text-[11.5px] cursor-pointer transition-all ${
                             isSelected(file.path)
@@ -383,6 +458,13 @@ export const CommitChangesSection: Component<CommitChangesSectionProps> = (
           )}
         </Show>
       </Show>
+      <ContextMenu
+        isOpen={fileMenu() !== null}
+        x={fileMenu()?.x ?? 0}
+        y={fileMenu()?.y ?? 0}
+        items={fileMenu() ? buildCommitFileMenu(fileMenu()!.filePath) : []}
+        onClose={() => setFileMenu(null)}
+      />
     </div>
   );
 };

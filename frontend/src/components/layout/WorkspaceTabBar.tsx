@@ -11,6 +11,7 @@ import {
 } from "../../icons";
 import type { WorkspaceTab } from "../../store/workspaceStore";
 import { ContextMenu, type MenuItem } from "../common/ContextMenu";
+import { buildWorkspaceTabMenuItems } from "./tabContextMenu";
 
 export const HISTORY_TAB_ID = "history";
 
@@ -103,72 +104,20 @@ export const WorkspaceTabBar: Component<WorkspaceTabBarProps> = (props) => {
         },
       ];
     }
-    const dynamics = dynamicTabs();
-    const isDynamic = target.tabId !== HISTORY_TAB_ID;
-    const idx = dynamics.findIndex((t) => t.id === target.tabId);
-    const hasOthers = isDynamic ? dynamics.length > 1 : dynamics.length > 0;
-    const hasRight = isDynamic
-      ? idx >= 0 && idx < dynamics.length - 1
-      : dynamics.length > 0;
-    const items: MenuItem[] = [];
-    if (isDynamic) {
-      items.push({
-        id: "close-tab",
-        label: "Close Tab",
-        shortcut: "Ctrl+W",
-        onClick: () => props.onCloseTab(target.tabId),
-      });
-    }
-    if (props.onCloseOtherTabs) {
-      items.push({
-        id: "close-others",
-        label: "Close Others",
-        disabled: !hasOthers,
-        onClick: () => props.onCloseOtherTabs?.(target.tabId),
-      });
-    }
-    if (props.onCloseTabsToRight) {
-      items.push({
-        id: "close-right",
-        label: "Close Tabs to the Right",
-        disabled: !hasRight,
-        onClick: () => props.onCloseTabsToRight?.(target.tabId),
-      });
-    }
-    if (props.onCloseAllTabs) {
-      items.push({
-        id: "close-all",
-        label: "Close All Tabs",
-        disabled: dynamics.length === 0,
-        onClick: () => props.onCloseAllTabs?.(),
-      });
-    }
-    if (props.canSplit && (props.onSplitTabRight || props.onSplitPane)) {
-      items.push({ id: "div-split", label: "", divider: true });
-      items.push({
-        id: "split-right",
-        label: "Split Right",
-        icon: <Columns2 class="w-3.5 h-3.5" />,
-        onClick: () => {
-          if (target.tab && props.onSplitTabRight) {
-            props.onSplitTabRight(target.tab);
-          } else {
-            props.onSplitPane?.();
-          }
-        },
-      });
-      if (props.onSplitTabDown && target.tab) {
-        items.push({
-          id: "split-down",
-          label: "Split Down",
-          icon: <Rows2 class="w-3.5 h-3.5" />,
-          onClick: () => {
-            if (target.tab) props.onSplitTabDown?.(target.tab);
-          },
-        });
-      }
-    }
-    return items;
+    return buildWorkspaceTabMenuItems({
+      tabId: target.tabId,
+      tab: target.tab,
+      historyTabId: HISTORY_TAB_ID,
+      dynamicTabs: dynamicTabs(),
+      canSplit: props.canSplit,
+      onCloseTab: props.onCloseTab,
+      onCloseOtherTabs: props.onCloseOtherTabs,
+      onCloseTabsToRight: props.onCloseTabsToRight,
+      onCloseAllTabs: props.onCloseAllTabs,
+      onSplitPane: props.onSplitPane,
+      onSplitTabRight: props.onSplitTabRight,
+      onSplitTabDown: props.onSplitTabDown,
+    });
   });
 
   const allTabIds = () =>
